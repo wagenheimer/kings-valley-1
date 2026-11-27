@@ -6,6 +6,7 @@
     <Project Path="tests/KingsValley1.Extraction.Tests/KingsValley1.Extraction.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/KingsValley1.Probe/KingsValley1.Probe.csproj" />
     <Project Path="tools/KingsValley1.Tool/KingsValley1.Tool.csproj" />
   </Folder>
 </Solution>

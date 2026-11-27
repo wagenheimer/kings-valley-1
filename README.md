@@ -20,3 +20,7 @@ Target game stack: C# / .NET 10, MonoGame, Nez and Gum. Those game dependencies 
 See [project roadmap](docs/PROJECT_PLAN.md), [first milestone](docs/IMPLEMENTATION_PLAN.md), [ROM catalog](docs/ROM_CATALOG.md) and [reuse audit](docs/REUSE_AUDIT.md).
 
 No ROMs, extracted assets or patched images are included. No public software license is selected yet.
+
+## Native capture research
+
+A separate [native capture probe](docs/NATIVE_CAPTURE.md) now boots the four locally inventoried 16 KiB images through the pinned MsxAudio MiniMsx core and records VRAM/register snapshots. Title and Pyramid 01 were visually observed for one image. This is research evidence, not independently validated extraction or a playable remake. Clone with submodules before building.

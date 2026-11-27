@@ -13,3 +13,10 @@ Candidates for the extraction milestone:
 These are not yet integrated. Existing KingsValley.Core and Engine mix sequel-specific stage data, ROM addresses, rendering, editor types and embedded FRS patches. Do not reference those projects wholesale. Preserve notices and verify ownership/dependencies before selecting files. The first game's annotated disassembly is research evidence, not imported implementation.
 
 User data will use KingsValley1, never KingsValley or King's Valley II extraction roots. This tool only reads the requested file and writes a report to stdout; it creates no user data and performs no extraction.
+
+## Integrated for the native capture probe
+
+- MsxAudio is a Git submodule pinned to e9711a81bc669e9f3f96f017992ecba6ba9e69a8, MIT, upstream https://github.com/wagenheimer/MsxAudio.git. Original LICENSE remains in the submodule. Z80dotNet 1.1.0 is its transitive CPU dependency. No MonoGame/audio-device dependency is needed for these captures.
+- src/KingsValley1.Extraction/Video/Tms9918.cs is an unchanged selective copy of src/Wagenheimer.MsxGraphics/Video/Tms9918.cs from the owner-authorized King's Valley II base, commit c94240b2c9dc2eb7ad79dec674c9e71a9e8906c7. It contains independent decoding attributed in-source to an openMSX reference revision, not a copied cartridge routine. No new blanket license is assigned.
+- Research disassembly remains ignored under artifacts/research. No assembly, cartridge bytes, stage assets or FRS patches are versioned.
+- No sibling source or submodule working tree was modified.
