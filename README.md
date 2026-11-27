@@ -1,8 +1,22 @@
 # King's Valley I Remake
 
-Planning repository for a faithful reconstruction of Konami's original King's Valley.
-Status: research and design; no game implementation or supported-ROM claim yet.
+An independent reconstruction project for Konami's original King's Valley.
+Status: initial research tooling; no playable game or validated extraction yet.
 
-Target stack: C# / .NET 10, MonoGame, Nez and Gum, subject to dependency review.
-See docs/PROJECT_PLAN.md and docs/ROM_CATALOG.md.
+## Build and test
+
+Requires the .NET 10 SDK or a newer SDK capable of targeting .NET 10.
+
+```sh
+dotnet build KingsValley1.slnx
+dotnet test KingsValley1.slnx
+dotnet run --project tools/KingsValley1.Tool -- inspect /path/to/cartridge.rom
+```
+
+Inspection reads a raw file, computes SHA-1/SHA-256 and checks exact size/hash against two catalog entries. It does not alter the source, extract content or claim a cataloged ROM is playable. ZIP and disk images are not implemented. Exit codes: 0 recognized catalog identity, 1 unknown image, 2 usage/read error.
+
+Target game stack: C# / .NET 10, MonoGame, Nez and Gum. Those game dependencies are not integrated yet.
+
+See [project roadmap](docs/PROJECT_PLAN.md), [first milestone](docs/IMPLEMENTATION_PLAN.md), [ROM catalog](docs/ROM_CATALOG.md) and [reuse audit](docs/REUSE_AUDIT.md).
+
 No ROMs, extracted assets or patched images are included. No public software license is selected yet.

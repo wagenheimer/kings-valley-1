@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KingsValley1.Extraction/KingsValley1.Extraction.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KingsValley1.Extraction.Tests/KingsValley1.Extraction.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/KingsValley1.Tool/KingsValley1.Tool.csproj" />
+  </Folder>
+</Solution>
