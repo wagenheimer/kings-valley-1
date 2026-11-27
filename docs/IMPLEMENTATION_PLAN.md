@@ -17,3 +17,13 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - dotnet test KingsValley1.slnx --no-build: six tests passed.
 - CLI smoke check: synthetic unknown image returns 1; source SHA-256 unchanged; usage and missing-file errors return 2.
 - No real King's Valley I cartridge was available in the inspected repository. Hash catalog matching is tested directly; no end-to-end recognized real-ROM or extraction validation is claimed.
+
+## Second milestone: structural stage extraction
+
+- [x] Locate measured pointer/setup addresses independently for each inventoried hash.
+- [x] Write decoder tests using synthetic data and observe the missing-implementation failure.
+- [x] Export pure terrain and separate native object records with strict input bounds.
+- [x] Add per-file/source hashes and refuse to overwrite an existing output directory.
+- [x] Compare all 15 terrains across four profiles with native setup writes inside MiniMsx.
+- [x] Preserve revision-specific stage content differences.
+- [ ] Validate independently with openMSX or hardware before calling extraction complete.

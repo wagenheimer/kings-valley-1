@@ -7,6 +7,10 @@ public class CartridgeTests
     [Theory]
     [InlineData("07448ffb20f260df159a19df2cae1ee5545a0aef", "kingval")]
     [InlineData("0CF26BF02C5B94DF118129A681A7F14ADD708177", "kingvala")]
+    [InlineData("dda0d1bf4da8b159d08add8b7f4dc75da3e6e242", "local-dda0")]
+    [InlineData("bbbb29b2b4e627e874107faed8445843380b0414", "local-bbbb")]
+    [InlineData("43dc3911b9a336bb7b17bdbe6e48464e01f2c425", "local-43dc")]
+    [InlineData("a4383f789482a9e868a9f136aa722129673c2a81", "local-a438")]
     public void RecognizesCatalogIdentityWithoutClaimingExtraction(string sha1, string id)
     {
         var profile = CartridgeCatalog.Find(sha1, 16384);
