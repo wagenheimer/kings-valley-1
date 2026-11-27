@@ -3,7 +3,7 @@ using System.Text.Json;
 using Wagenheimer.MsxAudio.Extraction;
 using Wagenheimer.MsxGraphics.Video;
 
-if (args.Length != 2 && !(args.Length == 3 && args[2] == "--audit-stages")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages]"); return 2; }
+if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms]"); return 2; }
 byte[] image = File.ReadAllBytes(args[0]);
 string hash = Convert.ToHexString(SHA1.HashData(image)).ToLowerInvariant();
 string[] allowed = ["dda0d1bf4da8b159d08add8b7f4dc75da3e6e242", "bbbb29b2b4e627e874107faed8445843380b0414", "43dc3911b9a336bb7b17bdbe6e48464e01f2c425", "a4383f789482a9e868a9f136aa722129673c2a81"];
@@ -11,7 +11,7 @@ if (image.Length != 16384 || !allowed.Contains(hash)) { Console.Error.WriteLine(
 string output = Path.GetFullPath(args[1]);
 if (Directory.Exists(output) || File.Exists(output)) { Console.Error.WriteLine("Output already exists; use a new directory to preserve earlier evidence."); return 2; }
 Directory.CreateDirectory(output);
-if (args.Length == 3) return NativeStageAudit.Run(image, output);
+if (args.Length == 3) return args[2] == "--audit-rooms" ? NativeRoomAudit.Run(image, output) : NativeStageAudit.Run(image, output);
 var machine = new MiniMsx(image) { CapturePsg = false, CaptureScc = false };
 var terrainWrites = new Dictionary<int, byte>();
 machine.RamWriteHook = (address, value, pc) =>

@@ -43,3 +43,7 @@ Every stage except the final physically stored block must end exactly at the nex
 Native-routine agreement inside MiniMsx is not independent openMSX/hardware validation. Direct setup calls do not validate campaign transitions, player/enemy behavior or timing. Object records are structurally decoded and unit tested, but their complete runtime effects have not been validated. Original cartridge integrity is not inferred from a matching community catalog hash. Catalog profiles retain ExtractionValidated=false.
 
 Next: validate the raw object records and assembled terrain/mechanisms against independent reference execution, extract reusable original patterns/sprite layers and implement a native data-driven room assembler. Keep collected items and actors dynamic rather than baked into the background.
+
+## Follow-up completed
+
+Native room assembly and initial object layers are now implemented and compared with native rendering. See [ROOM_ASSEMBLY.md](ROOM_ASSEMBLY.md) for the 88 room comparisons, separate actor evidence and remaining validation limits.

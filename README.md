@@ -32,3 +32,7 @@ The [stage extractor](docs/STAGE_EXTRACTION.md) exports all 15 pyramid structure
 ```sh
 dotnet run --project tools/KingsValley1.Tool -- extract-stages /path/to/cartridge.rom artifacts/new-stage-export
 ```
+
+## Native room assembly
+
+The [room assembler](docs/ROOM_ASSEMBLY.md) now reconstructs terrain and stairs with separate gem, pickaxe, grounded-knife and rotating-door layers. All 88 backgrounds across the four inventoried cartridges matched native MiniMsx room rendering pixel for pixel. Clean binary backgrounds have no active actor SAT; authentic actor evidence is separate. This is a rendering/research milestone, not playable gameplay or independent hardware validation.

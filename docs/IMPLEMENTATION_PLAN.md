@@ -27,3 +27,15 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Compare all 15 terrains across four profiles with native setup writes inside MiniMsx.
 - [x] Preserve revision-specific stage content differences.
 - [ ] Validate independently with openMSX or hardware before calling extraction complete.
+
+## Third milestone: native room assembly
+
+- [x] Write failing tests for item removal, native stairs, actor separation and HUD alignment.
+- [x] Implement native map construction with removable item/mechanism layers.
+- [x] Read authentic per-profile tile tables and render binary SCREEN 2 room data.
+- [x] Check grounded knife placement and preserve the stair beneath a removed knife.
+- [x] Compare native maps and 88 native room backgrounds across the four profiles.
+- [x] Visually inspect the first room with items, clean and with one gem removed.
+- [x] Preserve raw native actor SAT/pattern/index evidence separately.
+- [ ] Validate independently with openMSX or hardware.
+- [ ] Implement gameplay, actor animation and collision behavior in a later milestone.
