@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.idea/
+artifacts/
+.local/
+roms/
+extracted/
+*.rom
+*.dsk
+*.cas
+*.sav
+.env
+.env.*

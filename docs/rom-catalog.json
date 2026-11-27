@@ -1,0 +1,32 @@
+{
+  "retrieved": "2026-11-27",
+  "source": "https://raw.githubusercontent.com/mamedev/mame/master/hash/msx1_cart.xml",
+  "entries": [
+    {
+      "id": "kingval",
+      "description": "King's Valley (Europe, Japan)",
+      "roms": [
+        {
+          "name": "king's valley (japan, europe).rom",
+          "size": "0x4000",
+          "crc": "dfac2125",
+          "sha1": "07448ffb20f260df159a19df2cae1ee5545a0aef"
+        }
+      ],
+      "validation": "catalog-only; no local-ROM validation"
+    },
+    {
+      "id": "kingvala",
+      "description": "King's Valley (Europe, Japan, alt)",
+      "roms": [
+        {
+          "name": "king's valley (japan, europe) (alt 1).rom",
+          "size": "0x4000",
+          "crc": "5a141c44",
+          "sha1": "0cf26bf02c5b94df118129a681a7f14add708177"
+        }
+      ],
+      "validation": "catalog-only; no local-ROM validation"
+    }
+  ]
+}
