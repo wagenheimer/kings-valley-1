@@ -17,3 +17,7 @@ Research date: 2026-11-27. Catalog presence is not runtime validation.
 
 ## Profile promotion criteria
 Identify exact input hash and size; establish authentic edition/provenance; extract complete inventory; validate graphics/audio and behavior against reference execution; publish evidence and limitations. Unsupported or incomplete extraction must not overwrite a validated generation.
+
+## Expanded disk supplied locally
+
+The owner supplied Konami Game Collection Vol. 1 Disk 2 of 2, a 720 KiB FAT12 image. SHA-1: 906f91a8e86dfaf2d2321c27b5b5565b4a67c090. KING.USR, GAME.USR and EDIT.USR were identified. See [ROM_GUIDE.md](ROM_GUIDE.md) for exact filenames, hash evidence, edition differences and current unsupported disk-runtime status.

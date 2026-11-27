@@ -20,3 +20,7 @@ User data will use KingsValley1, never KingsValley or King's Valley II extractio
 - src/KingsValley1.Extraction/Video/Tms9918.cs is an unchanged selective copy of src/Wagenheimer.MsxGraphics/Video/Tms9918.cs from the owner-authorized King's Valley II base, commit c94240b2c9dc2eb7ad79dec674c9e71a9e8906c7. It contains independent decoding attributed in-source to an openMSX reference revision, not a copied cartridge routine. No new blanket license is assigned.
 - Research disassembly remains ignored under artifacts/research. No assembly, cartridge bytes, stage assets or FRS patches are versioned.
 - No sibling source or submodule working tree was modified.
+
+## Desktop host dependencies
+
+The room viewer adds MonoGame.Framework.DesktopGL 3.8.4.1 as a pinned NuGet dependency, preserving upstream package notices. It references the existing extraction library, not the sequel engine, ROM patches, fonts or Gum assets. The edition guide is assembled from the user's extracted native font patterns. No font asset or cartridge content is bundled.

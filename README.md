@@ -3,6 +3,17 @@
 An independent reconstruction project for Konami's original King's Valley.
 Status: native capture and structural extraction research; no playable remake or independently validated extraction yet.
 
+## Choose the correct edition
+
+| Edition | Content | Current status |
+| --- | --- | --- |
+| **Original cartridge, Konami RC727 (1985)** | **15 original pyramids**, 16 KiB ROM, no native level editor. This is the complete original release. | Structural extraction and desktop room viewer for four inventoried cartridge hashes; gameplay is unfinished. |
+| **Expanded disk edition, Konami Game Collection Vol. 1 (1988)** | **60-level edition with a native level editor**, also called King's Valley Plus / with Edit mode. | The supplied Disk 2 filesystem and programs are identified; disk extraction and gameplay are not implemented yet. |
+
+The supplied expanded image is **Konami Game Collection - Volume 1 (1988)(Konami)(Disk 2 of 2)[SCC].dsk**, inside the ZIP with the same name. Its exact SHA-1 is `906f91a8e86dfaf2d2321c27b5b5565b4a67c090`, size **737,280 bytes**. It is a disk image, not a 16 KiB cartridge or a missing part of the original 15-level release.
+
+Read the [detailed ROM and disk guide](docs/ROM_GUIDE.md) for exact filenames, SHA-256, original cartridge hashes, SCC notes and the difference between historical edition content and what this remake currently supports. The viewer also includes this distinction in its **F1 edition guide**. Do not assume the two campaigns contain 75 unique stages.
+
 ## Build and test
 
 Requires the .NET 10 SDK or a newer SDK capable of targeting .NET 10.
@@ -36,3 +47,15 @@ dotnet run --project tools/KingsValley1.Tool -- extract-stages /path/to/cartridg
 ## Native room assembly
 
 The [room assembler](docs/ROOM_ASSEMBLY.md) now reconstructs terrain and stairs with separate gem, pickaxe, grounded-knife and rotating-door layers. All 88 backgrounds across the four inventoried cartridges matched native MiniMsx room rendering pixel for pixel. Clean binary backgrounds have no active actor SAT; authentic actor evidence is separate. This is a rendering/research milestone, not playable gameplay or independent hardware validation.
+
+## Desktop room viewer
+
+```sh
+dotnet run --no-restore --project src/KingsValley1.Desktop -- /path/to/inventoried.rom /path/to/matching/rooms-final-capture-directory
+```
+
+The capture directory must contain a successful room-audit.json whose source identity and file hashes match. Generate it with the native room audit first. Controls: Left/Right change room; Page Up/Down change pyramid; G removes the next visible item as a rendering preview; R restores items; A toggles the first-room native actor snapshot; F1 opens the edition guide; Escape closes the guide or exits. These are viewer controls, not player movement.
+
+The viewer uses MonoGame, native 256 by 192 pixel data, integer PointClamp scaling and ten native pixels of vertical padding inside a 256 by 212 presentation frame. It does not use bitmap backgrounds, write saves or run the Z80 emulator during viewing. Managed movement and collisions remain future work.
+
+See [desktop runtime and movement evidence](docs/DESKTOP_VIEWER.md) for controls, actual GPU captures, native player observations and the remaining managed-gameplay work.

@@ -39,3 +39,14 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Preserve raw native actor SAT/pattern/index evidence separately.
 - [ ] Validate independently with openMSX or hardware.
 - [ ] Implement gameplay, actor animation and collision behavior in a later milestone.
+
+## Fourth milestone: desktop viewer and movement research
+
+- [x] Add a MonoGame desktop host with runtime binary rendering and integer pixel scaling.
+- [x] Verify capture manifest/source identities and reject missing/tampered files.
+- [x] Add room/pyramid navigation, removable item preview and separately drawn actor evidence.
+- [x] Show an original-versus-expanded edition guide in the viewer using native font patterns.
+- [x] Identify the owner's supplied Disk 2 image and document exact hashes/content/support limits.
+- [x] Record the first native player-memory trace after a measured readiness gate.
+- [ ] Implement managed player movement/collisions after additional reference scenarios.
+- [ ] Extract and validate the expanded disk's complete stage inventory.
