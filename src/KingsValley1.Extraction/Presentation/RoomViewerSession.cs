@@ -1,4 +1,5 @@
 using KingsValley1.Extraction.Rooms;
+using KingsValley1.Extraction.Gameplay;
 using KingsValley1.Extraction.Stages;
 using Wagenheimer.MsxGraphics.Video;
 
@@ -7,6 +8,8 @@ namespace KingsValley1.Extraction.Presentation;
 public sealed class RoomViewerSession
 {
     private readonly NativeStageInventory _inventory;
+    private readonly MotionProfile _motion;
+    public PlayerMotion? Player { get; private set; }
     private readonly IReadOnlyDictionary<int, byte> _tiles;
     private readonly VerifiedCaptureFiles _capture;
     private readonly HashSet<int> _hidden = [];
@@ -21,6 +24,7 @@ public sealed class RoomViewerSession
     public RoomViewerSession(byte[] cartridge, string captures)
     {
         _inventory = NativeStageExtractor.Extract(cartridge);
+        _motion = MotionProfile.FromCartridge(cartridge);
         _tiles = NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[0], initializeKnives: true);
@@ -63,5 +67,24 @@ public sealed class RoomViewerSession
             for (int x = 0; x < Math.Min(30, lines[y].Length); x++)
                 vram[names + (y+1)*32+x+1] = (byte)(lines[y][x]-32);
         return Tms9918.DecodeScreen2(vram, regs, true);
+    }
+
+    public void StartPlayerLab()
+    {
+        ChangePyramid(-Pyramid);
+        byte[] sat = _capture.Read("first-room-native-sat.bin");
+        Player = new PlayerMotion(_assembly.Compose(), _motion, sat[17], sat[16]+1);
+    }
+    public void StepPlayer(int input) => Player?.Step(input & 0x1C);
+    public byte[] PlayerPoseIndices(int frame, int facing)
+    {
+        if (frame < 0 || frame >= _motion.PosePatterns.Length || facing is not (1 or 2))
+            throw new InvalidDataException("Invalid native player pose.");
+        byte[] patterns = _capture.Read("first-room-native-sprite-patterns.bin");
+        byte[] sat = _capture.Read("first-room-native-sat.bin");
+        byte[] vram = new byte[16384]; patterns.CopyTo(vram, 0x1800);
+        byte pattern = (byte)(_motion.PosePatterns[frame] + (facing == 1 ? 0x60 : 0));
+        byte[] attributes = [255, 0, pattern, sat[19], 255, 0, (byte)(pattern+4), sat[23]];
+        return Tms9918.DecodeSpriteRegion(vram, [0, 2, 0, 0, 0, 0, 3, 0], attributes, 0, 0, 16, 16);
     }
 }

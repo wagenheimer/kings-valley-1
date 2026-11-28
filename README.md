@@ -1,7 +1,7 @@
 # King's Valley I Remake
 
 An independent reconstruction project for Konami's original King's Valley.
-Status: native capture and structural extraction research; no playable remake or independently validated extraction yet.
+Status: native extraction research, desktop room viewer and an experimental managed player-motion lab; the full remake remains unfinished.
 
 ## Choose the correct edition
 
@@ -56,6 +56,10 @@ dotnet run --no-restore --project src/KingsValley1.Desktop -- /path/to/inventori
 
 The capture directory must contain a successful room-audit.json whose source identity and file hashes match. Generate it with the native room audit first. Controls: Left/Right change room; Page Up/Down change pyramid; G removes the next visible item as a rendering preview; R restores items; A toggles the first-room native actor snapshot; F1 opens the edition guide; Escape closes the guide or exits. These are viewer controls, not player movement.
 
-The viewer uses MonoGame, native 256 by 192 pixel data, integer PointClamp scaling and ten native pixels of vertical padding inside a 256 by 212 presentation frame. It does not use bitmap backgrounds, write saves or run the Z80 emulator during viewing. Managed movement and collisions remain future work.
+The viewer uses MonoGame, native 256 by 192 pixel data, integer PointClamp scaling and ten native pixels of vertical padding inside a 256 by 212 presentation frame. It does not use bitmap backgrounds, write saves or run the Z80 emulator during viewing. Managed motion is available in the experimental player lab below; full gameplay remains unfinished.
 
 See [desktop runtime and movement evidence](docs/DESKTOP_VIEWER.md) for controls, actual GPU captures, native player observations and the remaining managed-gameplay work.
+
+## Experimental player lab
+
+Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Space** jumps and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. This is not full gameplay: stairs, collection, tools, active enemies and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).

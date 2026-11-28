@@ -45,3 +45,7 @@ For the local dda0 profile, the player-ready gate was reached at probe frame 758
 ## Remaining work
 
 This milestone delivers the interactive room viewer and the first native movement dataset. It does not implement a managed player controller, collision model, enemy simulation or sprite animation. Those need more reference scenarios, including wall/stair contacts and repeatable jumps, then C# behavior comparisons. Independent openMSX/hardware validation and complete expanded-disk extraction remain pending.
+
+## Player-lab follow-up
+
+An experimental managed walking/jumping mode is now available through P or --player-lab. See [PLAYER_MOTION.md](PLAYER_MOTION.md) for controls, native differential comparisons and remaining mechanics. The earlier movement-trace limitations above describe that earlier research milestone, not a claim that the controller is still wholly absent.

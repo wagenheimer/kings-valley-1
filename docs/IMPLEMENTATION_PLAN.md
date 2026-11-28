@@ -50,3 +50,12 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Record the first native player-memory trace after a measured readiness gate.
 - [ ] Implement managed player movement/collisions after additional reference scenarios.
 - [ ] Extract and validate the expanded disk's complete stage inventory.
+
+## Fifth milestone: managed walking and jumping slice
+
+- [x] Read native jump and animation-index tables for the four inventoried profiles.
+- [x] Implement fractional walking, initial collision checks, jumping and falling in C#.
+- [x] Compare 5,760 controlled native/managed updates with zero differing records.
+- [x] Render authentic player poses separately in the desktop lab.
+- [x] Test the actual window during movement, jump and landing; preserve GPU captures.
+- [ ] Implement and validate stairs, tools, enemies, room transitions and progression.

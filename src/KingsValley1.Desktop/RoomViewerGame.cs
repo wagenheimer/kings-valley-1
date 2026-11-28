@@ -12,15 +12,20 @@ internal sealed class RoomViewerGame : Game
     private readonly GraphicsDeviceManager _graphics;
     private readonly RoomViewerSession _session;
     private readonly string? _evidence;
+    private readonly bool _motionSmoke;
+    private readonly bool _startLab;
+    private bool _lab;
+    private readonly Dictionary<(int, int), Texture2D> _poses = [];
+    private readonly List<object> _motionStates = [];
     private readonly List<object> _captures = [];
     private SpriteBatch _batch = null!;
     private Texture2D _background = null!, _actors = null!;
     private KeyboardState _previous;
     private int _frame, _guide = -1;
 
-    public RoomViewerGame(RoomViewerSession session, string? evidence)
+    public RoomViewerGame(RoomViewerSession session, string? evidence, bool motionSmoke = false, bool startLab = false)
     {
-        _session = session; _evidence = evidence;
+        _session = session; _evidence = evidence; _motionSmoke = motionSmoke; _startLab = startLab;
         _graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1024, PreferredBackBufferHeight = 848, SynchronizeWithVerticalRetrace = true };
         Window.AllowUserResizing = true; IsMouseVisible = true;
         IsFixedTimeStep = true; TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 60);
@@ -31,6 +36,14 @@ internal sealed class RoomViewerGame : Game
         _background = new Texture2D(GraphicsDevice, 256, 192);
         _actors = new Texture2D(GraphicsDevice, 256, 192);
         _actors.SetData(Colors(_session.ActorIndices(), transparent: true));
+        for (int frame = 0; frame < 10; frame++)
+            for (int facing = 1; facing <= 2; facing++)
+            {
+                var pose = new Texture2D(GraphicsDevice, 16, 16);
+                pose.SetData(Colors(_session.PlayerPoseIndices(frame, facing), transparent: true));
+                _poses.Add((frame, facing), pose);
+            }
+        if (_motionSmoke || _startLab) { _lab = true; _session.StartPlayerLab(); }
         Refresh();
     }
     private static Color[] Colors(byte[] indices, bool transparent = false) => indices.Select(index =>
@@ -41,16 +54,33 @@ internal sealed class RoomViewerGame : Game
     private void Refresh()
     {
         _background.SetData(Colors(_guide >= 0 ? _session.GuideIndices(_guide) : _session.BackgroundIndices()));
-        Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | F1: edition guide";
+        if (_lab) { Window.Title = "King's Valley I - PLAYER LAB | Left/Right: walk | Space: jump | R: restart | P: viewer | F1: edition guide | No stairs, tools or active enemies yet"; return; }
+        Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | P: player lab | F1: edition guide";
     }
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
         bool Pressed(Keys key) => keys.IsKeyDown(key) && !_previous.IsKeyDown(key);
         bool dirty = false;
+        if (!IsActive && _evidence == null) { _previous = keys; base.Update(gameTime); return; }
         if (Pressed(Keys.Escape)) { if (_guide >= 0) { _guide = -1; dirty = true; } else Exit(); }
         if (Pressed(Keys.F1)) { _guide = _guide >= 1 ? -1 : _guide + 1; dirty = true; }
-        if (_guide < 0)
+        if (_guide < 0 && Pressed(Keys.P))
+        {
+            _lab = !_lab;
+            if (_lab) _session.StartPlayerLab();
+            dirty = true;
+        }
+        if (_guide < 0 && _lab)
+        {
+            if (Pressed(Keys.R)) { _session.StartPlayerLab(); dirty = true; }
+            int input = (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
+            if (_motionSmoke) input = _frame is >= 60 and < 150 ? 8 : _frame is >= 150 and < 180 ? 16 : 0;
+            _session.StepPlayer(input);
+            if (_motionSmoke && _session.Player is { } player)
+                _motionStates.Add(new { Step = _motionStates.Count, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame });
+        }
+        if (_guide < 0 && !_lab)
         {
             if (Pressed(Keys.Left)) { _session.ChangeRoom(-1); dirty = true; }
             if (Pressed(Keys.Right)) { _session.ChangeRoom(1); dirty = true; }
@@ -60,7 +90,12 @@ internal sealed class RoomViewerGame : Game
             if (Pressed(Keys.R)) { _session.RestoreItems(); dirty = true; }
             if (Pressed(Keys.A)) _session.ShowActorEvidence = !_session.ShowActorEvidence;
         }
-        if (_evidence != null)
+        if (_motionSmoke && _frame == 270)
+        {
+            File.WriteAllText(Path.Combine(_evidence!, "runtime.json"), JsonSerializer.Serialize(new { Mode = "Managed player motion lab; incomplete gameplay", Captures = _captures, Trace = _motionStates }, new JsonSerializerOptions { WriteIndented = true }));
+            Exit();
+        }
+        if (_evidence != null && !_motionSmoke)
         {
             if (_frame == 60) { _session.HideNextItem(); dirty = true; }
             if (_frame == 120) { _session.ChangePyramid(1); _session.ChangeRoom(1); dirty = true; }
@@ -84,14 +119,21 @@ internal sealed class RoomViewerGame : Game
         var target = new Rectangle(viewport.X, viewport.Y, viewport.Width, viewport.Height);
         _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         _batch.Draw(_background, target, Color.White);
-        if (_guide < 0 && _session.ShowActorEvidence && _session.CanShowActors) _batch.Draw(_actors, target, Color.White);
+        if (_guide < 0 && !_lab && _session.ShowActorEvidence && _session.CanShowActors) _batch.Draw(_actors, target, Color.White);
+        if (_guide < 0 && _lab && _session.Player is { } player)
+        {
+            int facing = (player.Facing & 1) != 0 ? 1 : 2;
+            int y = player.Y + (player.Frame & 1) - 1;
+            var position = new Rectangle(viewport.X + player.X*viewport.Scale, viewport.Y+y*viewport.Scale, 16*viewport.Scale, 16*viewport.Scale);
+            _batch.Draw(_poses[(player.Frame, facing)], position, Color.White);
+        }
         _batch.End();
         _frame++;
-        if (_evidence != null && _frame is 30 or 90 or 150 or 210 or 270 or 330)
+        if (_evidence != null && (_motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
         {
             string name = $"frame-{_frame:000}.bmp";
             WriteBackBuffer(Path.Combine(_evidence, name));
-            _captures.Add(new { File = name, Frame = _frame, Pyramid = _session.Pyramid+1, _session.Room, _session.HiddenCount, _session.ShowActorEvidence, GuidePage = _guide, viewport.Scale });
+            _captures.Add(new { File = name, Frame = _frame, Pyramid = _session.Pyramid+1, _session.Room, _session.HiddenCount, _session.ShowActorEvidence, GuidePage = _guide, PlayerX = _session.Player?.X, PlayerY = _session.Player?.Y, viewport.Scale });
         }
         base.Draw(gameTime);
     }
@@ -105,5 +147,5 @@ internal sealed class RoomViewerGame : Game
         writer.Write(0); writer.Write(width*height*4); writer.Write(0); writer.Write(0); writer.Write(0); writer.Write(0);
         foreach (var pixel in pixels) { writer.Write(pixel.B); writer.Write(pixel.G); writer.Write(pixel.R); writer.Write((byte)255); }
     }
-    protected override void UnloadContent() { _background.Dispose(); _actors.Dispose(); _batch.Dispose(); base.UnloadContent(); }
+    protected override void UnloadContent() { foreach (var pose in _poses.Values) pose.Dispose(); _background.Dispose(); _actors.Dispose(); _batch.Dispose(); base.UnloadContent(); }
 }
