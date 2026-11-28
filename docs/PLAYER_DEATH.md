@@ -1,0 +1,56 @@
+# Player contact, death and retry flow
+
+The original-cartridge player lab now detects mummy contact, freezes gameplay after death, runs the measured death delay and native column wipe, rebuilds the attempt with one fewer reserve, and displays the native Game Over message after the final attempt. R starts a fresh run.
+
+## Native contact rules
+
+The native player/mummy area table is read at 5CF6 (5CD2 in the earlier profile): offsets 5/8 and widths 10/16. In player-minus-mummy coordinates, accepted X deltas are -5 through +4 and Y deltas are -8 through +7. Rooms must match and mummy states 0, 1, 2, 3 or 7 must be active.
+
+Stairs have a special rule: if either actor is in stair state 3, both must be on stairs for contact to be fatal. A knife impact changes a mummy to inactive impact state 6 before the player-contact check, so an already hit mummy cannot kill the player later in the same update.
+
+Contact is checked after mummy movement, gem cleanup, player motion, knife updates and item pickup. Once death begins, player, mummy, knife and item updates stop. The last native poses remain visible; no invented death animation is added.
+
+## Lives mean reserves after the current attempt
+
+The cartridge's initial data contains five lives, but the initial stage entry consumes the current attempt. Therefore the live HUD begins with **REST 04**: four reserves plus the attempt in progress.
+
+On death, the reserve is not deducted immediately. The original waits for the first death-music channel to finish, starts the screen wipe, then decrements the reserve during the room rebuild. The lab preserves that order. Four retries produce reserve values 3, 2, 1 and 0; death with no reserve goes to Game Over without making the counter negative.
+
+Score survives a retry. The room, items, held tool, gem count, mummies and active knives reset. A fresh run through R resets score and restores four reserves; the session high score remains in memory. No personal save is written.
+
+## Timing comes from cartridge data
+
+The death track's finite tonal stream is read at 7DCE (7DCF in the earlier profile). It contains eight notes with duration six, preceded by the sound driver's initial one-count update: **49 driver updates** until the native first-channel gate clears.
+
+DeathProfile.ReadToneDuration reads the native duration commands and tone entries. It is a timing-only decoder for this verified finite stream, not a general audio synthesizer; unsupported loops or truncated commands fail explicitly. Audio playback itself remains pending. No arbitrary millisecond delay is substituted for the native gate.
+
+The screen wipe writes zero name-table entries for one eight-pixel column per update, from left to right. There are 32 column writes, followed by a 33rd call that rebuilds the attempt and decrements the reserve. The global logic timer remains stationary during the wipe, matching the native timer increment/decrement cancellation. The rebuilt player uses the world timer for subsequent stair cadence instead of starting a private timer phase.
+
+These are native update counts. Independent hardware timing, including 50/60 Hz and driver updates under load, remains pending.
+
+## Native presentation
+
+Wiping changes native name-table data at runtime; it does not draw a procedural background rectangle. Game Over clears the native 12-by-5 tile area and writes the authentic nine-character message at native name-table position 396B. Message bytes come from the cartridge table at 47F2, including its original font pattern IDs. Score and reserve digits also use the native font.
+
+The lab currently resumes at the selected verified post-entry spawn after the rebuild. The normal first-stage lab uses the authenticated first-room actor capture; item diagnostics have their explicit controlled starting position. Original doorway/entrance playback is not yet replayed. At Game Over, the lab waits for R rather than reproducing the original title-return/menu sequence. These are presentation-flow limits, not claims of a complete original startup loop.
+
+## Verification
+
+All four inventoried cartridge profiles passed:
+
+- **12,600 player/mummy contact cases**, including every player state 0..6, mummy state 0..8, both contact boundaries, room mismatch and stair compatibility.
+- **980 native death-sound updates** across twenty attempts, comparing the first-channel completion gate with the timing decoder.
+- **528 native wipe/rebuild updates**, comparing every cleared name-table column, reserve decrement, preserved score, cleared held tool and reset gem count.
+- Native Game Over state and message-byte comparisons after the fifth death.
+
+Reports are under ignored artifacts/death-audit-*-01. Run KingsValley1.Probe <inventoried-cartridge> <fresh-output-directory> --audit-death. NativeMotionAudit now also supplies the explicit world timer; **12,960 motion updates** across four profiles passed with zero differing records under artifacts/life-clock-motion-*-01.
+
+The full solution build passed with zero warnings/errors and **91 unit tests passed**. Tests include repeated-death protection, all five attempts, the exact column count, malformed sound streams and stair cadence after an actor rebuild.
+
+Actual MonoGame evidence is under ignored artifacts/death-lab-smoke-01. The diagnostic first collects a genuine gem for 500 points, then positions the player beside actual active mummies for controlled contact. It does not fabricate terrain or directly mark the player dead. It reaches five deaths and four retries, verifies frozen actor/item state, preserves the 500-point score while restoring the room, shows REST 00 / Game Over, and then exercises a fresh run. The final run has score zero and four reserves.
+
+All **30 GPU captures** matched the CPU-native background in every physical pixel outside sprite regions. Native wipe and Game Over captures were visually inspected. Original lossless captures and the validation JSON remain ignored local evidence; render frames and simulation-update counts are separate.
+
+## Remaining work
+
+Original entry-door playback and title-return flow, score-earned extra lives, other death causes such as F2 suicide and trap-wall crushing, rotating-door interaction, player room transitions, campaign progression, full audio and the expanded disk campaign remain pending. The current desktop host remains a gameplay lab rather than the finished remake.

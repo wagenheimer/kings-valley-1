@@ -3,7 +3,7 @@ using System.Text.Json;
 using Wagenheimer.MsxAudio.Extraction;
 using Wagenheimer.MsxGraphics.Video;
 
-if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms" or "--trace-movement" or "--audit-motion" or "--audit-items" or "--trace-tools" or "--audit-pickaxe" or "--audit-knives" or "--audit-mummies")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms|--trace-movement|--audit-motion]"); return 2; }
+if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms" or "--trace-movement" or "--audit-motion" or "--audit-items" or "--trace-tools" or "--audit-pickaxe" or "--audit-knives" or "--audit-mummies" or "--audit-death")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms|--trace-movement|--audit-motion|--audit-items|--trace-tools|--audit-pickaxe|--audit-knives|--audit-mummies|--audit-death]"); return 2; }
 byte[] image = File.ReadAllBytes(args[0]);
 string hash = Convert.ToHexString(SHA1.HashData(image)).ToLowerInvariant();
 string[] allowed = ["dda0d1bf4da8b159d08add8b7f4dc75da3e6e242", "bbbb29b2b4e627e874107faed8445843380b0414", "43dc3911b9a336bb7b17bdbe6e48464e01f2c425", "a4383f789482a9e868a9f136aa722129673c2a81"];
@@ -21,6 +21,7 @@ if (args.Length == 3) return args[2] switch
     "--audit-pickaxe" => NativePickaxeAudit.Run(image, output),
     "--audit-knives" => NativeKnifeAudit.Run(image, output),
     "--audit-mummies" => NativeMummyAudit.Run(image, output),
+    "--audit-death" => NativeDeathAudit.Run(image, output),
     _ => NativeStageAudit.Run(image, output)
 };
 var machine = new MiniMsx(image) { CapturePsg = false, CaptureScc = false };

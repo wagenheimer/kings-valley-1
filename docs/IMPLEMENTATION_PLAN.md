@@ -108,3 +108,13 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Compare 7,200 hit contacts and 40 combined flight/impact scenarios / 3,440 updates.
 - [x] Exercise actual MonoGame combat and review impact/appearance captures.
 - [ ] Implement player contact damage, death/life loss and restart flow.
+
+## Eleventh milestone: player death, reserves and retry
+
+- [x] Read native contact bounds, initial lives, death-track timing and Game Over text from verified cartridges.
+- [x] Implement stair-compatible contact, frozen death state, native sound-derived delay and column wipe.
+- [x] Restore room/items/enemies after reserve consumption while preserving score.
+- [x] Add native Game Over presentation and a fresh-run control in the lab.
+- [x] Compare 12,600 contacts, 980 sound-gate updates and 528 wipe/rebuild updates across four profiles.
+- [x] Regress 12,960 explicit-world-clock movement updates and exercise all five deaths in MonoGame.
+- [ ] Implement original entry-door playback and the title-return flow.

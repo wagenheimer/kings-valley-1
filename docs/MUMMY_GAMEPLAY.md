@@ -54,4 +54,4 @@ Local evidence is under ignored artifacts/combat-lab-smoke-02. The impact occurr
 
 ## Remaining work
 
-Player contact damage, death/life loss and restart flow are not implemented; the player lab currently allows contact without dying. Rotating-door interactions, player room transitions, campaign progression, audio and the expanded disk campaign remain pending. The window title identifies the player-damage/progression limitation. No sibling repository, source cartridge or personal save was modified.
+Player contact death, reserve loss and retry flow are implemented in the [following milestone](PLAYER_DEATH.md). Original entry/title-return playback and full audio remain pending. Rotating-door interactions, player room transitions, campaign progression, audio and the expanded disk campaign remain pending. The window title identifies the current life state, reserves and remaining entry/progression limitation. No sibling repository, source cartridge or personal save was modified.

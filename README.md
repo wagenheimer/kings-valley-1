@@ -62,7 +62,7 @@ See [desktop runtime and movement evidence](docs/DESKTOP_VIEWER.md) for controls
 
 ## Experimental player lab
 
-Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps with empty hands or uses the held tool, and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. Gems, knives and pickaxes can now be collected; gems award 500 points and held tools use native poses. This is not full gameplay: player damage/deaths, player room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
+Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps with empty hands or uses the held tool, and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. Gems, knives and pickaxes can now be collected; gems award 500 points and held tools use native poses. This is not full gameplay: original entry playback, player room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
 
 The expanded motion audit now covers **12,960 controlled updates** across the four cartridge profiles, including stair acquisition, both slopes, pause/reversal, knife-on-tread entry and alignment rejection. See [stair controls and evidence](docs/STAIR_MOTION.md).
 
@@ -72,7 +72,7 @@ The player lab now checks native contact bounds for gems, knives and pickaxes, u
 
 ## Pickaxe use
 
-Pickaxe digging now includes native strike animation, collision-map removal, lateral digging and tool consumption. **832 controlled scenarios / 24,768 updates** matched the four cartridge profiles, preserving their trap-brick and empty-map-ID differences. See [pickaxe behavior and revision evidence](docs/PICKAXE_ACTION.md). Active mummies and knife impacts are now included; player deaths and campaign progression remain unfinished.
+Pickaxe digging now includes native strike animation, collision-map removal, lateral digging and tool consumption. **832 controlled scenarios / 24,768 updates** matched the four cartridge profiles, preserving their trap-brick and empty-map-ID differences. See [pickaxe behavior and revision evidence](docs/PICKAXE_ACTION.md). Active mummies and knife impacts are now included; original entry playback and campaign progression remain unfinished.
 
 ## Knife throwing and recovery
 
@@ -80,8 +80,12 @@ The player lab now throws held knives, renders native tile flight followed by na
 
 ## Active mummies
 
-The player lab now simulates all five native mummy types: thinking, chasing, jumps, falls, stairs, appearance, knife impacts and stress-driven disappearance. **342,000 controlled AI updates**, **7,200 knife-contact cases** and **40 combined flight/impact scenarios** matched the four cartridge profiles. Native sprites, clouds and flashes are used throughout. Player damage and death remain pending. See [mummy behavior and combat evidence](docs/MUMMY_GAMEPLAY.md).
+The player lab now simulates all five native mummy types: thinking, chasing, jumps, falls, stairs, appearance, knife impacts and stress-driven disappearance. **342,000 controlled AI updates**, **7,200 knife-contact cases** and **40 combined flight/impact scenarios** matched the four cartridge profiles. Native sprites, clouds and flashes are used throughout. Player contact death, reserve loss and retries are now included. See [mummy behavior and combat evidence](docs/MUMMY_GAMEPLAY.md).
 
 ## AI and code insights
 
 Read [AI and Code Insights](docs/AI_AND_CODE_INSIGHTS.md) for an English overview of the reconstruction, the mummy decision system and measured code curiosities: fractional movement, hybrid knife rendering, delayed gem cleanup, digging counters, SCREEN 2 banks and cartridge revision fixes.
+
+## Death and retry
+
+Mummy contact now freezes the world, follows the cartridge-derived death delay and native column wipe, preserves score while rebuilding the attempt, and consumes one reserve. Five attempts lead to native Game Over text; R starts a new run. **12,600 contact cases** and native sound-gate/wipe comparisons passed across four profiles. Original entry playback and full audio remain pending. See [death rules and runtime evidence](docs/PLAYER_DEATH.md).

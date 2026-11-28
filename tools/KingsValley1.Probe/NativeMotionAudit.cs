@@ -75,7 +75,7 @@ internal static class NativeMotionAudit
                 machine.Write(0xE008, (byte)(input & ~previous)); machine.Write(0xE009, (byte)input);
                 machine.Write(0xE003, (byte)step); previous = input;
                 machine.CallRoutine(0x4C59, maxInstructions: 100_000);
-                managed.Step(input);
+                managed.Step(input, HeldTool.None, step);
                 bool equal = managed.X == machine.Memory(0xE139) && managed.Fraction == machine.Memory(0xE138)
                     && managed.Y == machine.Memory(0xE137) && managed.Status == machine.Memory(0xE134)
                     && managed.Facing == machine.Memory(0xE136) && managed.Frame == machine.Memory(0xE13F)

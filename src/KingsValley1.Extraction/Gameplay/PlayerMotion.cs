@@ -82,11 +82,11 @@ public sealed class PlayerMotion
         }
         return false;
     }
-    public void Step(int input, HeldTool held = HeldTool.None)
+    public void Step(int input, HeldTool held = HeldTool.None, int? worldTick = null)
     {
         ToolConsumed = false; KnifeReleased = false;
         int trigger = input & ~_previous; _previous = input;
-        _tick = (_tick + 1) & 255;
+        _tick = (worldTick ?? (_tick + 1)) & 255;
         if (Status is 0 or 3)
         {
             _control = input;

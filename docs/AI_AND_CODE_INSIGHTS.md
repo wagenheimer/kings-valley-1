@@ -4,7 +4,7 @@ This guide brings together the project overview, the enemy AI and the most inter
 
 ## What the project currently contains
 
-The remake has four exact cartridge profiles, extraction of the original 15 pyramids, native room assembly, a MonoGame desktop viewer and an experimental managed gameplay lab. Walking, jumping, falling, stairs, item collection, pickaxe use, knife throwing/recovery and active mummies are implemented.
+The remake has four exact cartridge profiles, extraction of the original 15 pyramids, native room assembly, a MonoGame desktop viewer and an experimental managed gameplay lab. Walking, jumping, falling, stairs, item collection, pickaxe use, knife throwing/recovery, active mummies and contact death/retries are implemented.
 
 The game host runs C# gameplay. MiniMsx is a research and verification tool used by the separate probe executable; it is not running the original game behind the playable lab. MonoGame is integrated; Nez and Gum remain planned rather than implied dependencies of the current host.
 
@@ -123,6 +123,12 @@ A passing collision test does not prove that a sprite is drawn correctly. A nice
 
 The room audit compared 88 native room backgrounds across four cartridge profiles. The current mummy audit compares 342,000 AI updates, 7,200 contact cases and 40 combined moving-knife/impact scenarios. Actual MonoGame combat evidence additionally records a 100-point impact, disappearance and reappearance. These are different kinds of evidence, not interchangeable claims of complete game compatibility.
 
+### 12. The death delay is tied to music, and REST counts spare attempts
+
+The original death handler waits for the first sound channel instead of using a separate authored delay. The finite death sequence yields 49 driver updates. The lab derives that count from the cartridge even though full audio playback is still pending.
+
+Five initial lives produce REST 04 after the first entry: the HUD reports four reserves alongside the current attempt. A death consumes a reserve only after the 32-column wipe and its final rebuild call. Score survives the retry while gems and tools return to their original locations. R starts a fresh run with score zero. See [the death and retry evidence](PLAYER_DEATH.md).
+
 ## Where to explore the implementation
 
 | Subject | Main source |
@@ -131,12 +137,13 @@ The room audit compared 88 native room backgrounds across four cartridge profile
 | Mummy state machine and local decisions | [MummyActor.cs](../src/KingsValley1.Extraction/Gameplay/MummyActor.cs) |
 | Throw, flight, bounce and fall | [KnifeAction.cs](../src/KingsValley1.Extraction/Gameplay/KnifeAction.cs) |
 | Pickaxe eligibility and crack overlays | [PickaxeAction.cs](../src/KingsValley1.Extraction/Gameplay/PickaxeAction.cs) |
+| Contact rules, death timing and reserve state | [PlayerLife.cs](../src/KingsValley1.Extraction/Gameplay/PlayerLife.cs) |
 | Gems, inventory and runtime knife recovery | [ItemCollection.cs](../src/KingsValley1.Extraction/Gameplay/ItemCollection.cs) |
 | Update order, ROM-backed graphics and desktop lab state | [RoomViewerSession.cs](../src/KingsValley1.Extraction/Presentation/RoomViewerSession.cs) |
 | Controlled native comparisons | [NativeMummyAudit.cs](../tools/KingsValley1.Probe/NativeMummyAudit.cs) |
 
 ## What remains unfinished
 
-Player contact damage, death/life loss and restart flow remain pending. Mummies currently move through the player without causing death in the lab. Rotating-door interactions, player room transitions, campaign progression, audio and the expanded disk campaign also remain unfinished.
+Contact with active mummies now causes death, reserve loss and a clean retry. The original door-entry/title-return sequence and score-earned extra lives remain pending; the lab currently resumes at its selected verified post-entry pose. Rotating-door interactions, player room transitions, campaign progression, audio and the expanded disk campaign also remain unfinished.
 
 The comparisons run native routines in MiniMsx. Independent openMSX/hardware verification and full campaign playthroughs remain necessary before claiming complete fidelity. ROMs, extracted content and personal saves are excluded from Git.

@@ -13,6 +13,12 @@ public sealed class RoomViewerSession
     private readonly PickaxeProfile _pickaxe;
     private readonly KnifeProfile _knife;
     private readonly MummyProfile _mummy;
+    private readonly DeathProfile _death;
+    private PlayerLifeCycle? _life;
+    private int _attemptX,_attemptY;
+    public PlayerLifeState LifeState=>_life?.State??PlayerLifeState.Alive;
+    public int Reserves=>_life?.Reserves??(_death.InitialLives-1);
+    public int WipeColumns=>_life?.WipeColumns??0;
     private readonly List<MummyActor> _mummies = [];
     private int _worldTick=-1, _playerJumpControl;
     public int WorldTick=>_worldTick;
@@ -47,6 +53,7 @@ public sealed class RoomViewerSession
         _pickaxe = PickaxeProfile.FromCartridge(cartridge);
         _knife = KnifeProfile.FromCartridge(cartridge);
         _mummy = MummyProfile.FromCartridge(cartridge);
+        _death = DeathProfile.FromCartridge(cartridge);
         foreach (HeldTool held in new[] { HeldTool.None, HeldTool.Knife, HeldTool.Pickaxe }) _poseBanks.Add(held, NativePlayerPatterns.FromCartridge(cartridge, held));
         _tiles = NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
@@ -83,8 +90,21 @@ public sealed class RoomViewerSession
                 foreach (var tile in knife.VisualTiles)
                     if (tile.Key.X/32 == Room && tile.Key.Y is >= 1 and <= 22)
                         vram[names+tile.Key.Y*32+tile.Key.X%32] = tile.Value;
+            string lives=Reserves.ToString("D2");
+            vram[names+29]=(byte)(lives[0]-'0'+16); vram[names+30]=(byte)(lives[1]-'0'+16);
             string score = Score.ToString("D6"), record = HighScore.ToString("D6");
             for (int i = 0; i < 6; i++) { vram[names+7+i] = (byte)(score[i]-'0'+16); vram[names+17+i] = (byte)(record[i]-'0'+16); }
+        }
+        if(Player!=null && _life!=null)
+        {
+            int names=(regs[2]&15)<<10;
+            if(LifeState==PlayerLifeState.Wiping)
+                for(int row=0;row<24;row++) Array.Clear(vram,names+row*32,WipeColumns);
+            else if(LifeState==PlayerLifeState.GameOver)
+            {
+                for(int row=9;row<14;row++) Array.Clear(vram,names+row*32+9,12);
+                _death.GameOverTiles.CopyTo(vram,names+11*32+11);
+            }
         }
         return Tms9918.DecodeScreen2(vram, regs, true);
     }
@@ -111,21 +131,31 @@ public sealed class RoomViewerSession
     public void StartPlayerLab()
     {
         ChangePyramid(-Pyramid);
+        _life=new PlayerLifeCycle(_death);
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
-        Player = new PlayerMotion(_items!.Map, _motion, sat[17], sat[16]+1, _pickaxe, _knife);
+        _attemptX=sat[17]; _attemptY=sat[16]+1;
+        Player = new PlayerMotion(_items!.Map, _motion, _attemptX, _attemptY, _pickaxe, _knife);
     }
-    public void EndPlayerLab() { Player = null; _items = null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
+        if(_life==null) throw new InvalidDataException("The player attempt has no life state.");
+        if(LifeState!=PlayerLifeState.Alive)
+        {
+            int lifeVersion=_life.Version;
+            if(LifeState!=PlayerLifeState.Wiping) _worldTick=(_worldTick+1)&255;
+            if(_life.Step()) { RestartAttempt(); return true; }
+            return lifeVersion!=_life.Version;
+        }
         int version = _items.Version;
         int diggingVersion = Player.Digging?.Version ?? 0;
         _worldTick=(_worldTick+1)&255;
         foreach(var mummy in _mummies) mummy.Step(_worldTick,Player.X,Player.Y,Player.Status,playerJumpControl:_playerJumpControl);
         _items.BeginUpdate();
         int previousStatus=Player.Status;
-        Player.Step(input & 0x1F, _items.Held);
+        Player.Step(input & 0x1F, _items.Held, _worldTick);
         if(previousStatus==0 && Player.Status==1) _playerJumpControl=input;
         else if(Player.Status==3) _playerJumpControl=Player.StairDirection;
         if (Player.KnifeReleased)
@@ -152,8 +182,30 @@ public sealed class RoomViewerSession
         }
         if (Player.ToolConsumed) _items.ConsumeHeldTool();
         _items.AfterMotion(Player.X & 255, Player.Y, Player.X/256);
+        bool died=false;
+        foreach(var mummy in _mummies)
+            if(_death.Contact.Touches(Player.X,Player.Y,Player.Status,mummy.X,mummy.Y,mummy.Status)) { died=_life.TryDie(); break; }
         HighScore = Math.Max(HighScore, _items.Score);
-        return knifeChanged || version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
+        return died || knifeChanged || version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
+    }
+    private void RestartAttempt()
+    {
+        int score=Score,tick=_worldTick;
+        InitializeItems(); _worldTick=tick; _items!.AddScore(score);
+        Player=new PlayerMotion(_items.Map,_motion,_attemptX,_attemptY,_pickaxe,_knife);
+    }
+    public void StartDeathLab()
+    {
+        StartItemLab("gem");
+        if(Pyramid!=0) throw new InvalidDataException("The death diagnostic requires the authentic first-stage entry capture.");
+        byte[] sat=_capture.Read("first-room-native-sat.bin"); _attemptX=sat[17]; _attemptY=sat[16]+1;
+    }
+    public bool PrepareFatalContact()
+    {
+        if(LifeState!=PlayerLifeState.Alive || _items==null) return false;
+        var mummy=_mummies.FirstOrDefault(m=>m.Visible && m.Status is 0 or 7 && m.X/256==Room);
+        if(mummy==null) return false;
+        Player=new PlayerMotion(_items.Map,_motion,mummy.X,mummy.Y,_pickaxe,_knife); return true;
     }
     public byte[] PlayerPoseIndices(int frame, int facing, HeldTool held = HeldTool.None)
     {
@@ -209,6 +261,7 @@ public sealed class RoomViewerSession
 
     private void InitializeItems()
     {
+        _knives.Clear();
         var beforeKnives = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid]).Compose();
         _items = new ItemCollection(_inventory.Stages[Pyramid].Objects, _assembly.Compose(), beforeKnives, _pickupRules);
         _worldTick=-1; _playerJumpControl=0; _mummies.Clear();
@@ -220,9 +273,10 @@ public sealed class RoomViewerSession
     {
         int pyramid = Array.FindIndex(_inventory.Stages, stage => stage.Objects.Any(obj => obj.Kind == kind && obj.Position.Room == 0));
         if (pyramid < 0) throw new InvalidDataException("No authentic item is available for this diagnostic.");
-        ChangePyramid(pyramid-Pyramid); InitializeItems();
+        ChangePyramid(pyramid-Pyramid); _life=new PlayerLifeCycle(_death); InitializeItems();
         var item = _inventory.Stages[Pyramid].Objects.First(obj => obj.Kind == kind && obj.Position.Room == 0);
         ItemSmokeTargetX = item.Position.X+4;
-        Player = new PlayerMotion(_items!.Map, _motion, item.Position.X+5, item.Position.Y-8, _pickaxe, _knife);
+        _attemptX=item.Position.X+5; _attemptY=item.Position.Y-8;
+        Player = new PlayerMotion(_items!.Map, _motion, _attemptX, _attemptY, _pickaxe, _knife);
     }
 }

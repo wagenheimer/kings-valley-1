@@ -17,7 +17,9 @@ internal sealed class RoomViewerGame : Game
     private readonly bool _startLab;
     private readonly bool _stairSmoke;
     private readonly string? _itemSmoke;
-    private bool _lab, _combatShot;
+    private bool _lab, _combatShot, _deathRestarted;
+    private int _gameOverAt=-1,_newRunAt=-1,_lastWipeCapture=-1;
+    private PlayerLifeState? _lastLifeCapture;
     private readonly Dictionary<(HeldTool, int, int), Texture2D> _poses = [];
     private readonly Dictionary<(int Pattern,int Color),Texture2D> _mummyPoses=[];
     private readonly Dictionary<int, Texture2D> _knifePoses = [];
@@ -59,7 +61,7 @@ internal sealed class RoomViewerGame : Game
             var texture = new Texture2D(GraphicsDevice, 16, 16);
             texture.SetData(Colors(_session.KnifePoseIndices(pattern), transparent: true)); _knifePoses.Add(pattern, texture);
         }
-        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke is "throw" or "combat" ? "knife" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
+        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke=="death") _session.StartDeathLab(); else if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke is "throw" or "combat" ? "knife" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
         Refresh();
     }
     private static Color[] Colors(byte[] indices, bool transparent = false) => indices.Select(index =>
@@ -72,7 +74,7 @@ internal sealed class RoomViewerGame : Game
         byte[] background = _guide >= 0 ? _session.GuideIndices(_guide) : _session.BackgroundIndices();
         _background.SetData(Colors(background));
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
-        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump/use tool | R: restart | P: viewer | Mummies active | Player damage/progression pending"; return; }
+        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Lives: {_session.Reserves} spare | {_session.LifeState} | Space: jump/use tool | R: new run | P: viewer | Door entry/progression pending"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | P: player lab | F1: edition guide";
     }
     protected override void Update(GameTime gameTime)
@@ -103,9 +105,22 @@ internal sealed class RoomViewerGame : Game
                 input=0;
                 if(!_combatShot && _session.PrepareCombatShot()) { _combatShot=true; input=24; }
             }
+            if(_itemSmoke=="death" && _frame>=180)
+            {
+                input=0;
+                if(!_deathRestarted)
+                {
+                    if(_session.LifeState==PlayerLifeState.GameOver)
+                    {
+                        if(_gameOverAt<0) _gameOverAt=_frame;
+                        if(_frame>=_gameOverAt+30) { _session.StartPlayerLab(); _deathRestarted=true; _newRunAt=_frame; dirty=true; }
+                    }
+                    else _session.PrepareFatalContact();
+                }
+            }
             if (_session.StepPlayer(input)) dirty = true;
             if (_motionSmoke && _session.Player is { } player)
-                _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, WorldTick = _session.WorldTick, Mummies = _session.Mummies.Select(m=>new { m.Status,m.X,m.Y,m.Frame,m.Timer,m.Visible,m.Type }).ToArray(), Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
+                _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, WorldTick = _session.WorldTick, _session.LifeState, _session.Reserves, _session.WipeColumns, Mummies = _session.Mummies.Select(m=>new { m.Status,m.X,m.Y,m.Frame,m.Timer,m.Visible,m.Type }).ToArray(), Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
         }
         if (_guide < 0 && !_lab)
         {
@@ -117,7 +132,7 @@ internal sealed class RoomViewerGame : Game
             if (Pressed(Keys.R)) { _session.RestoreItems(); dirty = true; }
             if (Pressed(Keys.A)) _session.ShowActorEvidence = !_session.ShowActorEvidence;
         }
-        if (_motionSmoke && _frame == (_itemSmoke=="combat"?760:270))
+        if (_motionSmoke && (_itemSmoke=="death" ? _deathRestarted && _frame>=_newRunAt+30 : _frame == (_itemSmoke=="combat"?760:270)))
         {
             File.WriteAllText(Path.Combine(_evidence!, "runtime.json"), JsonSerializer.Serialize(new { Mode = "Managed player motion lab; incomplete gameplay", Captures = _captures, Trace = _motionStates }, new JsonSerializerOptions { WriteIndented = true }));
             Exit();
@@ -175,11 +190,12 @@ internal sealed class RoomViewerGame : Game
         _batch.Draw(_sceneTarget, new Rectangle(0, 0, width, height), Color.White);
         _batch.End();
         _frame++;
-        if (_evidence != null && (_itemSmoke == "combat" ? _frame is 30 or 90 or 180 or 205 or 210 or 220 or 240 or 260 or 400 or 550 or 700 : _itemSmoke == "throw" ? _frame is 30 or 90 or 105 or 110 or 120 or 130 or 140 or 160 or 180 or 200 or 240 : _motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
+        if (_evidence != null && (_itemSmoke=="death" ? (_frame is 30 or 90 || _session.LifeState!=_lastLifeCapture || (_session.WipeColumns is 8 or 16 or 24 or 32 && _session.WipeColumns!=_lastWipeCapture)) : _itemSmoke == "combat" ? _frame is 30 or 90 or 180 or 205 or 210 or 220 or 240 or 260 or 400 or 550 or 700 : _itemSmoke == "throw" ? _frame is 30 or 90 or 105 or 110 or 120 or 130 or 140 or 160 or 180 or 200 or 240 : _motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
         {
             string name = $"frame-{_frame:000}.bmp";
             WriteGpuFrame(Path.Combine(_evidence, name));
-            _captures.Add(new { File = name, Frame = _frame, Pyramid = _session.Pyramid+1, _session.Room, _session.HiddenCount, _session.ShowActorEvidence, GuidePage = _guide, PlayerX = _session.Player?.X, PlayerY = _session.Player?.Y, _session.Score, _session.Held, _session.GemsCollected, viewport.Scale });
+            _lastLifeCapture=_session.LifeState; _lastWipeCapture=_session.WipeColumns;
+            _captures.Add(new { _session.LifeState, _session.Reserves, _session.WipeColumns, File = name, Frame = _frame, Pyramid = _session.Pyramid+1, _session.Room, _session.HiddenCount, _session.ShowActorEvidence, GuidePage = _guide, PlayerX = _session.Player?.X, PlayerY = _session.Player?.Y, _session.Score, _session.Held, _session.GemsCollected, viewport.Scale });
         }
         base.Draw(gameTime);
     }
