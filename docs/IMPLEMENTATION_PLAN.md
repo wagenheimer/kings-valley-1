@@ -79,3 +79,12 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Exercise all three pickups in MonoGame and inspect native held-tool rendering.
 - [x] Capture the GPU scene through a preserved render target; compare 12 frames with CPU backgrounds.
 - [ ] Implement and validate knife throwing and pickaxe use.
+
+## Eighth milestone: pickaxe action
+
+- [x] Trace native knife/pickaxe action states without importing cartridge code.
+- [x] Implement eligibility, lateral digging, native crack-table overlays and tool consumption.
+- [x] Preserve the earlier/later trap-brick and removed-cell differences.
+- [x] Compare 832 controlled scenarios / 24,768 updates against native routines across four profiles.
+- [x] Exercise authentic item pickup followed by valid digging in the desktop host.
+- [ ] Implement and validate knife flight, collision, bounce, fall and recovery.

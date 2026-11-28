@@ -48,7 +48,7 @@ internal sealed class RoomViewerGame : Game
                 pose.SetData(Colors(_session.PlayerPoseIndices(frame, facing, held), transparent: true));
                 _poses.Add((held, frame, facing), pose);
             }
-        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
+        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
         Refresh();
     }
     private static Color[] Colors(byte[] indices, bool transparent = false) => indices.Select(index =>
@@ -61,7 +61,7 @@ internal sealed class RoomViewerGame : Game
         byte[] background = _guide >= 0 ? _session.GuideIndices(_guide) : _session.BackgroundIndices();
         _background.SetData(Colors(background));
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
-        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump when empty | R: restart | P: viewer | Tool use/enemies pending"; return; }
+        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump/dig | R: restart | P: viewer | Knife use/enemies pending"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | P: player lab | F1: edition guide";
     }
     protected override void Update(GameTime gameTime)
@@ -83,13 +83,13 @@ internal sealed class RoomViewerGame : Game
             if (Pressed(Keys.R)) { _session.StartPlayerLab(); dirty = true; }
             int input = (keys.IsKeyDown(Keys.Up) ? 1 : keys.IsKeyDown(Keys.Down) ? 2 : 0) | (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
             if (_motionSmoke) input = _itemSmoke != null
-                ? (_frame >= 60 && _session.Player!.X > _session.ItemSmokeTargetX ? 4 : 0)
+                ? (_itemSmoke == "dig" && _frame == 100 ? 24 : _frame >= 60 && _session.Player!.X > _session.ItemSmokeTargetX ? 4 : 0)
                 : _stairSmoke
                 ? (_frame is >= 60 and < 190 ? _session.StairSmokeInput : 0)
                 : (_frame is >= 60 and < 150 ? 8 : _frame is >= 150 and < 180 ? 16 : 0);
             if (_session.StepPlayer(input)) dirty = true;
             if (_motionSmoke && _session.Player is { } player)
-                _motionStates.Add(new { Step = _motionStates.Count, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected });
+                _motionStates.Add(new { Step = _motionStates.Count, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait });
         }
         if (_guide < 0 && !_lab)
         {

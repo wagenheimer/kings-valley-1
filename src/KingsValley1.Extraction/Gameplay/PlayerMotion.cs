@@ -1,11 +1,14 @@
 namespace KingsValley1.Extraction.Gameplay;
 
-/// <summary>Initial managed motion slice: walking, platform/door blocking, jumping and falling. Stair acquisition/traversal is included; tools are separate work.</summary>
+/// <summary>Initial managed motion slice: walking, platform/door blocking, jumping and falling. Stair traversal and measured pickaxe actions are included; knife flight remains separate work.</summary>
 public sealed class PlayerMotion
 {
     private readonly int[][] _map;
     private readonly MotionProfile _profile;
     private int _previous, _control, _jumpIndex, _movement, _tick = -1;
+    public PickaxeAction? Digging { get; }
+    public bool ToolConsumed { get; private set; }
+    private int _actionWait;
     public int StairDirection { get; private set; }
     private bool _descending, _verticalJump;
     public int X { get; private set; }
@@ -15,11 +18,12 @@ public sealed class PlayerMotion
     public int Status { get; private set; }
     public int Frame { get; private set; } = 1;
 
-    public PlayerMotion(int[][] map, MotionProfile profile, int x, int y)
+    public PlayerMotion(int[][] map, MotionProfile profile, int x, int y, PickaxeProfile? pickaxe = null)
     {
         if (map.Length != 24 || map.Any(row => row.Length != 96) || profile.JumpDeltas.Length == 0)
             throw new InvalidDataException("Invalid player motion data.");
         _map = map; _profile = profile; X = x; Y = y;
+        if (pickaxe != null) Digging = new PickaxeAction(map, pickaxe);
     }
     private int Tile(int x, int y) => y < 0 || y >= 192 || x < 0 || x >= 768 ? 0x12 : _map[y/8][x/8];
     private bool Solid(int x, int y, bool falling = false)
@@ -76,6 +80,7 @@ public sealed class PlayerMotion
     }
     public void Step(int input, HeldTool held = HeldTool.None)
     {
+        ToolConsumed = false;
         int trigger = input & ~_previous; _previous = input;
         _tick = (_tick + 1) & 255;
         if (Status is 0 or 3)
@@ -83,12 +88,22 @@ public sealed class PlayerMotion
             _control = input;
             if ((input & 12) != 0) Facing = (input >> 2) & 3;
         }
+        if (Status == 5)
+        {
+            Digging!.Update(); X = Digging.X; Y = Digging.Y; Frame = Digging.Frame; _actionWait = Digging.Wait;
+            if (Digging.Complete) { Status = 0; ToolConsumed = true; }
+            return;
+        }
         if (Status == 0)
         {
             if ((trigger & 16) != 0)
             {
-                // Tool actions are a separate milestone; never substitute an empty-hands jump.
-                if (held != HeldTool.None) return;
+                if (held != HeldTool.None)
+                {
+                    if (held == HeldTool.Pickaxe && Digging?.TryStart(X, Y, Facing, _actionWait, Frame) == true)
+                    { Status = 5; X = Digging.X; }
+                    return;
+                }
                 if (CanJump(input))
                 {
                     Status = 1; _control &= ~16; Frame = 2; _jumpIndex = 0;
@@ -98,7 +113,7 @@ public sealed class PlayerMotion
             }
             if (!Ground()) { SnapX(); Fall(); return; }
             if (TryAcquireStair(input)) return;
-            if ((input & 12) == 0) { Frame = 1; return; }
+            if ((input & 12) == 0) { Frame = 1; _actionWait = 0; return; }
             _movement = (_movement+1)&255;
             if (!WalkingBlocked())
             {

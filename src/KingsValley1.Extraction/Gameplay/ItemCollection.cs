@@ -73,6 +73,7 @@ public sealed class ItemCollection
         }
         _pending.Clear();
     }
+    public void ConsumeHeldTool() { Held = HeldTool.None; Version++; }
     public void AfterMotion(int x, int y, int room)
     {
         foreach (string kind in new[] { "knife", "gem", "pickaxe" })
