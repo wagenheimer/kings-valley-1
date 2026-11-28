@@ -27,7 +27,7 @@ public class PickaxeActionTests
         for(int step=45;step<=80;step++) action.Update();
         Assert.Equal(empty,map[12][14]); Assert.False(action.Complete);
         for(int step=81;step<=92;step++) action.Update();
-        Assert.True(action.Complete); Assert.Equal(1,action.Frame);
+        Assert.True(action.Complete); Assert.Equal(1,action.Frame); Assert.Empty(action.VisualTiles);
     }
     [Theory]
     [InlineData(true)]

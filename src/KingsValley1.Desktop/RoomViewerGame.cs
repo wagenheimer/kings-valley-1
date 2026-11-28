@@ -19,6 +19,7 @@ internal sealed class RoomViewerGame : Game
     private readonly string? _itemSmoke;
     private bool _lab;
     private readonly Dictionary<(HeldTool, int, int), Texture2D> _poses = [];
+    private readonly Dictionary<int, Texture2D> _knifePoses = [];
     private readonly List<object> _motionStates = [];
     private readonly List<object> _captures = [];
     private SpriteBatch _batch = null!;
@@ -48,7 +49,12 @@ internal sealed class RoomViewerGame : Game
                 pose.SetData(Colors(_session.PlayerPoseIndices(frame, facing, held), transparent: true));
                 _poses.Add((held, frame, facing), pose);
             }
-        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
+        for (int pattern = 0xF0; pattern <= 0xFC; pattern += 4)
+        {
+            var texture = new Texture2D(GraphicsDevice, 16, 16);
+            texture.SetData(Colors(_session.KnifePoseIndices(pattern), transparent: true)); _knifePoses.Add(pattern, texture);
+        }
+        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke == "throw" ? "knife" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
         Refresh();
     }
     private static Color[] Colors(byte[] indices, bool transparent = false) => indices.Select(index =>
@@ -61,7 +67,7 @@ internal sealed class RoomViewerGame : Game
         byte[] background = _guide >= 0 ? _session.GuideIndices(_guide) : _session.BackgroundIndices();
         _background.SetData(Colors(background));
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
-        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump/dig | R: restart | P: viewer | Knife use/enemies pending"; return; }
+        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump/use tool | R: restart | P: viewer | Enemies/progression pending"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | P: player lab | F1: edition guide";
     }
     protected override void Update(GameTime gameTime)
@@ -83,13 +89,13 @@ internal sealed class RoomViewerGame : Game
             if (Pressed(Keys.R)) { _session.StartPlayerLab(); dirty = true; }
             int input = (keys.IsKeyDown(Keys.Up) ? 1 : keys.IsKeyDown(Keys.Down) ? 2 : 0) | (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
             if (_motionSmoke) input = _itemSmoke != null
-                ? (_itemSmoke == "dig" && _frame == 100 ? 24 : _frame >= 60 && _session.Player!.X > _session.ItemSmokeTargetX ? 4 : 0)
+                ? (_itemSmoke is "dig" or "throw" && _frame == 100 ? 24 : _frame >= 60 && _session.Player!.X > _session.ItemSmokeTargetX ? 4 : 0)
                 : _stairSmoke
                 ? (_frame is >= 60 and < 190 ? _session.StairSmokeInput : 0)
                 : (_frame is >= 60 and < 150 ? 8 : _frame is >= 150 and < 180 ? 16 : 0);
             if (_session.StepPlayer(input)) dirty = true;
             if (_motionSmoke && _session.Player is { } player)
-                _motionStates.Add(new { Step = _motionStates.Count, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait });
+                _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
         }
         if (_guide < 0 && !_lab)
         {
@@ -146,6 +152,9 @@ internal sealed class RoomViewerGame : Game
             var position = new Rectangle(viewport.X + player.X*viewport.Scale, viewport.Y+y*viewport.Scale, 16*viewport.Scale, 16*viewport.Scale);
             _batch.Draw(_poses[(_session.Held, player.Frame, facing)], position, Color.White);
         }
+        if (_guide < 0 && _lab)
+            foreach (var knife in _session.Knives.Reverse().Where(k => k.SpriteVisible && k.SpriteX/256 == _session.Room))
+                _batch.Draw(_knifePoses[knife.SpritePattern], new Rectangle(viewport.X + (knife.SpriteX&255)*viewport.Scale, viewport.Y + knife.SpriteY*viewport.Scale, 16*viewport.Scale, 16*viewport.Scale), Color.White);
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(Color.Black);
@@ -153,7 +162,7 @@ internal sealed class RoomViewerGame : Game
         _batch.Draw(_sceneTarget, new Rectangle(0, 0, width, height), Color.White);
         _batch.End();
         _frame++;
-        if (_evidence != null && (_motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
+        if (_evidence != null && (_itemSmoke == "throw" ? _frame is 30 or 90 or 105 or 110 or 120 or 130 or 140 or 160 or 180 or 200 or 240 : _motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
         {
             string name = $"frame-{_frame:000}.bmp";
             WriteGpuFrame(Path.Combine(_evidence, name));
@@ -171,5 +180,5 @@ internal sealed class RoomViewerGame : Game
         writer.Write(0); writer.Write(width*height*4); writer.Write(0); writer.Write(0); writer.Write(0); writer.Write(0);
         foreach (var pixel in pixels) { writer.Write(pixel.B); writer.Write(pixel.G); writer.Write(pixel.R); writer.Write((byte)255); }
     }
-    protected override void UnloadContent() { _sceneTarget?.Dispose(); foreach (var pose in _poses.Values) pose.Dispose(); _background.Dispose(); _actors.Dispose(); _batch.Dispose(); base.UnloadContent(); }
+    protected override void UnloadContent() { _sceneTarget?.Dispose(); foreach (var pose in _knifePoses.Values) pose.Dispose(); foreach (var pose in _poses.Values) pose.Dispose(); _background.Dispose(); _actors.Dispose(); _batch.Dispose(); base.UnloadContent(); }
 }

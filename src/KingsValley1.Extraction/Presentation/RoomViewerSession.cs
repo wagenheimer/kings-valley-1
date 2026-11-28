@@ -11,6 +11,9 @@ public sealed class RoomViewerSession
     private readonly MotionProfile _motion;
     private readonly PickupRules _pickupRules;
     private readonly PickaxeProfile _pickaxe;
+    private readonly KnifeProfile _knife;
+    private readonly List<(int ObjectIndex, KnifeFlight Flight)> _knives = [];
+    public IEnumerable<KnifeFlight> Knives => _knives.Select(k => k.Flight);
     private readonly Dictionary<HeldTool, byte[]> _poseBanks = [];
     private ItemCollection? _items;
     public HeldTool Held => _items?.Held ?? HeldTool.None;
@@ -36,6 +39,7 @@ public sealed class RoomViewerSession
         _motion = MotionProfile.FromCartridge(cartridge);
         _pickupRules = PickupRules.FromCartridge(cartridge);
         _pickaxe = PickaxeProfile.FromCartridge(cartridge);
+        _knife = KnifeProfile.FromCartridge(cartridge);
         foreach (HeldTool held in new[] { HeldTool.None, HeldTool.Knife, HeldTool.Pickaxe }) _poseBanks.Add(held, NativePlayerPatterns.FromCartridge(cartridge, held));
         _tiles = NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
@@ -43,7 +47,7 @@ public sealed class RoomViewerSession
     }
     public void ChangePyramid(int delta)
     {
-        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear(); Player = null; _items = null;
+        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear(); Player = null; _items = null; _knives.Clear();
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
     public void ChangeRoom(int delta) => Room = (Room + delta % RoomCount + RoomCount) % RoomCount;
@@ -66,6 +70,10 @@ public sealed class RoomViewerSession
             int names = (regs[2] & 15) << 10;
             if (Player.Digging != null)
                 foreach (var tile in Player.Digging.VisualTiles)
+                    if (tile.Key.X/32 == Room && tile.Key.Y is >= 1 and <= 22)
+                        vram[names+tile.Key.Y*32+tile.Key.X%32] = tile.Value;
+            foreach (var knife in Knives)
+                foreach (var tile in knife.VisualTiles)
                     if (tile.Key.X/32 == Room && tile.Key.Y is >= 1 and <= 22)
                         vram[names+tile.Key.Y*32+tile.Key.X%32] = tile.Value;
             string score = Score.ToString("D6"), record = HighScore.ToString("D6");
@@ -98,9 +106,9 @@ public sealed class RoomViewerSession
         ChangePyramid(-Pyramid);
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
-        Player = new PlayerMotion(_items!.Map, _motion, sat[17], sat[16]+1, _pickaxe);
+        Player = new PlayerMotion(_items!.Map, _motion, sat[17], sat[16]+1, _pickaxe, _knife);
     }
-    public void EndPlayerLab() { Player = null; _items = null; }
+    public void EndPlayerLab() { Player = null; _items = null; _knives.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -108,10 +116,27 @@ public sealed class RoomViewerSession
         int diggingVersion = Player.Digging?.Version ?? 0;
         _items.BeginUpdate();
         Player.Step(input & 0x1F, _items.Held);
+        if (Player.KnifeReleased)
+        {
+            int identity = _items.HeldKnifeIndex ?? throw new InvalidDataException("A thrown knife has no inventory identity.");
+            _knives.Add((identity, new KnifeFlight(_items.Map, _knife, Player.X, Player.Y, Player.Fraction, Player.Facing, Player.Throwing!.FailedLaunch)));
+            _knives.Sort((a,b) => a.ObjectIndex.CompareTo(b.ObjectIndex));
+        }
+        bool knifeChanged = false;
+        for (int i = 0; i < _knives.Count; i++)
+        {
+            var knife = _knives[i]; int before = knife.Flight.Version;
+            knife.Flight.Step(Player.Tick); knifeChanged |= before != knife.Flight.Version;
+            if (knife.Flight.Status == 1)
+            {
+                _items.ReturnKnife(knife.ObjectIndex, knife.Flight.X, knife.Flight.Y, knife.Flight.Backing);
+                _knives.RemoveAt(i--);
+            }
+        }
         if (Player.ToolConsumed) _items.ConsumeHeldTool();
         _items.AfterMotion(Player.X & 255, Player.Y, Player.X/256);
         HighScore = Math.Max(HighScore, _items.Score);
-        return version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
+        return knifeChanged || version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
     }
     public byte[] PlayerPoseIndices(int frame, int facing, HeldTool held = HeldTool.None)
     {
@@ -125,6 +150,12 @@ public sealed class RoomViewerSession
         return Tms9918.DecodeSpriteRegion(vram, [0, 2, 0, 0, 0, 0, 3, 0], attributes, 0, 0, 16, 16);
     }
 
+    public byte[] KnifePoseIndices(int pattern)
+    {
+        if (pattern is not (0xF0 or 0xF4 or 0xF8 or 0xFC)) throw new InvalidDataException("Invalid native knife sprite pattern.");
+        byte[] vram = new byte[16384]; _capture.Read("first-room-native-sprite-patterns.bin").CopyTo(vram, 0x1800);
+        return Tms9918.DecodeSpriteRegion(vram, [0, 2, 0, 0, 0, 0, 3, 0], [255, 0, (byte)pattern, 15], 0, 0, 16, 16);
+    }
     public int StairSmokeInput { get; private set; }
     public void StartStairLab()
     {
@@ -137,7 +168,7 @@ public sealed class RoomViewerSession
                     candidates.Add(((x-1)*8+4, (y-2)*8, map[y][x] == 0x16 ? 10 : 6));
         if (candidates.Count == 0) throw new InvalidDataException("No native stair entry is available for the diagnostic.");
         var entry = candidates.MinBy(p => Math.Abs(p.X-113)+Math.Abs(p.Y-72));
-        Player = new PlayerMotion(_items!.Map, _motion, entry.X, entry.Y, _pickaxe);
+        Player = new PlayerMotion(_items!.Map, _motion, entry.X, entry.Y, _pickaxe, _knife);
         StairSmokeInput = entry.Input;
     }
 
@@ -154,6 +185,6 @@ public sealed class RoomViewerSession
         ChangePyramid(pyramid-Pyramid); InitializeItems();
         var item = _inventory.Stages[Pyramid].Objects.First(obj => obj.Kind == kind && obj.Position.Room == 0);
         ItemSmokeTargetX = item.Position.X+4;
-        Player = new PlayerMotion(_items!.Map, _motion, item.Position.X+5, item.Position.Y-8, _pickaxe);
+        Player = new PlayerMotion(_items!.Map, _motion, item.Position.X+5, item.Position.Y-8, _pickaxe, _knife);
     }
 }

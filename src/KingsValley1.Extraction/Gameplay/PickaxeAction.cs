@@ -77,7 +77,10 @@ public sealed class PickaxeAction(int[][] map, PickaxeProfile profile)
                 else
                 {
                     if(Remaining is 12 or 3) map[HoleY/8][HoleX/8]=profile.Revised?1:0;
-                    _visualTiles[(HoleX/8,HoleY/8)]=profile.AnimationPatterns[Remaining]; Version++;
+                    byte pattern=profile.AnimationPatterns[Remaining];
+                    if(pattern==0) _visualTiles.Remove((HoleX/8,HoleY/8));
+                    else _visualTiles[(HoleX/8,HoleY/8)]=pattern;
+                    Version++;
                 }
             }
         }

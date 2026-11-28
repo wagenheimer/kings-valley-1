@@ -11,6 +11,16 @@ public class ItemCollectionTests
         return new(objects, map, map, new PickupRules(5, 17, 1, 9));
     }
     [Fact]
+    public void LandedKnifeCanBeRecoveredAtItsNewPositionWithoutChangingStageSource()
+    {
+        var source=new NativeObject("knife",[80,80],new(80,80,0)); var original=new[] { source }; var items=Collection(original);
+        items.AfterMotion(80,80,0); Assert.Equal(0,items.HeldKnifeIndex);
+        items.ConsumeHeldTool(); items.ReturnKnife(0,120,96,0x21);
+        items.AfterMotion(80,80,0); Assert.Equal(HeldTool.None,items.Held);
+        items.AfterMotion(120,96,0); Assert.Equal(HeldTool.Knife,items.Held); Assert.Equal(0x21,items.Map[12][15]);
+        Assert.Equal(new NativePosition(80,80,0),original[0].Position);
+    }
+    [Fact]
     public void GemScoresOnceAndDisappearsOnTheFollowingUpdate()
     {
         var items = Collection(new NativeObject("gem", [0x50, 80, 80], new(80, 80, 0)));

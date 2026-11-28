@@ -62,14 +62,18 @@ See [desktop runtime and movement evidence](docs/DESKTOP_VIEWER.md) for controls
 
 ## Experimental player lab
 
-Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps with empty hands or uses a held pickaxe, and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. Gems, knives and pickaxes can now be collected; gems award 500 points and held tools use native poses. This is not full gameplay: knife throwing, active enemies, room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
+Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps with empty hands or uses the held tool, and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. Gems, knives and pickaxes can now be collected; gems award 500 points and held tools use native poses. This is not full gameplay: active enemies, room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
 
 The expanded motion audit now covers **12,960 controlled updates** across the four cartridge profiles, including stair acquisition, both slopes, pause/reversal, knife-on-tread entry and alignment rejection. See [stair controls and evidence](docs/STAIR_MOTION.md).
 
 ## Item collection
 
-The player lab now checks native contact bounds for gems, knives and pickaxes, updates the score using native font data, and allows one held tool at a time. Collection timing and map cleanup matched **5,128 native routine cases** across four cartridge profiles. Three native held-tool sprite banks per profile also matched without differences. Space jumps with empty hands or digs with a pickaxe; knife throwing is not implemented yet. See [item collection and validation](docs/ITEM_COLLECTION.md).
+The player lab now checks native contact bounds for gems, knives and pickaxes, updates the score using native font data, and allows one held tool at a time. Collection timing and map cleanup matched **5,128 native routine cases** across four cartridge profiles. Three native held-tool sprite banks per profile also matched without differences. Space jumps with empty hands, throws a knife or digs with a pickaxe. See [item collection and validation](docs/ITEM_COLLECTION.md).
 
 ## Pickaxe use
 
 Pickaxe digging now includes native strike animation, collision-map removal, lateral digging and tool consumption. **832 controlled scenarios / 24,768 updates** matched the four cartridge profiles, preserving their trap-brick and empty-map-ID differences. See [pickaxe behavior and revision evidence](docs/PICKAXE_ACTION.md). The player lab still has no active enemies or campaign progression.
+
+## Knife throwing and recovery
+
+The player lab now throws held knives, renders native tile flight followed by native bounce/fall sprites, and returns landed knives to the collectible inventory at their new position. **1,824 scenarios / 37,302 updates** matched the four cartridge profiles, including their different launch guards. Enemy hits remain pending. See [knife behavior, graphics and validation](docs/KNIFE_ACTION.md).

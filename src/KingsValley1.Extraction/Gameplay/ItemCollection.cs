@@ -29,6 +29,7 @@ public sealed class ItemCollection
     private readonly HashSet<int> _pending = [], _removed = [];
     public int[][] Map { get; }
     public HeldTool Held { get; private set; }
+    public int? HeldKnifeIndex { get; private set; }
     public int Score { get; private set; }
     public int GemsCollected { get; private set; }
     public int Version { get; private set; }
@@ -43,7 +44,7 @@ public sealed class ItemCollection
     };
     public ItemCollection(NativeObject[] objects, int[][] map, int[][] beforeKnives, PickupRules rules, HeldTool initialHeld = HeldTool.None)
     {
-        _objects = objects; _rules = rules; Held = initialHeld;
+        _objects = objects.ToArray(); _rules = rules; Held = initialHeld;
         Map = map.Select(row => row.ToArray()).ToArray();
         for (int i = 0; i < objects.Length; i++)
             if (objects[i].Kind == "knife")
@@ -73,7 +74,13 @@ public sealed class ItemCollection
         }
         _pending.Clear();
     }
-    public void ConsumeHeldTool() { Held = HeldTool.None; Version++; }
+    public void ConsumeHeldTool() { Held = HeldTool.None; HeldKnifeIndex = null; Version++; }
+    public void ReturnKnife(int index, int x, int y, int backing)
+    {
+        if (index < 0 || index >= _objects.Length || _objects[index].Kind != "knife") throw new InvalidDataException("Invalid returning knife identity.");
+        _objects[index] = _objects[index] with { Position = new NativePosition(y, x & 255, x / 256) };
+        _knifeBacking[index] = backing; _removed.Remove(index); Version++;
+    }
     public void AfterMotion(int x, int y, int room)
     {
         foreach (string kind in new[] { "knife", "gem", "pickaxe" })
@@ -88,6 +95,7 @@ public sealed class ItemCollection
                 else
                 {
                     Held = kind == "knife" ? HeldTool.Knife : HeldTool.Pickaxe;
+                    HeldKnifeIndex = kind == "knife" ? i : null;
                     _removed.Add(i); var p = Cell(i);
                     Map[p.Y][p.X] = kind == "knife" ? _knifeBacking[i] : 0;
                 }

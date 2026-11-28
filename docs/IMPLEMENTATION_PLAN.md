@@ -88,3 +88,13 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Compare 832 controlled scenarios / 24,768 updates against native routines across four profiles.
 - [x] Exercise authentic item pickup followed by valid digging in the desktop host.
 - [ ] Implement and validate knife flight, collision, bounce, fall and recovery.
+
+## Ninth milestone: knife action and recovery
+
+- [x] Read native flight-pattern and bounce tables from each verified cartridge profile.
+- [x] Implement measured throwing guards, release animation, flight, collision, bounce and fall.
+- [x] Preserve native tile flight versus sprite bounce/fall presentation.
+- [x] Return a landed knife to its original inventory identity at its runtime position.
+- [x] Compare 1,824 scenarios / 37,302 updates across four profiles, including visible name-table writes.
+- [x] Regress source-object isolation and completed digging-overlay cleanup.
+- [ ] Implement active enemies and validate knife hits against them.

@@ -1,6 +1,6 @@
 # Native pickaxe action and cartridge revisions
 
-The player lab now supports pickaxe use through Space while holding a pickaxe and standing in a valid native position. Digging locks normal movement, retains the held-tool artwork until completion, updates the collision map at the native strikes and consumes the tool at completion. Knife throwing remains research only.
+The player lab now supports pickaxe use through Space while holding a pickaxe and standing in a valid native position. Digging locks normal movement, retains the held-tool artwork until completion, updates the collision map at the native strikes and consumes the tool at completion. Knife throwing is implemented in the [following milestone](KNIFE_ACTION.md).
 
 ## Measured behavior
 
@@ -18,7 +18,7 @@ The inventoried BBBB29B2 profile uses the earlier behavior; DDA0D1BF and the two
 - A fully removed tile becomes map ID 01 in the later profile and 00 in the earlier profile. Both map to empty artwork in this comparison, but the logical value is preserved.
 - The two-row floor action timing matched across profiles. The different instruction sequence used for horizontal target offsets did not produce a different offset in the tested alignments: right digging uses X+16; left digging uses X or X+8 according to alignment. It is not treated as a gameplay difference.
 
-The ignored annotated disassembly also describes later-revision knife guards while exits open and when adjacent to objects, and changed trap-wall placements in pyramids 10 and 12. These are research leads; the current pickaxe audit does not establish knife-flight equivalence or validate those stage changes.
+The ignored annotated disassembly also describes later-revision knife guards while exits open and when adjacent to objects, and changed trap-wall placements in pyramids 10 and 12. The following knife audit confirms the launch guards. The pickaxe audit does not validate those stage placement changes.
 
 ## Validation and runtime evidence
 
@@ -30,4 +30,4 @@ Run the native audit with KingsValley1.Probe <cartridge> <new-output-directory> 
 
 ## Remaining work
 
-Knife throwing, collision, bounce/fall/recovery, enemies, rotating-door interaction, room transitions, deaths, campaign progression and audio remain pending. The expanded disk edition remains separate pending work. No sibling project, cartridge source file or personal save is modified.
+Knife throwing and recovery are implemented in the following milestone. Active enemies, rotating-door interaction, room transitions, deaths, campaign progression and audio remain pending. The expanded disk edition remains separate pending work. No sibling project, cartridge source file or personal save is modified.
