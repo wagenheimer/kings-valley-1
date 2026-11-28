@@ -1,7 +1,7 @@
 using KingsValley1.Extraction.Presentation;
 using KingsValley1.Desktop;
 
-if (!(args.Length == 2 || (args.Length == 3 && args[2] == "--player-lab") || (args.Length == 4 && args[2] is "--smoke" or "--motion-smoke")))
+if (!(args.Length == 2 || (args.Length == 3 && args[2] == "--player-lab") || (args.Length == 4 && args[2] is "--smoke" or "--motion-smoke" or "--stair-smoke")))
 {
     Console.Error.WriteLine("Usage: KingsValley1.Desktop <raw-cartridge.rom> <verified-room-capture-directory> [--player-lab | --smoke <new-evidence-directory> | --motion-smoke <new-evidence-directory>]");
     return 2;
@@ -16,7 +16,7 @@ try
     string? evidence = args.Length == 4 ? Path.GetFullPath(args[3]) : null;
     if (evidence != null && (Directory.Exists(evidence) || File.Exists(evidence))) throw new IOException("Evidence directory already exists.");
     if (evidence != null) Directory.CreateDirectory(evidence);
-    using var game = new RoomViewerGame(session, evidence, args.Length == 4 && args[2] == "--motion-smoke", args.Length == 3 && args[2] == "--player-lab");
+    using var game = new RoomViewerGame(session, evidence, args.Length == 4 && args[2] == "--motion-smoke", args.Length == 3 && args[2] == "--player-lab", args.Length == 4 && args[2] == "--stair-smoke");
     game.Run();
     return 0;
 }

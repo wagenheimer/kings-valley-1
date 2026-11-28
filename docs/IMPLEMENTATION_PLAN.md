@@ -59,3 +59,13 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Render authentic player poses separately in the desktop lab.
 - [x] Test the actual window during movement, jump and landing; preserve GPU captures.
 - [ ] Implement and validate stairs, tools, enemies, room transitions and progression.
+
+## Sixth milestone: stair traversal
+
+- [x] Add failing tests for ascent entry, alternate-update movement, endpoint exit and descent pause.
+- [x] Implement native stair acquisition, alignment, diagonal traversal, pause and reversal.
+- [x] Preserve combined Up+Jump clearance semantics with a regression test.
+- [x] Expand native differential checks to both slopes, knife treads and rejected alignment.
+- [x] Add Up/Down controls and a diagnostic using the authentic first-room stairs.
+- [x] Exercise the desktop window and inspect a GPU capture during descent.
+- [ ] Implement player-driven item interactions next.

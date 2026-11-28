@@ -14,6 +14,7 @@ internal sealed class RoomViewerGame : Game
     private readonly string? _evidence;
     private readonly bool _motionSmoke;
     private readonly bool _startLab;
+    private readonly bool _stairSmoke;
     private bool _lab;
     private readonly Dictionary<(int, int), Texture2D> _poses = [];
     private readonly List<object> _motionStates = [];
@@ -23,9 +24,9 @@ internal sealed class RoomViewerGame : Game
     private KeyboardState _previous;
     private int _frame, _guide = -1;
 
-    public RoomViewerGame(RoomViewerSession session, string? evidence, bool motionSmoke = false, bool startLab = false)
+    public RoomViewerGame(RoomViewerSession session, string? evidence, bool motionSmoke = false, bool startLab = false, bool stairSmoke = false)
     {
-        _session = session; _evidence = evidence; _motionSmoke = motionSmoke; _startLab = startLab;
+        _session = session; _evidence = evidence; _motionSmoke = motionSmoke || stairSmoke; _startLab = startLab; _stairSmoke = stairSmoke;
         _graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1024, PreferredBackBufferHeight = 848, SynchronizeWithVerticalRetrace = true };
         Window.AllowUserResizing = true; IsMouseVisible = true;
         IsFixedTimeStep = true; TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 60);
@@ -43,7 +44,7 @@ internal sealed class RoomViewerGame : Game
                 pose.SetData(Colors(_session.PlayerPoseIndices(frame, facing), transparent: true));
                 _poses.Add((frame, facing), pose);
             }
-        if (_motionSmoke || _startLab) { _lab = true; _session.StartPlayerLab(); }
+        if (_motionSmoke || _startLab) { _lab = true; if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
         Refresh();
     }
     private static Color[] Colors(byte[] indices, bool transparent = false) => indices.Select(index =>
@@ -54,7 +55,7 @@ internal sealed class RoomViewerGame : Game
     private void Refresh()
     {
         _background.SetData(Colors(_guide >= 0 ? _session.GuideIndices(_guide) : _session.BackgroundIndices()));
-        if (_lab) { Window.Title = "King's Valley I - PLAYER LAB | Left/Right: walk | Space: jump | R: restart | P: viewer | F1: edition guide | No stairs, tools or active enemies yet"; return; }
+        if (_lab) { Window.Title = "King's Valley I - PLAYER LAB | Left/Right: walk | Up/Down: stairs | Space: jump | R: restart | P: viewer | F1: edition guide | No tools or active enemies yet"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | P: player lab | F1: edition guide";
     }
     protected override void Update(GameTime gameTime)
@@ -74,11 +75,13 @@ internal sealed class RoomViewerGame : Game
         if (_guide < 0 && _lab)
         {
             if (Pressed(Keys.R)) { _session.StartPlayerLab(); dirty = true; }
-            int input = (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
-            if (_motionSmoke) input = _frame is >= 60 and < 150 ? 8 : _frame is >= 150 and < 180 ? 16 : 0;
+            int input = (keys.IsKeyDown(Keys.Up) ? 1 : keys.IsKeyDown(Keys.Down) ? 2 : 0) | (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
+            if (_motionSmoke) input = _stairSmoke
+                ? (_frame is >= 60 and < 190 ? _session.StairSmokeInput : 0)
+                : (_frame is >= 60 and < 150 ? 8 : _frame is >= 150 and < 180 ? 16 : 0);
             _session.StepPlayer(input);
             if (_motionSmoke && _session.Player is { } player)
-                _motionStates.Add(new { Step = _motionStates.Count, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame });
+                _motionStates.Add(new { Step = _motionStates.Count, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection });
         }
         if (_guide < 0 && !_lab)
         {

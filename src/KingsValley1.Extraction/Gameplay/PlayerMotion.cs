@@ -1,11 +1,12 @@
 namespace KingsValley1.Extraction.Gameplay;
 
-/// <summary>Initial managed motion slice: walking, platform/door blocking, jumping and falling. Stair actions and tools are separate work.</summary>
+/// <summary>Initial managed motion slice: walking, platform/door blocking, jumping and falling. Stair acquisition/traversal is included; tools are separate work.</summary>
 public sealed class PlayerMotion
 {
     private readonly int[][] _map;
     private readonly MotionProfile _profile;
-    private int _previous, _control, _jumpIndex, _movement;
+    private int _previous, _control, _jumpIndex, _movement, _tick = -1;
+    public int StairDirection { get; private set; }
     private bool _descending, _verticalJump;
     public int X { get; private set; }
     public int Fraction { get; private set; }
@@ -46,28 +47,55 @@ public sealed class PlayerMotion
     private bool CanJump(int input)
     {
         if (Y == 0 || Solid(X+4, Y-2) || Solid(X+10, Y-2)) return false;
-        if ((input & 12) == 0) return true;
+        if (input == 0x10) return true;
         int lead = (Facing & 1) != 0 ? 3 : 12;
         if (!Solid(X+lead, Y+4)) return !Solid(X+lead, Y-4);
         return !Solid(X+lead, Y-4) && !Solid(X+lead, Y-12) && !Solid(X+8, Y-12);
     }
+    private bool TryAcquireStair(int input)
+    {
+        int offset = X & 7;
+        if ((input & 1) != 0)
+        {
+            if (offset == 0) return false;
+            int expected = offset < 5 ? 0x22 : 0x21;
+            int tile = Tile((X/8+1)*8, (Y/8+1)*8);
+            if (tile != expected && tile != expected+0x10) return false;
+            StairDirection = (tile & 1) ^ 1;
+            Y -= Math.Min(offset, 8-offset);
+            Status = 3; return true;
+        }
+        if ((input & 2) != 0 && offset == 4)
+        {
+            int tile = Tile((X/8+1)*8, (Y/8+2)*8);
+            if (tile is not (0x16 or 0x17)) return false;
+            StairDirection = tile & 1; Y += 4;
+            Status = 3; return true;
+        }
+        return false;
+    }
     public void Step(int input)
     {
         int trigger = input & ~_previous; _previous = input;
-        if (Status == 0)
+        _tick = (_tick + 1) & 255;
+        if (Status is 0 or 3)
         {
             _control = input;
             if ((input & 12) != 0) Facing = (input >> 2) & 3;
+        }
+        if (Status == 0)
+        {
             if ((trigger & 16) != 0)
             {
                 if (CanJump(input))
                 {
                     Status = 1; _control &= ~16; Frame = 2; _jumpIndex = 0;
-                    _descending = false; _verticalJump = (input & 12) == 0;
+                    _descending = false; _verticalJump = input == 0x10;
                 }
                 return;
             }
             if (!Ground()) { SnapX(); Fall(); return; }
+            if (TryAcquireStair(input)) return;
             if ((input & 12) == 0) { Frame = 1; return; }
             _movement = (_movement+1)&255;
             if (!WalkingBlocked())
@@ -76,6 +104,20 @@ public sealed class PlayerMotion
                 X = fixedX >> 8; Fraction = fixedX & 255;
             }
             Frame = (_movement >> 2)&7;
+            return;
+        }
+        if (Status == 3)
+        {
+            if ((_control & 12) == 0) return;
+            if ((_tick & 1) == 0)
+            {
+                if ((X & 3) == 0 && (Y & 7) == 0 && (Tile(X+8, Y+16) & 0xF0) == 0x10)
+                { Status = 0; return; }
+                X += (Facing & 1) != 0 ? -1 : 1;
+                Y += ((StairDirection + Facing) & 1) != 0 ? -1 : 1;
+                _movement = (_movement+1) & 255;
+            }
+            Frame = (_movement >> 2) & 7;
             return;
         }
         if (Status == 2) { Fall(); return; }

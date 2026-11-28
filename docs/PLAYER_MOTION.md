@@ -10,7 +10,7 @@ dotnet run --no-restore --project src/KingsValley1.Desktop -- /path/to/inventori
 
 The mode implements fractional walking, initial wall/rotating-door blocking, jumps and falling/landing. It does not run the Z80 emulator. Actors use native ROM sprite patterns, native animation indices, native colors and separately positioned transparent textures. No player shapes are synthesized.
 
-Stair actions, room transitions, item pickup, tools, door rotation, active enemies, deaths, campaign progression and audio are not implemented in this mode. Rendered collectible items remain visible; G in the viewer is still a rendering preview, not player-driven collection. This is not a complete playable remake. Use R to recover while testing unsupported interactions.
+Room transitions, item pickup, tools, door rotation, active enemies, deaths, campaign progression and audio are not implemented in this mode. Stair acquisition and traversal are covered by the follow-up linked below. Rendered collectible items remain visible; G in the viewer is still a rendering preview, not player-driven collection. This is not a complete playable remake. Use R to recover while testing unsupported interactions.
 
 ## Measured profile
 
@@ -39,3 +39,7 @@ The MonoGame lab was run with a scripted rightward walk, jump and return to the 
 The full solution built with zero warnings/errors; 32 unit tests passed. A transient MSBuild node/temp failure was bypassed for the validation command using a task-local artifacts/build-temp directory, disabled node reuse and out-of-process MSBuild. No global temp directories, SDK installation or sibling projects were changed.
 
 Next: measure and implement stair acquisition/traversal, then expand native comparisons and add player-driven item interactions. Keep managed behavior claims separate from reference-emulator evidence.
+
+## Stair follow-up
+
+Stair entry, traversal, endpoint exit, pausing and reversal are now implemented and compared with the native routine. See [STAIR_MOTION.md](STAIR_MOTION.md) for controls and the expanded 12,960-record audit. The eight-scenario results above remain the original walking/jumping milestone.

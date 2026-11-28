@@ -49,3 +49,5 @@ This milestone delivers the interactive room viewer and the first native movemen
 ## Player-lab follow-up
 
 An experimental managed walking/jumping mode is now available through P or --player-lab. See [PLAYER_MOTION.md](PLAYER_MOTION.md) for controls, native differential comparisons and remaining mechanics. The earlier movement-trace limitations above describe that earlier research milestone, not a claim that the controller is still wholly absent.
+
+The stair follow-up is also available in PLAYER LAB: Up/Down acquires a native stair entry, then Left/Right traverses it. See [STAIR_MOTION.md](STAIR_MOTION.md) for native comparison and runtime evidence.

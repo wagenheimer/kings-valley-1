@@ -75,7 +75,7 @@ public sealed class RoomViewerSession
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         Player = new PlayerMotion(_assembly.Compose(), _motion, sat[17], sat[16]+1);
     }
-    public void StepPlayer(int input) => Player?.Step(input & 0x1C);
+    public void StepPlayer(int input) => Player?.Step(input & 0x1F);
     public byte[] PlayerPoseIndices(int frame, int facing)
     {
         if (frame < 0 || frame >= _motion.PosePatterns.Length || facing is not (1 or 2))
@@ -86,5 +86,21 @@ public sealed class RoomViewerSession
         byte pattern = (byte)(_motion.PosePatterns[frame] + (facing == 1 ? 0x60 : 0));
         byte[] attributes = [255, 0, pattern, sat[19], 255, 0, (byte)(pattern+4), sat[23]];
         return Tms9918.DecodeSpriteRegion(vram, [0, 2, 0, 0, 0, 0, 3, 0], attributes, 0, 0, 16, 16);
+    }
+
+    public int StairSmokeInput { get; private set; }
+    public void StartStairLab()
+    {
+        StartPlayerLab();
+        var map = _assembly.Compose();
+        var candidates = new List<(int X, int Y, int Input)>();
+        for (int y = 2; y < 22; y++)
+            for (int x = 1; x < 32; x++)
+                if (map[y][x] is 0x16 or 0x17)
+                    candidates.Add(((x-1)*8+4, (y-2)*8, map[y][x] == 0x16 ? 10 : 6));
+        if (candidates.Count == 0) throw new InvalidDataException("No native stair entry is available for the diagnostic.");
+        var entry = candidates.MinBy(p => Math.Abs(p.X-113)+Math.Abs(p.Y-72));
+        Player = new PlayerMotion(map, _motion, entry.X, entry.Y);
+        StairSmokeInput = entry.Input;
     }
 }

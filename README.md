@@ -62,4 +62,6 @@ See [desktop runtime and movement evidence](docs/DESKTOP_VIEWER.md) for controls
 
 ## Experimental player lab
 
-Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Space** jumps and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. This is not full gameplay: stairs, collection, tools, active enemies and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
+Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. This is not full gameplay: collection, tools, active enemies, room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
+
+The expanded motion audit now covers **12,960 controlled updates** across the four cartridge profiles, including stair acquisition, both slopes, pause/reversal, knife-on-tread entry and alignment rejection. See [stair controls and evidence](docs/STAIR_MOTION.md).

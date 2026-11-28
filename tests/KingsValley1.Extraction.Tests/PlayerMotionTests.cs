@@ -27,4 +27,13 @@ public class PlayerMotionTests
         for (int i = 0; i < 50; i++) player.Step(16);
         Assert.Equal(72, player.Y); Assert.Equal(0, player.Status);
     }
+
+    [Fact]
+    public void UpAndJumpUsesNativeForwardClearanceInsteadOfVerticalOnlyRules()
+    {
+        var map = Floor(); map[9][12] = map[7][12] = 0x12;
+        var player = new PlayerMotion(map, new MotionProfile(168, [4, 2, 0], [0, 0, 0]), 100, 72);
+        player.Step(17);
+        Assert.Equal(0, player.Status); Assert.Equal(72, player.Y);
+    }
 }
