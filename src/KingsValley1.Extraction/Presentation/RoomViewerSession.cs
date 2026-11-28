@@ -12,6 +12,12 @@ public sealed class RoomViewerSession
     private readonly PickupRules _pickupRules;
     private readonly PickaxeProfile _pickaxe;
     private readonly KnifeProfile _knife;
+    private readonly MummyProfile _mummy;
+    private readonly List<MummyActor> _mummies = [];
+    private int _worldTick=-1, _playerJumpControl;
+    public int WorldTick=>_worldTick;
+    public IReadOnlyList<MummyActor> Mummies=>_mummies;
+    public IEnumerable<(int Pattern,int Color)> MummyPoses=>_mummy.Types.Select(t=>(int)(t&15)).Distinct().SelectMany(color=>_mummy.Frames.SelectMany(pattern=>new[] { ((int)pattern,color),((pattern+96)&255,color) })).Distinct();
     private readonly List<(int ObjectIndex, KnifeFlight Flight)> _knives = [];
     public IEnumerable<KnifeFlight> Knives => _knives.Select(k => k.Flight);
     private readonly Dictionary<HeldTool, byte[]> _poseBanks = [];
@@ -40,6 +46,7 @@ public sealed class RoomViewerSession
         _pickupRules = PickupRules.FromCartridge(cartridge);
         _pickaxe = PickaxeProfile.FromCartridge(cartridge);
         _knife = KnifeProfile.FromCartridge(cartridge);
+        _mummy = MummyProfile.FromCartridge(cartridge);
         foreach (HeldTool held in new[] { HeldTool.None, HeldTool.Knife, HeldTool.Pickaxe }) _poseBanks.Add(held, NativePlayerPatterns.FromCartridge(cartridge, held));
         _tiles = NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
@@ -47,7 +54,7 @@ public sealed class RoomViewerSession
     }
     public void ChangePyramid(int delta)
     {
-        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear(); Player = null; _items = null; _knives.Clear();
+        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear(); Player = null; _items = null; _knives.Clear(); _mummies.Clear();
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
     public void ChangeRoom(int delta) => Room = (Room + delta % RoomCount + RoomCount) % RoomCount;
@@ -108,14 +115,19 @@ public sealed class RoomViewerSession
         InitializeItems();
         Player = new PlayerMotion(_items!.Map, _motion, sat[17], sat[16]+1, _pickaxe, _knife);
     }
-    public void EndPlayerLab() { Player = null; _items = null; _knives.Clear(); }
+    public void EndPlayerLab() { Player = null; _items = null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
         int version = _items.Version;
         int diggingVersion = Player.Digging?.Version ?? 0;
+        _worldTick=(_worldTick+1)&255;
+        foreach(var mummy in _mummies) mummy.Step(_worldTick,Player.X,Player.Y,Player.Status,playerJumpControl:_playerJumpControl);
         _items.BeginUpdate();
+        int previousStatus=Player.Status;
         Player.Step(input & 0x1F, _items.Held);
+        if(previousStatus==0 && Player.Status==1) _playerJumpControl=input;
+        else if(Player.Status==3) _playerJumpControl=Player.StairDirection;
         if (Player.KnifeReleased)
         {
             int identity = _items.HeldKnifeIndex ?? throw new InvalidDataException("A thrown knife has no inventory identity.");
@@ -126,7 +138,12 @@ public sealed class RoomViewerSession
         for (int i = 0; i < _knives.Count; i++)
         {
             var knife = _knives[i]; int before = knife.Flight.Version;
-            knife.Flight.Step(Player.Tick); knifeChanged |= before != knife.Flight.Version;
+            knife.Flight.Step(_worldTick,(x,y)=>
+            {
+                foreach(var mummy in _mummies)
+                    if(mummy.TryKnifeHit(x,y)) { _items.AddScore(100); return true; }
+                return false;
+            }); knifeChanged |= before != knife.Flight.Version;
             if (knife.Flight.Status == 1)
             {
                 _items.ReturnKnife(knife.ObjectIndex, knife.Flight.X, knife.Flight.Y, knife.Flight.Backing);
@@ -156,6 +173,24 @@ public sealed class RoomViewerSession
         byte[] vram = new byte[16384]; _capture.Read("first-room-native-sprite-patterns.bin").CopyTo(vram, 0x1800);
         return Tms9918.DecodeSpriteRegion(vram, [0, 2, 0, 0, 0, 0, 3, 0], [255, 0, (byte)pattern, 15], 0, 0, 16, 16);
     }
+    public byte[] MummyPoseIndices(int pattern,int color)
+    {
+        if(pattern<0 || pattern>255 || color<1 || color>15) throw new InvalidDataException("Invalid native mummy sprite.");
+        byte[] vram=new byte[16384]; _capture.Read("first-room-native-sprite-patterns.bin").CopyTo(vram,0x1800);
+        return Tms9918.DecodeSpriteRegion(vram,[0,2,0,0,0,0,3,0],[255,0,(byte)pattern,(byte)color],0,0,16,16);
+    }
+    public bool PrepareCombatShot()
+    {
+        if(_items?.Held!=HeldTool.Knife) return false;
+        foreach(var mummy in _mummies.Where(m=>m.Visible && m.Status is 0 or 7 && m.X/256==Room))
+        {
+            int x=mummy.X-40,y=mummy.Y;
+            bool Solid(int px,int py)=>px<0 || px>=256 || py<0 || py>=192 || (_items.Map[py/8][px/8]&240) is 16 or 80;
+            if(x<8 || y<8 || y>168 || Solid(x+4,y) || Solid(x+10,y+8) || !(Solid(x+6,y+17)||Solid(x+10,y+17))) continue;
+            Player=new PlayerMotion(_items.Map,_motion,x,y,_pickaxe,_knife); return true;
+        }
+        return false;
+    }
     public int StairSmokeInput { get; private set; }
     public void StartStairLab()
     {
@@ -176,6 +211,9 @@ public sealed class RoomViewerSession
     {
         var beforeKnives = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid]).Compose();
         _items = new ItemCollection(_inventory.Stages[Pyramid].Objects, _assembly.Compose(), beforeKnives, _pickupRules);
+        _worldTick=-1; _playerJumpControl=0; _mummies.Clear();
+        foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="mummy"))
+            _mummies.Add(new MummyActor(_items.Map,_mummy,obj.Position.Room*256+obj.Position.X,obj.Position.Y,Math.Min(obj.RawBytes[2],4)));
     }
     public int ItemSmokeTargetX { get; private set; }
     public void StartItemLab(string kind)

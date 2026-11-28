@@ -46,7 +46,7 @@ public sealed class KnifeThrowAction(int[][] map,KnifeProfile profile)
     }
 }
 
-/// <summary>Native knife motion without mummy interactions. Map changes and native name-table patterns remain separate.</summary>
+/// <summary>Native knife motion with an optional world-owned mummy-contact callback. Map changes and native name-table patterns remain separate.</summary>
 public sealed class KnifeFlight
 {
     private readonly int[][] _map;
@@ -77,7 +77,7 @@ public sealed class KnifeFlight
     private void ClearFlight() { if(_visualTiles.Count>0) { _visualTiles.Clear(); Version++; } }
     private void Sprite(int tick) { SpriteVisible=true; SpriteX=X; SpriteY=Y+1; SpritePattern=0xF0+(tick&12); }
     private void Land() { Status=0; SpriteVisible=false; ClearFlight(); }
-    public void Step(int tick)
+    public void Step(int tick, Func<int,int,bool>? hitMummy = null)
     {
         bool left=(Facing&1)!=0;
         if(Status==1) return;
@@ -110,6 +110,7 @@ public sealed class KnifeFlight
             }
             if(left) { BackingRight=Backing; Backing=Tile(X-8,Y); }
             else { Backing=BackingRight; BackingRight=Tile(X+8,Y); }
+            if(hitMummy?.Invoke(X,Y)==true) { Status=6; ClearFlight(); Version++; return; }
             int tileAhead=Tile(X+(left?-8:8),Y);
             if(Obstacle(tileAhead) && tileAhead!=0x40) { Status=6; ClearFlight(); }
             else if(localX is 0 or 248) ClearFlight();

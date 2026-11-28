@@ -74,6 +74,7 @@ public sealed class ItemCollection
         }
         _pending.Clear();
     }
+    public void AddScore(int points) { Score=(Score+points)%1_000_000; Version++; }
     public void ConsumeHeldTool() { Held = HeldTool.None; HeldKnifeIndex = null; Version++; }
     public void ReturnKnife(int index, int x, int y, int backing)
     {

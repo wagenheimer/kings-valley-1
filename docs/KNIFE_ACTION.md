@@ -1,6 +1,6 @@
 # Native knife throwing, flight and recovery
 
-The original-cartridge player lab now uses Space to throw a held knife. Empty hands jump; a held pickaxe digs. Throwing, flying, hitting an obstacle, bouncing, falling and returning to the ground use separate measured native states. Active mummy collisions remain pending with enemy gameplay.
+The original-cartridge player lab now uses Space to throw a held knife. Empty hands jump; a held pickaxe digs. Throwing, flying, hitting an obstacle, bouncing, falling and returning to the ground use separate measured native states. Active mummy collisions and their 100-point reward are implemented in the [following milestone](MUMMY_GAMEPLAY.md).
 
 ## Action and inventory
 
@@ -32,4 +32,4 @@ Runtime evidence under ignored artifacts/throw-lab-smoke-02 includes 21 updates 
 
 ## Remaining game work
 
-Active enemies and knife hits against them, rotating-door interaction, player room transitions, deaths, campaign progression, audio and the expanded disk campaign remain pending. The current desktop host remains an experimental player lab, not the finished remake.
+Active mummies and knife hits are implemented in the following milestone. Player contact damage/death, rotating-door interaction, player room transitions, campaign progression, audio and the expanded disk campaign remain pending. The current desktop host remains an experimental player lab, not the finished remake.

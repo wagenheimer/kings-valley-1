@@ -98,3 +98,13 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Compare 1,824 scenarios / 37,302 updates across four profiles, including visible name-table writes.
 - [x] Regress source-object isolation and completed digging-overlay cleanup.
 - [ ] Implement active enemies and validate knife hits against them.
+
+## Tenth milestone: active mummies and knife impacts
+
+- [x] Read native type speeds/colors, thinking/stair tables, poses and hit bounds per profile.
+- [x] Implement all native mummy states, pursuit, stairs, stress and neighboring-room guards.
+- [x] Integrate native-order world updates, knife impacts, 100-point scoring and reappearance.
+- [x] Compare 380 AI scenarios / 342,000 updates across all four cartridge profiles.
+- [x] Compare 7,200 hit contacts and 40 combined flight/impact scenarios / 3,440 updates.
+- [x] Exercise actual MonoGame combat and review impact/appearance captures.
+- [ ] Implement player contact damage, death/life loss and restart flow.

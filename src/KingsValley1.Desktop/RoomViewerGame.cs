@@ -17,8 +17,9 @@ internal sealed class RoomViewerGame : Game
     private readonly bool _startLab;
     private readonly bool _stairSmoke;
     private readonly string? _itemSmoke;
-    private bool _lab;
+    private bool _lab, _combatShot;
     private readonly Dictionary<(HeldTool, int, int), Texture2D> _poses = [];
+    private readonly Dictionary<(int Pattern,int Color),Texture2D> _mummyPoses=[];
     private readonly Dictionary<int, Texture2D> _knifePoses = [];
     private readonly List<object> _motionStates = [];
     private readonly List<object> _captures = [];
@@ -49,12 +50,16 @@ internal sealed class RoomViewerGame : Game
                 pose.SetData(Colors(_session.PlayerPoseIndices(frame, facing, held), transparent: true));
                 _poses.Add((held, frame, facing), pose);
             }
+        foreach(var pose in _session.MummyPoses)
+        {
+            var texture=new Texture2D(GraphicsDevice,16,16); texture.SetData(Colors(_session.MummyPoseIndices(pose.Pattern,pose.Color),transparent:true)); _mummyPoses.Add(pose,texture);
+        }
         for (int pattern = 0xF0; pattern <= 0xFC; pattern += 4)
         {
             var texture = new Texture2D(GraphicsDevice, 16, 16);
             texture.SetData(Colors(_session.KnifePoseIndices(pattern), transparent: true)); _knifePoses.Add(pattern, texture);
         }
-        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke == "throw" ? "knife" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
+        if (_motionSmoke || _startLab) { _lab = true; if (_itemSmoke != null) _session.StartItemLab(_itemSmoke == "dig" ? "pickaxe" : _itemSmoke is "throw" or "combat" ? "knife" : _itemSmoke); else if (_stairSmoke) _session.StartStairLab(); else _session.StartPlayerLab(); }
         Refresh();
     }
     private static Color[] Colors(byte[] indices, bool transparent = false) => indices.Select(index =>
@@ -67,7 +72,7 @@ internal sealed class RoomViewerGame : Game
         byte[] background = _guide >= 0 ? _session.GuideIndices(_guide) : _session.BackgroundIndices();
         _background.SetData(Colors(background));
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
-        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump/use tool | R: restart | P: viewer | Enemies/progression pending"; return; }
+        if (_lab) { Window.Title = $"King's Valley I - PLAYER LAB | Pyramid {_session.Pyramid+1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Space: jump/use tool | R: restart | P: viewer | Mummies active | Player damage/progression pending"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid+1:00} / Room {_session.Room+1} | Left/Right: room | PgUp/PgDn: pyramid | G: remove item | R: restore | A: actor snapshot | P: player lab | F1: edition guide";
     }
     protected override void Update(GameTime gameTime)
@@ -93,9 +98,14 @@ internal sealed class RoomViewerGame : Game
                 : _stairSmoke
                 ? (_frame is >= 60 and < 190 ? _session.StairSmokeInput : 0)
                 : (_frame is >= 60 and < 150 ? 8 : _frame is >= 150 and < 180 ? 16 : 0);
+            if(_itemSmoke=="combat" && _frame>=200)
+            {
+                input=0;
+                if(!_combatShot && _session.PrepareCombatShot()) { _combatShot=true; input=24; }
+            }
             if (_session.StepPlayer(input)) dirty = true;
             if (_motionSmoke && _session.Player is { } player)
-                _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
+                _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, WorldTick = _session.WorldTick, Mummies = _session.Mummies.Select(m=>new { m.Status,m.X,m.Y,m.Frame,m.Timer,m.Visible,m.Type }).ToArray(), Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
         }
         if (_guide < 0 && !_lab)
         {
@@ -107,7 +117,7 @@ internal sealed class RoomViewerGame : Game
             if (Pressed(Keys.R)) { _session.RestoreItems(); dirty = true; }
             if (Pressed(Keys.A)) _session.ShowActorEvidence = !_session.ShowActorEvidence;
         }
-        if (_motionSmoke && _frame == 270)
+        if (_motionSmoke && _frame == (_itemSmoke=="combat"?760:270))
         {
             File.WriteAllText(Path.Combine(_evidence!, "runtime.json"), JsonSerializer.Serialize(new { Mode = "Managed player motion lab; incomplete gameplay", Captures = _captures, Trace = _motionStates }, new JsonSerializerOptions { WriteIndented = true }));
             Exit();
@@ -145,6 +155,9 @@ internal sealed class RoomViewerGame : Game
         _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         _batch.Draw(_background, target, Color.White);
         if (_guide < 0 && !_lab && _session.ShowActorEvidence && _session.CanShowActors) _batch.Draw(_actors, target, Color.White);
+        if (_guide < 0 && _lab)
+            foreach(var mummy in _session.Mummies.Reverse().Where(m=>m.Visible && m.X/256==_session.Room))
+                _batch.Draw(_mummyPoses[(mummy.Pattern,mummy.Color)],new Rectangle(viewport.X+(mummy.X&255)*viewport.Scale,viewport.Y+mummy.SpriteY*viewport.Scale,16*viewport.Scale,16*viewport.Scale),Color.White);
         if (_guide < 0 && _lab && _session.Player is { } player)
         {
             int facing = (player.Facing & 1) != 0 ? 1 : 2;
@@ -162,7 +175,7 @@ internal sealed class RoomViewerGame : Game
         _batch.Draw(_sceneTarget, new Rectangle(0, 0, width, height), Color.White);
         _batch.End();
         _frame++;
-        if (_evidence != null && (_itemSmoke == "throw" ? _frame is 30 or 90 or 105 or 110 or 120 or 130 or 140 or 160 or 180 or 200 or 240 : _motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
+        if (_evidence != null && (_itemSmoke == "combat" ? _frame is 30 or 90 or 180 or 205 or 210 or 220 or 240 or 260 or 400 or 550 or 700 : _itemSmoke == "throw" ? _frame is 30 or 90 or 105 or 110 or 120 or 130 or 140 or 160 or 180 or 200 or 240 : _motionSmoke ? _frame is 30 or 90 or 165 or 240 : _frame is 30 or 90 or 150 or 210 or 270 or 330))
         {
             string name = $"frame-{_frame:000}.bmp";
             WriteGpuFrame(Path.Combine(_evidence, name));
@@ -180,5 +193,5 @@ internal sealed class RoomViewerGame : Game
         writer.Write(0); writer.Write(width*height*4); writer.Write(0); writer.Write(0); writer.Write(0); writer.Write(0);
         foreach (var pixel in pixels) { writer.Write(pixel.B); writer.Write(pixel.G); writer.Write(pixel.R); writer.Write((byte)255); }
     }
-    protected override void UnloadContent() { _sceneTarget?.Dispose(); foreach (var pose in _knifePoses.Values) pose.Dispose(); foreach (var pose in _poses.Values) pose.Dispose(); _background.Dispose(); _actors.Dispose(); _batch.Dispose(); base.UnloadContent(); }
+    protected override void UnloadContent() { _sceneTarget?.Dispose(); foreach(var pose in _mummyPoses.Values) pose.Dispose(); foreach (var pose in _knifePoses.Values) pose.Dispose(); foreach (var pose in _poses.Values) pose.Dispose(); _background.Dispose(); _actors.Dispose(); _batch.Dispose(); base.UnloadContent(); }
 }
