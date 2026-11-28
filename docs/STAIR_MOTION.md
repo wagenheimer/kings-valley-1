@@ -28,4 +28,4 @@ The trace included 83 managed updates in stair state. The actor moved from X=92,
 
 ## Remaining work
 
-Player-driven item collection, tools, rotating-door interactions, active enemies, room transitions, deaths, campaign progression and audio remain unfinished. Expanded disk loading and its complete 60-level extraction are still separate pending work. Existing original/expanded edition guidance remains available through F1.
+Item collection is implemented in the [following milestone](ITEM_COLLECTION.md). Tool use, rotating-door interactions, active enemies, room transitions, deaths, campaign progression and audio remain unfinished. Expanded disk loading and its complete 60-level extraction are still separate pending work. Existing original/expanded edition guidance remains available through F1.

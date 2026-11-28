@@ -36,4 +36,12 @@ public class PlayerMotionTests
         player.Step(17);
         Assert.Equal(0, player.Status); Assert.Equal(72, player.Y);
     }
+
+    [Fact]
+    public void HoldingToolDoesNotStartAnEmptyHandsJump()
+    {
+        var player = new PlayerMotion(Floor(), new MotionProfile(168, [4, 2, 0], [0, 0, 0]), 100, 72);
+        player.Step(16, HeldTool.Knife);
+        Assert.Equal(0, player.Status); Assert.Equal(72, player.Y);
+    }
 }

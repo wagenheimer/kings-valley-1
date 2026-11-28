@@ -26,7 +26,7 @@ dotnet run --project tools/KingsValley1.Tool -- inspect /path/to/cartridge.rom
 
 Inspection reads a raw file, computes SHA-1/SHA-256 and checks exact size/hash against six catalog entries. It does not alter the source, extract content or claim a cataloged ROM is playable. ZIP and disk images are not implemented. Exit codes: 0 recognized catalog identity, 1 unknown image, 2 usage/read error.
 
-Target game stack: C# / .NET 10, MonoGame, Nez and Gum. Those game dependencies are not integrated yet.
+Target game stack: C# / .NET 10, MonoGame, Nez and Gum. MonoGame is integrated in the desktop host; Nez and Gum remain planned.
 
 See [project roadmap](docs/PROJECT_PLAN.md), [first milestone](docs/IMPLEMENTATION_PLAN.md), [ROM catalog](docs/ROM_CATALOG.md) and [reuse audit](docs/REUSE_AUDIT.md).
 
@@ -62,6 +62,10 @@ See [desktop runtime and movement evidence](docs/DESKTOP_VIEWER.md) for controls
 
 ## Experimental player lab
 
-Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. This is not full gameplay: collection, tools, active enemies, room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
+Press **P** in the viewer, or add `--player-lab` to its command line. **Left/Right** walk, **Up/Down** acquire stairs, **Space** jumps and **R** restarts. The first managed movement slice uses native sprite poses, fractional motion and ROM-derived jump data. Eight controlled scenarios across four cartridge profiles matched the native player routine for **5,760 steps**. Native stair acquisition/traversal is now included. Gems, knives and pickaxes can now be collected; gems award 500 points and held tools use native poses. This is not full gameplay: tool use, active enemies, room transitions and campaign progression are unfinished. See [movement evidence and limitations](docs/PLAYER_MOTION.md).
 
 The expanded motion audit now covers **12,960 controlled updates** across the four cartridge profiles, including stair acquisition, both slopes, pause/reversal, knife-on-tread entry and alignment rejection. See [stair controls and evidence](docs/STAIR_MOTION.md).
+
+## Item collection
+
+The player lab now checks native contact bounds for gems, knives and pickaxes, updates the score using native font data, and allows one held tool at a time. Collection timing and map cleanup matched **5,128 native routine cases** across four cartridge profiles. Three native held-tool sprite banks per profile also matched without differences. Space jumps only with empty hands; attacking and digging are not implemented yet. See [item collection and validation](docs/ITEM_COLLECTION.md).

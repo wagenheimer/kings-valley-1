@@ -9,6 +9,14 @@ public sealed class RoomViewerSession
 {
     private readonly NativeStageInventory _inventory;
     private readonly MotionProfile _motion;
+    private readonly PickupRules _pickupRules;
+    private readonly Dictionary<HeldTool, byte[]> _poseBanks = [];
+    private ItemCollection? _items;
+    public HeldTool Held => _items?.Held ?? HeldTool.None;
+    public int Score => _items?.Score ?? 0;
+    public int HighScore { get; private set; }
+    public int GemsCollected => _items?.GemsCollected ?? 0;
+    public int TotalGems => _items?.TotalGems ?? 0;
     public PlayerMotion? Player { get; private set; }
     private readonly IReadOnlyDictionary<int, byte> _tiles;
     private readonly VerifiedCaptureFiles _capture;
@@ -25,13 +33,15 @@ public sealed class RoomViewerSession
     {
         _inventory = NativeStageExtractor.Extract(cartridge);
         _motion = MotionProfile.FromCartridge(cartridge);
+        _pickupRules = PickupRules.FromCartridge(cartridge);
+        foreach (HeldTool held in new[] { HeldTool.None, HeldTool.Knife, HeldTool.Pickaxe }) _poseBanks.Add(held, NativePlayerPatterns.FromCartridge(cartridge, held));
         _tiles = NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[0], initializeKnives: true);
     }
     public void ChangePyramid(int delta)
     {
-        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear();
+        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear(); Player = null; _items = null;
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
     public void ChangeRoom(int delta) => Room = (Room + delta % RoomCount + RoomCount) % RoomCount;
@@ -47,7 +57,15 @@ public sealed class RoomViewerSession
     {
         string stem = $"pyramid-{Pyramid+1:D2}-room-{Room:D2}";
         byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
-        return Tms9918.DecodeScreen2(NativeRoomRenderer.BuildVram(vram, regs, _assembly.Compose(_hidden), Room, _tiles), regs, true);
+        var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
+        vram = NativeRoomRenderer.BuildVram(vram, regs, map, Room, _tiles);
+        if (Player != null)
+        {
+            int names = (regs[2] & 15) << 10;
+            string score = Score.ToString("D6"), record = HighScore.ToString("D6");
+            for (int i = 0; i < 6; i++) { vram[names+7+i] = (byte)(score[i]-'0'+16); vram[names+17+i] = (byte)(record[i]-'0'+16); }
+        }
+        return Tms9918.DecodeScreen2(vram, regs, true);
     }
     public byte[] ActorIndices() => _capture.Read("first-room-native-sprites.indices.bin");
 
@@ -73,14 +91,25 @@ public sealed class RoomViewerSession
     {
         ChangePyramid(-Pyramid);
         byte[] sat = _capture.Read("first-room-native-sat.bin");
-        Player = new PlayerMotion(_assembly.Compose(), _motion, sat[17], sat[16]+1);
+        InitializeItems();
+        Player = new PlayerMotion(_items!.Map, _motion, sat[17], sat[16]+1);
     }
-    public void StepPlayer(int input) => Player?.Step(input & 0x1F);
-    public byte[] PlayerPoseIndices(int frame, int facing)
+    public void EndPlayerLab() { Player = null; _items = null; }
+    public bool StepPlayer(int input)
+    {
+        if (Player == null || _items == null) return false;
+        int version = _items.Version;
+        _items.BeginUpdate();
+        Player.Step(input & 0x1F, _items.Held);
+        _items.AfterMotion(Player.X & 255, Player.Y, Player.X/256);
+        HighScore = Math.Max(HighScore, _items.Score);
+        return version != _items.Version;
+    }
+    public byte[] PlayerPoseIndices(int frame, int facing, HeldTool held = HeldTool.None)
     {
         if (frame < 0 || frame >= _motion.PosePatterns.Length || facing is not (1 or 2))
             throw new InvalidDataException("Invalid native player pose.");
-        byte[] patterns = _capture.Read("first-room-native-sprite-patterns.bin");
+        byte[] patterns = _poseBanks[held];
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         byte[] vram = new byte[16384]; patterns.CopyTo(vram, 0x1800);
         byte pattern = (byte)(_motion.PosePatterns[frame] + (facing == 1 ? 0x60 : 0));
@@ -100,7 +129,23 @@ public sealed class RoomViewerSession
                     candidates.Add(((x-1)*8+4, (y-2)*8, map[y][x] == 0x16 ? 10 : 6));
         if (candidates.Count == 0) throw new InvalidDataException("No native stair entry is available for the diagnostic.");
         var entry = candidates.MinBy(p => Math.Abs(p.X-113)+Math.Abs(p.Y-72));
-        Player = new PlayerMotion(map, _motion, entry.X, entry.Y);
+        Player = new PlayerMotion(_items!.Map, _motion, entry.X, entry.Y);
         StairSmokeInput = entry.Input;
+    }
+
+    private void InitializeItems()
+    {
+        var beforeKnives = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid]).Compose();
+        _items = new ItemCollection(_inventory.Stages[Pyramid].Objects, _assembly.Compose(), beforeKnives, _pickupRules);
+    }
+    public int ItemSmokeTargetX { get; private set; }
+    public void StartItemLab(string kind)
+    {
+        int pyramid = Array.FindIndex(_inventory.Stages, stage => stage.Objects.Any(obj => obj.Kind == kind && obj.Position.Room == 0));
+        if (pyramid < 0) throw new InvalidDataException("No authentic item is available for this diagnostic.");
+        ChangePyramid(pyramid-Pyramid); InitializeItems();
+        var item = _inventory.Stages[Pyramid].Objects.First(obj => obj.Kind == kind && obj.Position.Room == 0);
+        ItemSmokeTargetX = item.Position.X+4;
+        Player = new PlayerMotion(_items!.Map, _motion, item.Position.X+5, item.Position.Y-8);
     }
 }

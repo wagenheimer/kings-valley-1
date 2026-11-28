@@ -74,7 +74,7 @@ public sealed class PlayerMotion
         }
         return false;
     }
-    public void Step(int input)
+    public void Step(int input, HeldTool held = HeldTool.None)
     {
         int trigger = input & ~_previous; _previous = input;
         _tick = (_tick + 1) & 255;
@@ -87,6 +87,8 @@ public sealed class PlayerMotion
         {
             if ((trigger & 16) != 0)
             {
+                // Tool actions are a separate milestone; never substitute an empty-hands jump.
+                if (held != HeldTool.None) return;
                 if (CanJump(input))
                 {
                     Status = 1; _control &= ~16; Frame = 2; _jumpIndex = 0;

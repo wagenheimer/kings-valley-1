@@ -1,0 +1,95 @@
+using KingsValley1.Extraction.Stages;
+
+namespace KingsValley1.Extraction.Gameplay;
+
+public enum HeldTool { None = 0, Knife = 0x10, Pickaxe = 0x20 }
+public sealed record PickupRules(int OffsetX, int Width, int OffsetY, int Height)
+{
+    public static PickupRules FromCartridge(byte[] image)
+    {
+        var hash = CartridgeInspector.Inspect(image).Sha1;
+        int address = hash switch
+        {
+            "dda0d1bf4da8b159d08add8b7f4dc75da3e6e242" or "43dc3911b9a336bb7b17bdbe6e48464e01f2c425" or "a4383f789482a9e868a9f136aa722129673c2a81" => 0x5C4D,
+            "bbbb29b2b4e627e874107faed8445843380b0414" => 0x5C28,
+            _ => throw new InvalidDataException("No measured item-contact profile exists for this image.")
+        };
+        var data = image.AsSpan(address-0x4000, 4);
+        return new(data[0], data[1], data[2], data[3]);
+    }
+    public bool Touches(int playerX, int playerY, int itemX, int itemY) =>
+        (((playerX-itemX-OffsetX)&255)+Width > 255) && (((playerY-itemY-OffsetY)&255)+Height > 255);
+}
+
+public sealed class ItemCollection
+{
+    private readonly NativeObject[] _objects;
+    private readonly PickupRules _rules;
+    private readonly Dictionary<int, int> _knifeBacking = [];
+    private readonly HashSet<int> _pending = [], _removed = [];
+    public int[][] Map { get; }
+    public HeldTool Held { get; private set; }
+    public int Score { get; private set; }
+    public int GemsCollected { get; private set; }
+    public int Version { get; private set; }
+    public IReadOnlySet<int> Removed => _removed;
+    public int TotalGems => _objects.Count(o => o.Kind == "gem");
+    public int State(int index) => _objects[index].Kind switch
+    {
+        "gem" => _removed.Contains(index) ? 3 : _pending.Contains(index) ? 2 : 1,
+        "knife" => _removed.Contains(index) ? 2 : 1,
+        "pickaxe" => _removed.Contains(index) ? 0 : 1,
+        _ => 0
+    };
+    public ItemCollection(NativeObject[] objects, int[][] map, int[][] beforeKnives, PickupRules rules, HeldTool initialHeld = HeldTool.None)
+    {
+        _objects = objects; _rules = rules; Held = initialHeld;
+        Map = map.Select(row => row.ToArray()).ToArray();
+        for (int i = 0; i < objects.Length; i++)
+            if (objects[i].Kind == "knife")
+            {
+                var p = objects[i].Position;
+                _knifeBacking[i] = beforeKnives[p.Y/8][p.Room*32+p.X/8];
+            }
+    }
+    private (int X, int Y) Cell(int index)
+    {
+        var p = _objects[index].Position;
+        return (p.Room*32+p.X/8, p.Y/8);
+    }
+    public void BeginUpdate()
+    {
+        foreach (int index in _pending)
+        {
+            var p = Cell(index);
+            foreach (var (x,y) in new[] { (p.X,p.Y-1), (p.X-1,p.Y), (p.X,p.Y), (p.X+1,p.Y) })
+            {
+                Map[y][x] = 0;
+                foreach (int knife in _knifeBacking.Keys.ToArray())
+                    if (!_removed.Contains(knife) && Cell(knife) == (x,y))
+                    { _knifeBacking[knife] = 0; Map[y][x] = 0x30; }
+            }
+            _removed.Add(index); GemsCollected++; Version++;
+        }
+        _pending.Clear();
+    }
+    public void AfterMotion(int x, int y, int room)
+    {
+        foreach (string kind in new[] { "knife", "gem", "pickaxe" })
+            for (int i = 0; i < _objects.Length; i++)
+            {
+                var obj = _objects[i];
+                if (obj.Kind != kind || _removed.Contains(i) || _pending.Contains(i) || obj.Position.Room != room) continue;
+                if (kind != "gem" && Held != HeldTool.None) continue;
+                if (!_rules.Touches(x, y, obj.Position.X, obj.Position.Y)) continue;
+                Version++;
+                if (kind == "gem") { _pending.Add(i); Score = (Score+500)%1_000_000; }
+                else
+                {
+                    Held = kind == "knife" ? HeldTool.Knife : HeldTool.Pickaxe;
+                    _removed.Add(i); var p = Cell(i);
+                    Map[p.Y][p.X] = kind == "knife" ? _knifeBacking[i] : 0;
+                }
+            }
+    }
+}

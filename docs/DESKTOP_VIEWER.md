@@ -51,3 +51,7 @@ This milestone delivers the interactive room viewer and the first native movemen
 An experimental managed walking/jumping mode is now available through P or --player-lab. See [PLAYER_MOTION.md](PLAYER_MOTION.md) for controls, native differential comparisons and remaining mechanics. The earlier movement-trace limitations above describe that earlier research milestone, not a claim that the controller is still wholly absent.
 
 The stair follow-up is also available in PLAYER LAB: Up/Down acquires a native stair entry, then Left/Right traverses it. See [STAIR_MOTION.md](STAIR_MOTION.md) for native comparison and runtime evidence.
+
+## Collection milestone capture follow-up
+
+Collection diagnostics now render into a preserved GPU render target and present that target to the window at 1:1 physical size. BMP evidence reads this target instead of the default window back buffer. An earlier gem run had partially missing pixels in a back-buffer readback, while its CPU background data and a later run were correct; the exact driver/window cause was not established. The explicit target removes that dependency from diagnostic capture. All 12 subsequent gem/knife/pickaxe frames matched their CPU backgrounds outside the player region. See [collection evidence](ITEM_COLLECTION.md).

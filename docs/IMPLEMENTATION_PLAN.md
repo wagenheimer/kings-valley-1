@@ -68,4 +68,14 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Expand native differential checks to both slopes, knife treads and rejected alignment.
 - [x] Add Up/Down controls and a diagnostic using the authentic first-room stairs.
 - [x] Exercise the desktop window and inspect a GPU capture during descent.
-- [ ] Implement player-driven item interactions next.
+- [x] Implement player-driven item collection in the seventh milestone.
+
+## Seventh milestone: item collection
+
+- [x] Test native contact boundaries, room checks, one-tool inventory and delayed gem cleanup.
+- [x] Implement gem scoring and knife/pickaxe pickup with native map restoration.
+- [x] Decode the cartridge animation stream and native mirrored held-tool patterns.
+- [x] Compare 5,128 native pickup cases and all three sprite banks across four profiles.
+- [x] Exercise all three pickups in MonoGame and inspect native held-tool rendering.
+- [x] Capture the GPU scene through a preserved render target; compare 12 frames with CPU backgrounds.
+- [ ] Implement and validate knife throwing and pickaxe use.
