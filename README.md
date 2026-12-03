@@ -55,7 +55,7 @@ Everything below was compared against the cartridge's own routines, not against 
 | Area | What is implemented | Evidence |
 | --- | --- | --- |
 | Extraction | Identifies six catalog identities by size and hash, extracts title, rooms, sprite patterns, font and native audio, and validates the generation. | [First run](docs/FIRST_RUN.md) |
-| Room rendering | Terrain, stairs and separate gem, pickaxe, knife and rotating-door layers assembled from native bytes. | 88 backgrounds matched MiniMsx rendering pixel for pixel ([room assembly](docs/ROOM_ASSEMBLY.md)) |
+| Room rendering | Terrain, stairs and separate gem, pickaxe, knife and rotating-door layers assembled from native bytes. | 88 backgrounds rebuilt from the native bytes and checked against the cartridge's own rendering ([room assembly](docs/ROOM_ASSEMBLY.md)) |
 | Player motion | Fractional walking, jumping, stair acquisition and both slopes, with native poses. | 12,960 controlled updates ([stair motion](docs/STAIR_MOTION.md)) |
 | Items | Native contact bounds for gems, knives and pickaxes; score with native font; one held tool. | 5,128 native cases ([item collection](docs/ITEM_COLLECTION.md)) |
 | Pickaxe | Strike animation, collision-map removal, lateral digging and tool consumption. | 832 scenarios / 24,768 updates ([pickaxe](docs/PICKAXE_ACTION.md)) |
@@ -67,6 +67,9 @@ Everything below was compared against the cartridge's own routines, not against 
 
 **Still unfinished:** original entry playback and campaign progression for the 1985 cartridge, smooth
 room scrolling, ending screens, the expanded disk editor, and part of the inter-stage presentation.
+
+**Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or
+tap a destination and let the character find the path) and, once that exists, a **mobile build**.
 
 ## Requirements
 

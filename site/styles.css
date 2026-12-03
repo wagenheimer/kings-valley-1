@@ -98,7 +98,13 @@ figcaption { color: var(--muted); font-size: .88rem; margin-top: .6rem; text-ali
 .honest strong { color: var(--amber); }
 
 .section { padding: 3.8rem 0; }
-.section.alt { background: var(--bg-alt); border-block: 1px solid var(--line); }
+.section.alt {
+  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  padding: 2.6rem 2.1rem;
+  margin-block: 1.6rem;
+}
 .section h2 { font-size: clamp(1.55rem, 3.2vw, 2.1rem); margin: 0 0 .8rem; letter-spacing: -.01em; }
 .section-lede { color: #c0c9d2; max-width: 44rem; margin: 0 0 2rem; }
 
@@ -156,6 +162,7 @@ details p { color: #c0c9d2; margin: .7rem 0 0; }
 
 @media (max-width: 860px) {
   .editions, .cards, .stats, .steps, .download-grid { grid-template-columns: 1fr; }
+  .section.alt { padding: 1.9rem 1.2rem; }
   nav { gap: .8rem; font-size: .9rem; }
   .hero { padding-top: 2.8rem; }
 }

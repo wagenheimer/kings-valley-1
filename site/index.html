@@ -76,7 +76,7 @@
     {
       "@type": "Question",
       "name": "How is the reconstruction validated?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Controlled runs are compared against the cartridge's own routines in the MiniMsx core, and the evidence is recorded as update counts: 88 room backgrounds matched pixel for pixel, 342,000 mummy AI updates, 68,400 expanded-disk player updates and more." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Controlled runs are compared against the cartridge's own routines in the MiniMsx core, and the evidence is recorded as update counts: 88 room backgrounds rebuilt from the native bytes and checked against the cartridge rendering, 342,000 mummy AI updates, 68,400 expanded-disk player updates and more." }
     },
     {
       "@type": "Question",
@@ -206,7 +206,7 @@
       MiniMsx core, and every claim below comes from one of those runs.
     </p>
     <div class="stats">
-      <div class="stat"><span class="stat-value">88</span><span class="stat-label">room backgrounds matched pixel for pixel</span></div>
+      <div class="stat"><span class="stat-value">88</span><span class="stat-label">room backgrounds rebuilt from the native bytes</span></div>
       <div class="stat"><span class="stat-value">342k</span><span class="stat-label">mummy AI updates compared</span></div>
       <div class="stat"><span class="stat-value">68,400</span><span class="stat-label">expanded-disk player updates</span></div>
       <div class="stat"><span class="stat-value">6</span><span class="stat-label">catalog identities recognized</span></div>
@@ -281,7 +281,7 @@ dotnet run --project tools/KingsValley1.Tool -- inspect /path/to/cartridge.rom</
     </details>
     <details>
       <summary>How is the reconstruction validated?</summary>
-      <p>Controlled runs are compared against the cartridge's own routines in the MiniMsx core, and the evidence is recorded as update counts: 88 room backgrounds matched pixel for pixel, 342,000 mummy AI updates, 68,400 expanded-disk player updates and more.</p>
+      <p>Controlled runs are compared against the cartridge's own routines in the MiniMsx core, and the evidence is recorded as update counts: 88 room backgrounds rebuilt from the native bytes and checked against the cartridge rendering, 342,000 mummy AI updates, 68,400 expanded-disk player updates and more.</p>
     </details>
     <details>
       <summary>Is the source code open source?</summary>
