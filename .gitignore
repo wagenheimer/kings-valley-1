@@ -12,3 +12,6 @@ extracted/
 *.sav
 .env
 .env.*
+
+publish/
+publish_raw/
