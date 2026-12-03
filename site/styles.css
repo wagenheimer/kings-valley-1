@@ -12,6 +12,8 @@
 }
 
 * { box-sizing: border-box; }
+
+img, svg, video { max-width: 100%; height: auto; }
 html { scroll-behavior: smooth; }
 
 body {
@@ -22,6 +24,7 @@ body {
   color: var(--text);
   font-family: var(--sans);
   line-height: 1.65;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -115,8 +118,8 @@ figcaption { color: var(--muted); font-size: .88rem; margin-top: .6rem; text-ali
 .stat-value { display: block; font-family: var(--mono); font-size: 1.7rem; color: var(--green); }
 .stat-label { color: var(--muted); font-size: .82rem; }
 
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem; counter-reset: step; }
-.steps li { counter-increment: step; background: var(--panel); border: 1px solid var(--line); border-radius: .7rem; padding: 1.2rem; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem; counter-reset: step; align-items: start; }
+.steps li { counter-increment: step; background: var(--panel); border: 1px solid var(--line); border-radius: .7rem; padding: 1.2rem; min-width: 0; }
 .steps li::before { content: "0" counter(step); font-family: var(--mono); color: var(--amber); font-size: .85rem; display: block; margin-bottom: .4rem; }
 .steps h3 { margin: .1rem 0 .4rem; font-size: 1.02rem; }
 .steps p { margin: 0; color: var(--muted); font-size: .92rem; }
@@ -132,6 +135,7 @@ figcaption { color: var(--muted); font-size: .88rem; margin-top: .6rem; text-ali
 .download-card .arch { color: var(--muted); font-size: .85rem; font-family: var(--mono); }
 
 pre {
+  max-width: 100%;
   background: #090d12; border: 1px solid var(--line); border-radius: .6rem;
   padding: 1rem 1.1rem; overflow-x: auto; font-size: .87rem; line-height: 1.55;
 }
@@ -163,6 +167,7 @@ details p { color: #c0c9d2; margin: .7rem 0 0; }
 
 .shot-wide { max-width: 640px; margin: 0 auto 2rem; }
 .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.gallery figure { min-width: 0; }
 .gallery img { width: 100%; height: auto; }
 
 @media (max-width: 860px) {
