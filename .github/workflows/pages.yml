@@ -37,6 +37,7 @@ jobs:
           cp docs/media/gameplay.png _site/assets/
           cp docs/media/mode-select.png _site/assets/
           cp docs/media/room-viewer.png _site/assets/
+          cp site/assets/blog-header.png _site/assets/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
