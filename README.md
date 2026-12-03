@@ -214,6 +214,12 @@ rooms). They are separate campaigns; see [ROM_GUIDE.md](docs/ROM_GUIDE.md).
 The repository is public and issues are welcome. The measured comparisons are the contract: a change that
 alters behavior should come with evidence against the cartridge routines.
 
+## Related projects
+
+- [King's Valley II remake](https://github.com/wagenheimer/kings-valley-2) — the complete sequel remake, with 60 stages and a level editor.
+- [MSXScope](https://github.com/wagenheimer/MsxAudio) — the MSX music player and soundtrack extractor.
+- [All MSX projects](https://wagenheimer.github.io/) — the hub with the three project sites.
+
 ## License and legal
 
 The original source code, documentation and tooling are released under the **MIT license** (see
