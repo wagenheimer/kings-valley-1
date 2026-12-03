@@ -5,6 +5,16 @@ public class PlayerLifeTests
     private static PlayerContactRules Contact()=>new(new PickupRules(5,10,8,16));
     private static DeathProfile Profile()=>new(5,Contact(),49,new byte[9]);
     [Fact]
+    public void SpritesRemainFrozenForTheDeathSoundThenDisappearOnTheFirstWipeColumn()
+    {
+        var life=new PlayerLifeCycle(Profile());life.TryDie();
+        for(int tick=0;tick<49;tick++){Assert.True(life.ActorsVisible);life.Step();}
+        Assert.Equal(PlayerLifeState.Wiping,life.State);Assert.Equal(0,life.WipeColumns);Assert.True(life.ActorsVisible);
+        life.Step();Assert.Equal(1,life.WipeColumns);Assert.False(life.ActorsVisible);
+        while(life.State==PlayerLifeState.Wiping){Assert.False(life.ActorsVisible);life.Step();}
+        Assert.True(life.ActorsVisible);
+    }
+    [Fact]
     public void PlayerStairsUseTheWorldClockAfterAnAttemptIsRebuilt()
     {
         var map=Enumerable.Range(0,24).Select(_=>new int[96]).ToArray(); Array.Fill(map[11],0x12); map[10][4]=0x22;

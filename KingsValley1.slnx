@@ -3,6 +3,7 @@
     <Project Path="src/KingsValley1.Desktop/KingsValley1.Desktop.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/KingsValley1.Bootstrap/KingsValley1.Bootstrap.csproj" />
     <Project Path="src/KingsValley1.Extraction/KingsValley1.Extraction.csproj" />
   </Folder>
   <Folder Name="/tests/">

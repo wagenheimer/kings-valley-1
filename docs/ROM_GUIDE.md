@@ -7,7 +7,7 @@ There are two distinct editions. The original cartridge is complete as originall
 | Edition | Original release/content | Media | Native editor | Current remake status |
 | --- | --- | --- | --- | --- |
 | Original King's Valley | Konami, 1985, RC727; 15 original pyramids | 16 KiB MSX cartridge ROM | No | Four inventoried hashes have structural extraction, native-room audits and a desktop room viewer; managed gameplay is unfinished. |
-| Expanded King's Valley, also called King's Valley Plus / with Edit mode | Konami Game Collection Vol. 1, 1988; 60-level edition | MSX disk; supplied image is Disk 2 of 2 | Yes | Disk filesystem and relevant program/editor files identified; stage inventory, extraction and gameplay are not implemented yet. |
+| Expanded King's Valley, also called King's Valley Plus / with Edit mode | Konami Game Collection Vol. 1, 1988; 60-level edition | MSX disk; supplied image is Disk 2 of 2 | Yes | All 60 stages / 95 rooms extracted and playable through managed gameplay; native editor, presentation and some mechanics remain unfinished. See EXPANDED_DISK.md. |
 
 The original 15 and expanded 60 must remain separately selectable campaigns. Do not advertise 75 unique stages, combine their progression, or call the expanded set a verified superset until layouts and overlap have been compared.
 
@@ -30,7 +30,7 @@ Uncompressed size: **737,280 bytes (720 KiB)**.
 - SHA-1: `906f91a8e86dfaf2d2321c27b5b5565b4a67c090`
 - SHA-256: `67ea801c270e5688cad1dd8f6e9263a48fd97a543e33418d702bc3f8a56d4b04`
 
-The FAT12 directory contains KING.USR, GAME.USR, EDIT.USR, AUTOEXEC.BAS, WORK.DAT, EDATA0, DATA1 and DATA2. The startup BASIC program loads KING.USR. GAME.USR and EDIT.USR have separate native binary load headers. These observations establish the local disk/program/editor identity; they do not mean that all 60 levels have been extracted or played in this remake.
+The FAT12 directory contains KING.USR, GAME.USR, EDIT.USR, AUTOEXEC.BAS, WORK.DAT, EDATA0, DATA1 and DATA2. The startup BASIC program loads KING.USR. GAME.USR and EDIT.USR have separate native binary load headers. The current extractor independently reads all sixty stages and compares all 95 rooms against the disk program. This does not establish a complete manual campaign playthrough.
 
 Keep the original ZIP and disk image unchanged. Do not rename .dsk to .rom. Disk 2 is the inspected King's Valley program disk; no claim is made that Disk 1 can always be omitted from every original boot/audio workflow. The filename's SCC label concerns audio support and does not establish a different graphics edition, level count or complete compatibility by itself.
 
@@ -49,9 +49,9 @@ The initial MAME/GoodMSX catalog entries `07448ffb20f260df159a19df2cae1ee5545a0a
 
 ## Guidance inside the application
 
-Press F1 in the desktop room viewer to read two native-font pages: Original cartridge and Expanded disk edition. The pages explain their content and current support separately. F1 advances/closes the guide; Escape returns to the room. Passing this identified disk directly to the viewer produces an explicit explanation that disk support is unfinished, rather than silently treating it as a cartridge.
+Press F1 in the desktop room viewer to read two native-font pages: Original cartridge and Expanded disk edition. The pages explain their content and current support separately. F1 advances/closes the guide; Escape returns to the room. Selecting this identified disk or its ZIP now prepares a separate expanded campaign automatically. It is never silently treated as a cartridge.
 
-A later cartridge/disk setup UI must retain both descriptions, exact hash/size identification and separate readiness indicators. Finding a file must never imply extraction or gameplay readiness.
+The cartridge/disk setup retains separate exact hash/size identities and validated generations. Finding a file must never imply extraction or gameplay readiness.
 
 ## Sources and evidence
 
@@ -60,4 +60,4 @@ A later cartridge/disk setup UI must retain both descriptions, exact hash/size i
 - Edition description (15 versus 60 and editor): https://www.hardcoregaming101.net/kings-valley/amp/
 - Original cartridge metadata: https://raw.githubusercontent.com/openMSX/openMSX/master/share/softwaredb.xml
 
-The 60-level edition description is historical documentation. Independent validation of this specific disk's complete stage inventory is pending.
+The 60-level edition description is historical documentation. This specific disk now has a measured 29 + 31 stage inventory, with 95 rooms and native map/pixel comparisons. Independent hardware validation and a full campaign playthrough remain pending.

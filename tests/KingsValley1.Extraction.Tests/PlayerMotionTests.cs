@@ -4,6 +4,26 @@ namespace KingsValley1.Extraction.Tests;
 
 public class PlayerMotionTests
 {
+    [Fact]
+    public void WalkingOffStartsFallOnceAndNativeSilentLandingCancelsIt()
+    {
+        var player = new PlayerMotion(Floor(),new MotionProfile(168,[4,2,1,0],[0,0,0]),100,40);
+        var sounds = new List<int>(); player.SoundRequested += sounds.Add;
+        player.Step(0); Assert.Equal(new[] { 1 },sounds);
+        for(int tick=0;tick<20;tick++) player.Step(0);
+        Assert.Equal(new[] { 1,2 },sounds);
+        Assert.Equal(72,player.Y);
+    }
+
+    [Fact]
+    public void NativeJumpLandingDoesNotStartTheWalkingOffFallSequence()
+    {
+        var player = new PlayerMotion(Floor(),new MotionProfile(168,[4,2,1,0],[0,0,0]),100,72);
+        var sounds = new List<int>(); player.SoundRequested += sounds.Add;
+        player.Step(16);
+        for(int tick=0;tick<40;tick++) player.Step(0);
+        Assert.Equal(new[] { 2 },sounds);
+    }
     private static int[][] Floor()
     {
         var map = Enumerable.Range(0, 24).Select(_ => new int[96]).ToArray();

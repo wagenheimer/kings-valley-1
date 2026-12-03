@@ -1,9 +1,33 @@
 using KingsValley1.Extraction.Rooms;
+using KingsValley1.Extraction.Disks;
 using KingsValley1.Extraction.Gameplay;
 using KingsValley1.Extraction.Stages;
 using Wagenheimer.MsxGraphics.Video;
 
 namespace KingsValley1.Extraction.Presentation;
+
+public sealed record SessionSaveState(
+    string SourceSha1,
+    int Pyramid,
+    int Room,
+    int Score,
+    int HighScore,
+    int Reserves,
+    int WorldTick,
+    int AnimationTick,
+    int AttemptX,
+    int AttemptY,
+    int[] CompletedPyramids,
+    int PlayerX,
+    int PlayerY,
+    int PlayerFraction,
+    int PlayerStatus,
+    int PlayerFacing,
+    int PlayerFrame,
+    HeldTool Held,
+    int GemsCollected,
+    int[] RemovedItems,
+    int[][] Map);
 
 public sealed class RoomViewerSession
 {
@@ -14,14 +38,57 @@ public sealed class RoomViewerSession
     private readonly KnifeProfile _knife;
     private readonly MummyProfile _mummy;
     private readonly DeathProfile _death;
+    private readonly Queue<int> _sounds = new();
+    public int[] DrainSounds()
+    {
+        int[] sounds = _sounds.ToArray(); _sounds.Clear(); return sounds;
+    }
+    private readonly WorldMapProfile? _worldMapProfile;
+    public bool IsExpanded {get;}
+    public int PyramidCount=>_inventory.Stages.Length;
+    public string EditionName=>IsExpanded?"Expanded disk / 60 pyramids":"Original cartridge / 15 pyramids";
+    private readonly WorldMapPresentation? _mapPresentation;
+    private readonly byte[]? _konamiVram, _konamiRegs, _titleVram, _titleRegs;
+    private WorldMapSequence? _worldMap;
+    public WorldMapSequence? MapSequence=>_worldMap;
+    public bool MapAvailable=>_mapPresentation!=null;
+    public bool HasKonamiLogo=>_konamiVram!=null && _konamiRegs!=null;
+    public bool HasTitleScreen=>_titleVram!=null && _titleRegs!=null;
+    public bool CampaignComplete {get;private set;}
+    public IEnumerable<int> MapPatterns=>_worldMapProfile==null?Enumerable.Empty<int>():_worldMapProfile.OutgoingPatterns.Concat(_worldMapProfile.IncomingPatterns).Append(_worldMapProfile.OutlinePattern).Concat(_worldMapProfile.PageMarkers?.Select(m=>m.Pattern)??[]).Select(b=>(int)b).Distinct();
+    public IEnumerable<int> MapColors=>_worldMapProfile==null?Enumerable.Empty<int>():_worldMapProfile.Colors.Concat(_worldMapProfile.PageMarkers?.Select(m=>m.Color)??[]).Select(b=>(int)b).Distinct();
+    public MapMarker? MapOutline=>_worldMap?.MapVisible==true && _worldMap.ActorsVisible?_worldMap.Outline:null;
+    public MapMarker? MapArrow=>_worldMap?.MapVisible==true && _worldMap.ActorsVisible?_worldMap.Arrow:null;
+    public MapMarker? MapPageMarker=>_worldMap?.MapVisible==true && _worldMap.ActorsVisible?_worldMap.PageMarker:null;
+    private readonly ExitDoorProfile _exitProfile;
+    private readonly List<ExitDoor> _exits=[];
+    private readonly HashSet<int> _completedPyramids=[];
+    private ExitTransit? _doorTransit;
+    private ExitDoor? _activeExit;
+    public IReadOnlyList<ExitDoor> Exits=>_exits;
+    public int CompletedPyramidCount=>_completedPyramids.Count;
+    public bool DoorTransitionActive=>_doorTransit!=null || _worldMap!=null;
+    public bool RoomActorsVisible=>(_life?.ActorsVisible??true) && _worldMap==null;
+    public bool PlayerVisible=>RoomActorsVisible && _worldMap==null && (_doorTransit?.Visible??true);
+    public bool ShowMummies=>RoomActorsVisible && _doorTransit==null && _worldMap==null;
+    public NativePosition? FrontDoorPosition=>_worldMap==null && _doorTransit?.Walking==true?_activeExit?.Door.Position:null;
+    private readonly NativeRoomAnimation _animation;
+    private int _animationTick;
+    private readonly ExtraLifeRules _extraLife = new();
     private PlayerLifeCycle? _life;
+    private bool _stageClearSoundPlayed;
     private int _attemptX,_attemptY;
     public PlayerLifeState LifeState=>_life?.State??PlayerLifeState.Alive;
     public int Reserves=>_life?.Reserves??(_death.InitialLives-1);
     public int WipeColumns=>_life?.WipeColumns??0;
     private readonly List<MummyActor> _mummies = [];
+    private readonly List<RotatingDoorAction> _rotatingDoors=[];
+    private readonly List<TrapWallAction> _trapWalls=[];
+    public IReadOnlyList<TrapWallAction> TrapWalls=>_trapWalls;
+    private readonly byte[]? _rotationPatterns;
     private int _worldTick=-1, _playerJumpControl;
     public int WorldTick=>_worldTick;
+    public string SourceSha1 => _inventory.SourceSha1;
     public IReadOnlyList<MummyActor> Mummies=>_mummies;
     public IEnumerable<(int Pattern,int Color)> MummyPoses=>_mummy.Types.Select(t=>(int)(t&15)).Distinct().SelectMany(color=>_mummy.Frames.SelectMany(pattern=>new[] { ((int)pattern,color),((pattern+96)&255,color) })).Distinct();
     private readonly List<(int ObjectIndex, KnifeFlight Flight)> _knives = [];
@@ -47,21 +114,33 @@ public sealed class RoomViewerSession
 
     public RoomViewerSession(byte[] cartridge, string captures)
     {
-        _inventory = NativeStageExtractor.Extract(cartridge);
-        _motion = MotionProfile.FromCartridge(cartridge);
-        _pickupRules = PickupRules.FromCartridge(cartridge);
-        _pickaxe = PickaxeProfile.FromCartridge(cartridge);
-        _knife = KnifeProfile.FromCartridge(cartridge);
-        _mummy = MummyProfile.FromCartridge(cartridge);
-        _death = DeathProfile.FromCartridge(cartridge);
-        foreach (HeldTool held in new[] { HeldTool.None, HeldTool.Knife, HeldTool.Pickaxe }) _poseBanks.Add(held, NativePlayerPatterns.FromCartridge(cartridge, held));
-        _tiles = NativeRoomRenderer.ReadTileTable(cartridge);
+        IsExpanded=ExpandedDisk.Matches(cartridge);
+        var disk=IsExpanded?new ExpandedProfiles(ExpandedDisk.Open(cartridge)):null;
+        _inventory = disk?.Inventory??NativeStageExtractor.Extract(cartridge);
+        if(IsExpanded)_rotationPatterns=ExpandedDisk.Open(cartridge).Program[0xB13D..0xB16D];
+        _motion = disk?.Motion??MotionProfile.FromCartridge(cartridge);
+        _pickupRules = disk?.Pickup??PickupRules.FromCartridge(cartridge);
+        _pickaxe = disk?.Pickaxe??PickaxeProfile.FromCartridge(cartridge);
+        _knife = disk?.Knife??KnifeProfile.FromCartridge(cartridge);
+        _mummy = disk?.Mummy??MummyProfile.FromCartridge(cartridge);
+        _death = disk?.Death??DeathProfile.FromCartridge(cartridge);
+        _animation = disk?.Animation??NativeRoomAnimation.FromCartridge(cartridge);
+        _exitProfile=disk?.Exit??ExitDoorProfile.FromCartridge(cartridge);
+        _worldMapProfile=IsExpanded?disk!.WorldMap:WorldMapProfile.FromCartridge(cartridge);
+        string presentation=Path.GetFullPath(Path.Combine(captures,"..","Presentation"));
+        if(File.Exists(Path.Combine(presentation,"world-map-audit.json"))) _mapPresentation=WorldMapPresentation.Load(presentation,_inventory.SourceSha1);
+        if(File.Exists(Path.Combine(presentation,"konami-logo.vram.bin")) && File.Exists(Path.Combine(presentation,"konami-logo.registers.bin")))
+        { _konamiVram=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.vram.bin")); _konamiRegs=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.registers.bin")); }
+        if(File.Exists(Path.Combine(presentation,"title.vram.bin")) && File.Exists(Path.Combine(presentation,"title.registers.bin")))
+        { _titleVram=File.ReadAllBytes(Path.Combine(presentation,"title.vram.bin")); _titleRegs=File.ReadAllBytes(Path.Combine(presentation,"title.registers.bin")); }
+        foreach (HeldTool held in new[] { HeldTool.None, HeldTool.Knife, HeldTool.Pickaxe }) _poseBanks.Add(held, disk?.PlayerPatterns(held)??NativePlayerPatterns.FromCartridge(cartridge, held));
+        _tiles = disk?.Tiles??NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[0], initializeKnives: true);
     }
     public void ChangePyramid(int delta)
     {
-        Pyramid = (Pyramid + delta % 15 + 15) % 15; Room = 0; _hidden.Clear(); Player = null; _items = null; _knives.Clear(); _mummies.Clear();
+        Pyramid = (Pyramid + delta % PyramidCount + PyramidCount) % PyramidCount; Room = 0; _hidden.Clear(); Player = null; _items = null; _knives.Clear(); _mummies.Clear();
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
     public void ChangeRoom(int delta) => Room = (Room + delta % RoomCount + RoomCount) % RoomCount;
@@ -73,8 +152,48 @@ public sealed class RoomViewerSession
             if (objects[i].Position.Room == Room && objects[i].Kind is "gem" or "knife" or "pickaxe" && !_hidden.Contains(i))
             { _hidden.Add(i); return; }
     }
+    private void WriteHud(byte[] vram,byte[] regs)
+    {
+        int names=(regs[2]&15)<<10;
+        string lives=Reserves.ToString("D2"),score=Score.ToString("D6"),record=HighScore.ToString("D6");
+        vram[names+29]=(byte)(lives[0]-'0'+16);vram[names+30]=(byte)(lives[1]-'0'+16);
+        for(int i=0;i<6;i++){vram[names+7+i]=(byte)(score[i]-'0'+16);vram[names+17+i]=(byte)(record[i]-'0'+16);}
+    }
+    public byte[] KonamiLogoIndices()=>Tms9918.DecodeScreen2(_konamiVram!,_konamiRegs!,true);
+    public byte[] TitleScreenIndices()=>Tms9918.DecodeScreen2(_titleVram!,_titleRegs!,true);
+    public byte[] TitleCursorIndices()
+    {
+        byte[] vram=new byte[16384];
+        _titleVram!.CopyTo(vram,0);
+        int names=(_titleRegs![2]&15)<<10;
+        Array.Clear(vram,names,768);
+        vram[names]=0x6E; vram[names+1]=0x6F;
+        byte[] full=Tms9918.DecodeScreen2(vram,_titleRegs,false);
+        byte[] cursor=new byte[16*8];
+        for(int y=0;y<8;y++) Array.Copy(full,y*256,cursor,y*16,16);
+        return cursor;
+    }
+    public byte[] MapSpriteIndices(int pattern,int color)
+    {
+        var map=_mapPresentation??throw new InvalidDataException("Native map graphics are missing; run automatic cartridge setup.");
+        var page=map.Page(_worldMap?.BackgroundPage??0);
+        return Tms9918.DecodeSpriteRegion(page.Vram,page.Registers,[255,0,(byte)pattern,(byte)color],0,0,16,16);
+    }
     public byte[] BackgroundIndices()
     {
+        if(_worldMap?.MapVisible==true)
+        {
+            var data=_mapPresentation??throw new InvalidDataException("Native map graphics are missing; run automatic cartridge setup.");
+            var page=data.Page(_worldMap.BackgroundPage);
+            byte[] bitmap=page.Vram.ToArray(),registers=page.Registers;
+            WriteHud(bitmap,registers);
+            if(_worldMap.Phase==WorldMapPhase.WipeMap || (_worldMap.Complete && !_worldMap.IsGoal))
+            {
+                int start=(registers[2]&15)<<10;
+                for(int row=0;row<24;row++)Array.Clear(bitmap,start+row*32,_worldMap.WipeColumns);
+            }
+            return Tms9918.DecodeScreen2(bitmap,registers,true);
+        }
         string stem = $"pyramid-{Pyramid+1:D2}-room-{Room:D2}";
         byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
         var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
@@ -90,10 +209,7 @@ public sealed class RoomViewerSession
                 foreach (var tile in knife.VisualTiles)
                     if (tile.Key.X/32 == Room && tile.Key.Y is >= 1 and <= 22)
                         vram[names+tile.Key.Y*32+tile.Key.X%32] = tile.Value;
-            string lives=Reserves.ToString("D2");
-            vram[names+29]=(byte)(lives[0]-'0'+16); vram[names+30]=(byte)(lives[1]-'0'+16);
-            string score = Score.ToString("D6"), record = HighScore.ToString("D6");
-            for (int i = 0; i < 6; i++) { vram[names+7+i] = (byte)(score[i]-'0'+16); vram[names+17+i] = (byte)(record[i]-'0'+16); }
+            WriteHud(vram,regs);
         }
         if(Player!=null && _life!=null)
         {
@@ -106,6 +222,13 @@ public sealed class RoomViewerSession
                 _death.GameOverTiles.CopyTo(vram,names+11*32+11);
             }
         }
+        if(_worldMap!=null && !_worldMap.MapVisible)
+        {
+            int start=(regs[2]&15)<<10;
+            for(int row=0;row<24;row++)Array.Clear(vram,start+row*32,_worldMap.WipeColumns);
+        }
+        if(Player!=null)foreach(var door in _rotatingDoors)foreach(var tile in door.VisualTiles)if(tile.Key.X/32==Room)vram[((regs[2]&15)<<10)+tile.Key.Y*32+tile.Key.X%32]=tile.Value;
+        if (Player != null) _animation.Apply(vram, regs, _animationTick);
         return Tms9918.DecodeScreen2(vram, regs, true);
     }
     public byte[] ActorIndices() => _capture.Read("first-room-native-sprites.indices.bin");
@@ -119,7 +242,7 @@ public sealed class RoomViewerSession
         string[][] pages =
         [
             ["KINGS VALLEY EDITION GUIDE", "", "ORIGINAL CARTRIDGE", "KONAMI RC727   1985", "", "15 ORIGINAL PYRAMIDS", "16 KB MSX CARTRIDGE", "", "THE ORIGINAL IS COMPLETE", "IT WAS RELEASED WITH 15", "NO NATIVE LEVEL EDITOR", "", "REMAKE STATUS", "ROOM VIEWER AVAILABLE", "GAMEPLAY IN DEVELOPMENT", "", "SUPPLY A RAW ROM FILE", "SEE README FOR EXACT HASHES", "", "F1 NEXT PAGE   ESC RETURN"],
-            ["EXPANDED DISK EDITION", "", "KONAMI GAME COLLECTION VOL 1", "1988   DISK 2 OF 2", "", "60 PYRAMIDS AND LEVEL EDITOR", "ALSO CALLED KINGS VALLEY PLUS", "", "THIS IS A DSK DISK IMAGE", "NOT THE 15 STAGE CARTRIDGE", "", "REMAKE STATUS", "DISK FILES IDENTIFIED", "DISK PLAY NOT SUPPORTED YET", "", "SCC IS AN AUDIO LABEL", "NOT A DIFFERENT GRAPHICS MODE", "SEE README FOR EXACT HASHES", "", "F1 CLOSE       ESC RETURN"]
+            ["EXPANDED DISK EDITION", "", "KONAMI GAME COLLECTION VOL 1", "1988   DISK 2 OF 2", "", "60 PYRAMIDS AND LEVEL EDITOR", "ALSO CALLED KINGS VALLEY PLUS", "", "THIS IS A DSK DISK IMAGE", "NOT THE 15 STAGE CARTRIDGE", "", "REMAKE STATUS", "60 LEVELS EXTRACTED", "MANAGED GAMEPLAY AVAILABLE", "", "SCC IS AN AUDIO LABEL", "NOT A DIFFERENT GRAPHICS MODE", "SEE README FOR EXACT HASHES", "", "F1 CLOSE       ESC RETURN"]
         ];
         var lines = pages[page % pages.Length];
         for (int y = 0; y < lines.Length; y++)
@@ -128,16 +251,37 @@ public sealed class RoomViewerSession
         return Tms9918.DecodeScreen2(vram, regs, true);
     }
 
-    public void StartPlayerLab()
+    private PlayerMotion CreatePlayer(int x, int y)
     {
-        ChangePyramid(-Pyramid);
-        _life=new PlayerLifeCycle(_death);
+        var player = new PlayerMotion(_items!.Map,_motion,x,y,_pickaxe,_knife,allowRotatingDoors:IsExpanded);
+        player.SoundRequested += _sounds.Enqueue;
+        player.RotatingDoorRequested+=(px,py,facing)=>{foreach(var door in _rotatingDoors)if(door.Request(px,py,facing))break;};
+        return player;
+    }
+    public void StartPlayerLab(int pyramid=0, bool enterThroughDoor=false)
+    {
+        if(pyramid<0 || pyramid>=PyramidCount)throw new ArgumentOutOfRangeException(nameof(pyramid));
+        ChangePyramid(pyramid-Pyramid);
+        _completedPyramids.Clear(); CampaignComplete=false;
+        _life=new PlayerLifeCycle(_death); _extraLife.Reset();
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
+        if(enterThroughDoor && _exits.Count>0)
+        {
+            var door=_exits[0]; var p=door.Door.Position!;
+            Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y;
+            Player=CreatePlayer(p.Room*256+p.X+8,p.Y-8);
+            door.StartEntry(); door.ApplyMap(_items!.Map);
+            _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true);
+            Player.SetDoorPose(Player.X,Player.Y,0,1,1);
+            return;
+        }
         _attemptX=sat[17]; _attemptY=sat[16]+1;
-        Player = new PlayerMotion(_items!.Map, _motion, _attemptX, _attemptY, _pickaxe, _knife);
+        if(IsExpanded) {var entry=_inventory.Stages[Pyramid].Doors.First(d=>d.Exists).Position!;_attemptX=entry.Room*256+entry.X-7;_attemptY=entry.Y;}
+        Room=_attemptX/256;
+        Player = CreatePlayer(_attemptX, _attemptY);
     }
-    public void EndPlayerLab() { Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { _worldMap=null; CampaignComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -147,19 +291,34 @@ public sealed class RoomViewerSession
             int lifeVersion=_life.Version;
             if(LifeState!=PlayerLifeState.Wiping) _worldTick=(_worldTick+1)&255;
             if(_life.Step()) { RestartAttempt(); return true; }
+            if (LifeState == PlayerLifeState.GameOver && lifeVersion != _life.Version) _sounds.Enqueue(26);
             return lifeVersion!=_life.Version;
         }
+        if(CampaignComplete) return false;
+        if(_worldMap!=null) return StepWorldMap();
+        if(_doorTransit!=null) return StepDoorTransit();
+        int previousPhase = NativeRoomAnimation.PhaseAt(_animationTick);
+        bool rotationChanged=false;
         int version = _items.Version;
         int diggingVersion = Player.Digging?.Version ?? 0;
         _worldTick=(_worldTick+1)&255;
-        foreach(var mummy in _mummies) mummy.Step(_worldTick,Player.X,Player.Y,Player.Status,playerJumpControl:_playerJumpControl);
+        _animationTick = _worldTick;
+        foreach(var mummy in _mummies)
+        {
+            int status = mummy.Status;
+            mummy.Step(_worldTick,Player.X,Player.Y,Player.Status,playerJumpControl:_playerJumpControl);
+            if (status == 4 && mummy.Status == 5) _sounds.Enqueue(7);
+        }
         _items.BeginUpdate();
+        if (!_stageClearSoundPlayed && _items.TotalGems>0 && _items.GemsCollected==_items.TotalGems)
+        { _stageClearSoundPlayed=true; _sounds.Enqueue(20); _items.RemoveRotatingDoors(); _rotatingDoors.Clear(); }
         int previousStatus=Player.Status;
         Player.Step(input & 0x1F, _items.Held, _worldTick);
         if(previousStatus==0 && Player.Status==1) _playerJumpControl=input;
         else if(Player.Status==3) _playerJumpControl=Player.StairDirection;
         if (Player.KnifeReleased)
         {
+            _sounds.Enqueue(6);
             int identity = _items.HeldKnifeIndex ?? throw new InvalidDataException("A thrown knife has no inventory identity.");
             _knives.Add((identity, new KnifeFlight(_items.Map, _knife, Player.X, Player.Y, Player.Fraction, Player.Facing, Player.Throwing!.FailedLaunch)));
             _knives.Sort((a,b) => a.ObjectIndex.CompareTo(b.ObjectIndex));
@@ -171,7 +330,7 @@ public sealed class RoomViewerSession
             knife.Flight.Step(_worldTick,(x,y)=>
             {
                 foreach(var mummy in _mummies)
-                    if(mummy.TryKnifeHit(x,y)) { _items.AddScore(100); return true; }
+                    if(mummy.TryKnifeHit(x,y)) { _items.AddScore(100); _sounds.Enqueue(8); return true; }
                 return false;
             }); knifeChanged |= before != knife.Flight.Version;
             if (knife.Flight.Status == 1)
@@ -183,29 +342,164 @@ public sealed class RoomViewerSession
         if (Player.ToolConsumed) _items.ConsumeHeldTool();
         _items.AfterMotion(Player.X & 255, Player.Y, Player.X/256);
         bool died=false;
-        foreach(var mummy in _mummies)
+        foreach(var wall in _trapWalls)
+        {
+            rotationChanged|=wall.Step(_worldTick,_items.Map,Player.X,Player.Y,Player.Status);
+            if(wall.ResetTimer){_worldTick=0;_animationTick=0;}
+            if(wall.KilledPlayer)died|=_life.TryDie();
+        }
+        foreach(var door in _rotatingDoors)rotationChanged|=door.Step(_worldTick,_items.Map);
+        foreach(var mummy in died?Enumerable.Empty<MummyActor>():_mummies)
             if(_death.Contact.Touches(Player.X,Player.Y,Player.Status,mummy.X,mummy.Y,mummy.Status)) { died=_life.TryDie(); break; }
+        if (_extraLife.ObserveScore(_items.Score)) { _life.AwardExtraLife(); _sounds.Enqueue(10); }
+        if (died) _sounds.Enqueue(29);
+        bool exitsChanged=false;
+        if(!died)
+            foreach(var exit in _exits)
+            {
+                bool changed=exit.Step(_worldTick,_items.GemsCollected==_items.TotalGems,Player.X&255,Player.Y,Player.X/256,Player.Status);
+                if(changed) { exit.ApplyMap(_items.Map); _items.RefreshKnifeBackgrounds(); exitsChanged=true; }
+                if(exit.TimerReset is int timer) _worldTick=timer;
+                if(exit.Sound is int sound) _sounds.Enqueue(sound);
+                if(exit.Entered)
+                {
+                    _activeExit=exit; _doorTransit=new ExitTransit(exit,Player.X,Player.Y,Player.Fraction);
+                    break;
+                }
+            }
+        int room=Player.X/256;
+        if(room>=0 && room<RoomCount && Room!=room) { Room=room; exitsChanged=true; }
         HighScore = Math.Max(HighScore, _items.Score);
-        return died || knifeChanged || version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
+        return rotationChanged || exitsChanged || previousPhase != NativeRoomAnimation.PhaseAt(_animationTick) || died || knifeChanged || version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
+    }
+    private bool StepDoorTransit()
+    {
+        var transit=_doorTransit!; var exit=_activeExit!;
+        _worldTick=(_worldTick+1)&255; _animationTick=_worldTick;
+        if(!transit.Walking)
+        {
+            if(exit.Step(_worldTick,true,Player!.X&255,Player.Y,Room,0)) exit.ApplyMap(_items!.Map);
+            if(exit.Sound is int sound) _sounds.Enqueue(sound);
+        }
+        var action=transit.Step(_worldTick,exit.Closed);
+        Player!.SetDoorPose(transit.X,transit.Y,transit.Fraction,transit.Frame,transit.Facing);
+        if(transit.TimerReset is int timer) _worldTick=timer;
+        if(action==TransitAction.Bonus)
+        {
+            _sounds.Enqueue(0);
+            if(_completedPyramids.Add(Pyramid))
+            {
+                _items!.AddScore(2000);
+                if(_extraLife.ObserveScore(_items.Score)) { _life!.AwardExtraLife(); _sounds.Enqueue(10); }
+                _sounds.Enqueue(15); HighScore=Math.Max(HighScore,Score);
+            }
+        }
+        else if(action==TransitAction.Depart)
+        {
+            _worldMap=new WorldMapSequence(_worldMapProfile!,_worldTick,Pyramid+1,exit.Door,_mapPresentation?.GoalMusicGateCall??0);
+        }
+        else if(action==TransitAction.Arrived)
+        {
+            bool completed=_completedPyramids.Contains(Pyramid);
+            exit.FinishEntry(completed); exit.ApplyMap(_items!.Map,erase:!completed);
+            _items.RefreshKnifeBackgrounds();
+            Player=CreatePlayer(transit.X,transit.Y);
+            _doorTransit=null; _activeExit=null; _sounds.Enqueue(11);
+        }
+        return true;
+    }
+    private bool StepWorldMap()
+    {
+        var map=_worldMap!;map.Step();_worldTick=map.Timer;
+        if(map.Sound is int sound)_sounds.Enqueue(sound);
+        if(map.Complete)
+        {
+            if(map.IsGoal){CampaignComplete=true;_doorTransit=null;_activeExit=null;_sounds.Enqueue(0);}
+            else StartDestination(map.Door);
+        }
+        return true;
+    }
+    private void StartDestination(NativeDoor source)
+    {
+        int score=Score,timer=_worldTick;
+        int destination=(source.DestinationPyramid??throw new InvalidDataException("Missing exit destination."))-1;
+        if(destination<0 || destination>=_inventory.Stages.Length) throw new InvalidDataException("Invalid exit destination pyramid.");
+        int slot=source.Direction switch {1=>0,2=>1,4=>2,8=>3,_=>throw new InvalidDataException("Invalid destination entry direction.")};
+        ChangePyramid(destination-Pyramid);
+        InitializeItems(); _worldTick=timer; _sounds.Clear(); _sounds.Enqueue(0);
+        _items!.RestoreScore(score); _extraLife.RestoreScore(score);
+        var door=_exits.Single(d=>d.Door.Slot==slot); var p=door.Door.Position!;
+        Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y;
+        Player=CreatePlayer(p.Room*256+p.X+8,p.Y-8);
+        door.StartEntry(); door.ApplyMap(_items.Map);
+        _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true);
+        Player.SetDoorPose(Player.X,Player.Y,0,1,1);
+    }
+    public byte[] DoorFrontIndices()
+    {
+        byte[] vram=new byte[16384];_capture.Read("first-room-native-sprite-patterns.bin").CopyTo(vram,0x1800);
+        byte[] attributes=_capture.Read("first-room-native-sat.bin")[..16];
+        for(int i=0;i<4;i++) { attributes[i*4]=(byte)(i<2?255:15); attributes[i*4+1]=0; }
+        return Tms9918.DecodeSpriteRegion(vram,[0,2,0,0,0,0,3,0],attributes,0,0,16,32);
     }
     private void RestartAttempt()
     {
         int score=Score,tick=_worldTick;
-        InitializeItems(); _worldTick=tick; _items!.AddScore(score);
-        Player=new PlayerMotion(_items.Map,_motion,_attemptX,_attemptY,_pickaxe,_knife);
+        InitializeItems(); _worldTick=tick; _items!.AddScore(score); _extraLife.RestoreScore(score);
+        Room=_attemptX/256;
+        Player=CreatePlayer(_attemptX, _attemptY);
+    }
+    public bool PrepareNextExitGem()
+    {
+        if(_items==null || DoorTransitionActive) return false;
+        var objects=_inventory.Stages[Pyramid].Objects;
+        for(int i=0;i<objects.Length;i++)
+            if(objects[i].Kind=="gem" && _items.State(i)==1)
+            {
+                var p=objects[i].Position;Room=p.Room;
+                Player=CreatePlayer(p.Room*256+p.X+4,p.Y-4);return true;
+            }
+        return false;
+    }
+    public bool PrepareExitLever()
+    {
+        var exit=_exits.FirstOrDefault(d=>d.Status==0x20);
+        if(exit?.Door.Position is not { } p) return false;
+        Room=p.Room;Player=CreatePlayer(p.Room*256+p.X-16,p.Y-8);return true;
+    }
+    public bool PrepareExitContact()
+    {
+        var exit=_exits.FirstOrDefault(d=>(d.Status>>4)==4);
+        if(exit?.Door.Position is not { } p) return false;
+        Room=p.Room;Player=CreatePlayer(p.Room*256+p.X,p.Y);return true;
+    }
+    public void StartTrapLab()
+    {
+        int stage=Array.FindIndex(_inventory.Stages,s=>s.Objects.Any(o=>o.Kind=="trapWall"));
+        if(!IsExpanded || stage<0)throw new InvalidDataException("The trap-wall diagnostic requires the expanded disk campaign.");
+        StartPlayerLab(stage);
+        var p=_inventory.Stages[stage].Objects.First(o=>o.Kind=="trapWall").Position;
+        Room=p.Room;Player=CreatePlayer(p.Room*256+p.X,p.Y);
+    }
+    public void StartFallLab()
+    {
+        StartPlayerLab();
+        // Controlled diagnostic position in authentic Pyramid 01 geometry, above the middle platform.
+        Player=CreatePlayer(100,40);
     }
     public void StartDeathLab()
     {
         StartItemLab("gem");
         if(Pyramid!=0) throw new InvalidDataException("The death diagnostic requires the authentic first-stage entry capture.");
         byte[] sat=_capture.Read("first-room-native-sat.bin"); _attemptX=sat[17]; _attemptY=sat[16]+1;
+        if(IsExpanded) {var entry=_inventory.Stages[Pyramid].Doors.First(d=>d.Exists).Position!;_attemptX=entry.Room*256+entry.X-7;_attemptY=entry.Y;}
     }
     public bool PrepareFatalContact()
     {
         if(LifeState!=PlayerLifeState.Alive || _items==null) return false;
         var mummy=_mummies.FirstOrDefault(m=>m.Visible && m.Status is 0 or 7 && m.X/256==Room);
         if(mummy==null) return false;
-        Player=new PlayerMotion(_items.Map,_motion,mummy.X,mummy.Y,_pickaxe,_knife); return true;
+        Player=CreatePlayer(mummy.X, mummy.Y); return true;
     }
     public byte[] PlayerPoseIndices(int frame, int facing, HeldTool held = HeldTool.None)
     {
@@ -239,7 +533,7 @@ public sealed class RoomViewerSession
             int x=mummy.X-40,y=mummy.Y;
             bool Solid(int px,int py)=>px<0 || px>=256 || py<0 || py>=192 || (_items.Map[py/8][px/8]&240) is 16 or 80;
             if(x<8 || y<8 || y>168 || Solid(x+4,y) || Solid(x+10,y+8) || !(Solid(x+6,y+17)||Solid(x+10,y+17))) continue;
-            Player=new PlayerMotion(_items.Map,_motion,x,y,_pickaxe,_knife); return true;
+            Player=CreatePlayer(x, y); return true;
         }
         return false;
     }
@@ -255,16 +549,69 @@ public sealed class RoomViewerSession
                     candidates.Add(((x-1)*8+4, (y-2)*8, map[y][x] == 0x16 ? 10 : 6));
         if (candidates.Count == 0) throw new InvalidDataException("No native stair entry is available for the diagnostic.");
         var entry = candidates.MinBy(p => Math.Abs(p.X-113)+Math.Abs(p.Y-72));
-        Player = new PlayerMotion(_items!.Map, _motion, entry.X, entry.Y, _pickaxe, _knife);
+        Player = CreatePlayer(entry.X, entry.Y);
         StairSmokeInput = entry.Input;
+    }
+
+    public SessionSaveState CaptureSaveState()
+    {
+        if (Player == null || _items == null || _life == null)
+            throw new InvalidOperationException("Cannot save state outside active gameplay.");
+        return new SessionSaveState(
+            SourceSha1, Pyramid, Room, Score, HighScore, Reserves, _worldTick, _animationTick,
+            _attemptX, _attemptY, _completedPyramids.ToArray(),
+            Player.X, Player.Y, Player.Fraction, Player.Status, Player.Facing, Player.Frame,
+            Held, _items.GemsCollected, _items.Removed.ToArray(),
+            _items.Map.Select(r => r.ToArray()).ToArray());
+    }
+
+    public void RestoreSaveState(SessionSaveState state)
+    {
+        if (state.SourceSha1 != SourceSha1)
+            throw new InvalidDataException("Save state belongs to a different cartridge or disk.");
+        if (state.Pyramid < 0 || state.Pyramid >= PyramidCount)
+            throw new InvalidDataException("Save state pyramid is out of range.");
+        _completedPyramids.Clear();
+        foreach (int p in state.CompletedPyramids) _completedPyramids.Add(p);
+        ChangePyramid(state.Pyramid - Pyramid);
+        _life = new PlayerLifeCycle(_death);
+        _life.RestoreReserves(state.Reserves);
+        InitializeItems();
+        _items!.RestoreState(state.Held, state.Score, state.GemsCollected, state.RemovedItems, state.Map);
+        _extraLife.RestoreScore(state.Score);
+        HighScore = Math.Max(HighScore, state.HighScore);
+        _worldTick = state.WorldTick;
+        _animationTick = state.AnimationTick;
+        _attemptX = state.AttemptX;
+        _attemptY = state.AttemptY;
+        Room = Math.Clamp(state.Room, 0, RoomCount - 1);
+        Player = CreatePlayer(state.PlayerX, state.PlayerY);
+        Player.RestorePose(state.PlayerX, state.PlayerY, state.PlayerFraction, state.PlayerStatus, state.PlayerFacing, state.PlayerFrame);
+        CampaignComplete = false;
+        _sounds.Clear();
+        _sounds.Enqueue(11);
     }
 
     private void InitializeItems()
     {
+        _sounds.Clear(); _sounds.Enqueue(11); _stageClearSoundPlayed=_completedPyramids.Contains(Pyramid);
+        _worldMap=null; _doorTransit=null; _activeExit=null; _exits.Clear();
         _knives.Clear();
         var beforeKnives = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid]).Compose();
         _items = new ItemCollection(_inventory.Stages[Pyramid].Objects, _assembly.Compose(), beforeKnives, _pickupRules);
-        _worldTick=-1; _playerJumpControl=0; _mummies.Clear();
+        _items.SoundRequested += _sounds.Enqueue;
+        if(_completedPyramids.Contains(Pyramid)) { _items.SeedCompletedGems(); _items.RemoveRotatingDoors(); }
+        foreach(var door in _inventory.Stages[Pyramid].Doors.Where(d=>d.Exists))
+        {
+            var exit=new ExitDoor(door,_exitProfile,_completedPyramids.Contains(Pyramid));
+            _exits.Add(exit);
+            if(_completedPyramids.Contains(Pyramid)) { exit.Step(0,true,0,0,0,0); exit.ApplyMap(_items.Map); }
+        }
+        _rotatingDoors.Clear();
+        _trapWalls.Clear();
+        if(IsExpanded)foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="trapWall"))_trapWalls.Add(new(obj));
+        if(IsExpanded && !_completedPyramids.Contains(Pyramid))foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="rotatingDoor"))_rotatingDoors.Add(new(obj,_rotationPatterns!));
+        _worldTick=-1; _animationTick=0; _playerJumpControl=0; _mummies.Clear();
         foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="mummy"))
             _mummies.Add(new MummyActor(_items.Map,_mummy,obj.Position.Room*256+obj.Position.X,obj.Position.Y,Math.Min(obj.RawBytes[2],4)));
     }
@@ -273,10 +620,10 @@ public sealed class RoomViewerSession
     {
         int pyramid = Array.FindIndex(_inventory.Stages, stage => stage.Objects.Any(obj => obj.Kind == kind && obj.Position.Room == 0));
         if (pyramid < 0) throw new InvalidDataException("No authentic item is available for this diagnostic.");
-        ChangePyramid(pyramid-Pyramid); _life=new PlayerLifeCycle(_death); InitializeItems();
+        ChangePyramid(pyramid-Pyramid); _life=new PlayerLifeCycle(_death); _extraLife.Reset(); InitializeItems();
         var item = _inventory.Stages[Pyramid].Objects.First(obj => obj.Kind == kind && obj.Position.Room == 0);
         ItemSmokeTargetX = item.Position.X+4;
         _attemptX=item.Position.X+5; _attemptY=item.Position.Y-8;
-        Player = new PlayerMotion(_items!.Map, _motion, _attemptX, _attemptY, _pickaxe, _knife);
+        Player = CreatePlayer(_attemptX, _attemptY);
     }
 }

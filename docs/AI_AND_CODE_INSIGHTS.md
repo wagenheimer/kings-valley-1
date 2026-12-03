@@ -8,7 +8,7 @@ The remake has four exact cartridge profiles, extraction of the original 15 pyra
 
 The game host runs C# gameplay. MiniMsx is a research and verification tool used by the separate probe executable; it is not running the original game behind the playable lab. MonoGame is integrated; Nez and Gum remain planned rather than implied dependencies of the current host.
 
-The original cartridge and the expanded disk edition are separate work. The 1985 RC727 cartridge contains 15 pyramids. The 1988 Konami Game Collection disk edition contains a 60-level campaign and native editor; its filesystem/programs have been identified, but its campaign is not implemented in this remake. No claim of 75 unique stages is justified without comparing the layouts. See [the edition guide](ROM_GUIDE.md).
+The original cartridge and the expanded disk edition are separate work. The 1985 RC727 cartridge contains 15 pyramids. The 1988 Konami Game Collection disk edition contains a 60-level campaign and native editor; its 60-stage / 95-room campaign now has independent extraction and managed gameplay, while its native editor remains pending. No claim of 75 unique stages is justified without comparing the layouts. See [the edition guide](ROM_GUIDE.md).
 
 ## From cartridge bytes to the window
 
@@ -129,6 +129,22 @@ The original death handler waits for the first sound channel instead of using a 
 
 Five initial lives produce REST 04 after the first entry: the HUD reports four reserves alongside the current attempt. A death consumes a reserve only after the 32-column wipe and its final rebuild call. Score survives the retry while gems and tools return to their original locations. R starts a fresh run with score zero. See [the death and retry evidence](PLAYER_DEATH.md).
 
+### 13. A sparkle is a color-table write, not a new sprite
+
+The original room routine writes the gem and exit-lever colors into all three SCREEN 2 banks. Its phase is `(worldTick >> 1) & 3`; two consecutive phases deliberately repeat the same color. The remake reads these small tables from the supplied cartridge and applies the same physical VRAM writes before decoding the room. No authored sparkle texture or particle system is involved. The displayed animation freezes during the death sequence.
+
+### 14. Distribution and first-run content are separate
+
+The executable contains extraction code and verified cartridge identities, not original game artwork or audio. The first-run loader prepares a private generation from the user's cartridge, records every file's SHA-256, validates it, then atomically publishes a pointer. Each later launch checks that inventory again. A failed or partial attempt cannot silently become the active generation. Missing or corrupted content is rebuilt locally.
+
+The audio extractor runs the cartridge's PSG sequencer with the measured request bytes. It preserves the distinction between the original driver command and the displayed sound ID, and requires a measured loop for the in-game music. Seventeen audible sounds are extracted, including the native RAM-generated falling loop; landing is the native silent stop request. The desktop now routes implemented gameplay events through the shared MSX audio engine/player used by King's Valley II. Remaining title/door/progression events are separate from the verified sound inventory.
+
+### 15. The last gem does not create a door by itself
+
+Gem collection and exit behavior are separate native state machines. An exit first notices that all gems are collected, then draws its closed frame on the following call, checks a jumping hand contact against the lever, and advances its status counter at 32-call timer boundaries. Its destination is a cartridge link, so going to the next numbered pyramid is not a valid general replacement.
+
+The native disappearance of rotating doors also leaves map IDs 0 and 1 in their two columns. Writing zeros to both columns looks plausible, but failed the native map comparison. Pixel equivalence and byte-for-byte state equivalence remain separate checks. See [the exit implementation and evidence](EXIT_PROGRESSION.md).
+
 ## Where to explore the implementation
 
 | Subject | Main source |
@@ -144,6 +160,12 @@ Five initial lives produce REST 04 after the first entry: the HUD reports four r
 
 ## What remains unfinished
 
-Contact with active mummies now causes death, reserve loss and a clean retry. The original door-entry/title-return sequence and score-earned extra lives remain pending; the lab currently resumes at its selected verified post-entry pose. Rotating-door interactions, player room transitions, campaign progression, audio and the expanded disk campaign also remain unfinished.
+Contact with active mummies now causes death, reserve loss and a clean retry. Linked exit progression and destination entry now work, with one-time bonuses and completed-gem persistence. The first lab start and death retry still resume at verified post-entry poses. Native title presentation, smooth room scrolling, ending screens, original-cartridge rotating-door interactions and trap walls remain unfinished. Expanded rotating doors are implemented and compared separately. Score-earned extra lives follow the native 10k/30k reward counter.
 
 The comparisons run native routines in MiniMsx. Independent openMSX/hardware verification and full campaign playthroughs remain necessary before claiming complete fidelity. ROMs, extracted content and personal saves are excluded from Git.
+
+The original cartridge map sequence now uses extracted VRAM and native sprite tables. Its destination marker becomes visible on call 89 and ordinary travel lasts 224 map calls. The final GOAL route waits for the measured native music gate and pause; the current presentation holds that map because ending screens are still pending. Expanded disk content uses a separate 60-stage pipeline; see [expanded disk engineering](EXPANDED_DISK.md).
+
+A disk-format curiosity: DATA1 contains 29 stages and DATA2 contains 31. Their reserved table headers contain stale RAM after the active pointers, so counting every plausible-looking word gives a false inventory. The expanded game also stores complete room terrain and full-byte exits rather than the cartridge half-map format. These differences explain why changing a stage-count constant would not have added the expanded edition correctly.
+
+The expanded extractor now runs native gameplay video setup before capture: boot R7=$E4 is replaced by gameplay R7=$E0. Shared initialization can make two renderers agree while both show the wrong scene state; register readiness must be checked independently. Expanded falling walls now preserve ceiling tiles and share the native timer reset, with 72,000 matching differential updates.

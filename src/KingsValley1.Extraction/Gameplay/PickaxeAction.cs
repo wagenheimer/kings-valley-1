@@ -18,6 +18,7 @@ public sealed record PickaxeProfile(bool Revised, byte[] AnimationPatterns)
 /// <summary>Native digging state and name-table overlays; collision-map removal stays separate from crack artwork.</summary>
 public sealed class PickaxeAction(int[][] map, PickaxeProfile profile)
 {
+    public event Action<int>? SoundRequested;
     public int X { get; private set; }
     public int Y { get; private set; }
     public int HoleX { get; private set; }
@@ -42,9 +43,10 @@ public sealed class PickaxeAction(int[][] map, PickaxeProfile profile)
     public bool TryStart(int x,int y,int facing,int wait,int frame)
     {
         if(!Solid(x+6,y+17) && !Solid(x+10,y+17)) return false;
-        int holeX,holeY,remaining=21;
+        int holeX,holeY,remaining=21; bool lateral=false;
         if(SideBlocked(x,y,facing) && SideBlocked(x,y,facing^3))
         {
+            lateral=true;
             holeX=x+((facing&1)!=0?0:16); holeY=y;
             if(((holeX&255)&248) is 0 or 248) return false;
             wait=2;
@@ -60,6 +62,7 @@ public sealed class PickaxeAction(int[][] map, PickaxeProfile profile)
             else if(((x&7)-1 &255)>=3) x&=~3;
         }
         X=x; Y=y; HoleX=holeX; HoleY=holeY; Remaining=remaining; Wait=wait; Frame=frame; Complete=false;
+        if(lateral) SoundRequested?.Invoke(5);
         return true;
     }
     public void Update()
@@ -81,6 +84,7 @@ public sealed class PickaxeAction(int[][] map, PickaxeProfile profile)
                     if(pattern==0) _visualTiles.Remove((HoleX/8,HoleY/8));
                     else _visualTiles[(HoleX/8,HoleY/8)]=pattern;
                     Version++;
+                    SoundRequested?.Invoke(5);
                 }
             }
         }

@@ -24,3 +24,15 @@ User data will use KingsValley1, never KingsValley or King's Valley II extractio
 ## Desktop host dependencies
 
 The room viewer adds MonoGame.Framework.DesktopGL 3.8.4.1 as a pinned NuGet dependency, preserving upstream package notices. It references the existing extraction library, not the sequel engine, ROM patches, fonts or Gum assets. The edition guide is assembled from the user's extracted native font patterns. No font asset or cartridge content is bundled.
+
+## Shared audio playback host
+
+The desktop game references `Wagenheimer.MsxAudio.MonoGame` from the existing MIT MsxAudio submodule at the pinned revision above. This is the same host abstraction used by King's Valley II: the new KV1 `GameAudio` adapter contains only event policy and cartridge-identity checks. No sequel source or content is copied. The submodule working tree is unchanged.
+
+The upstream bridge declares MonoGame `3.8.*`. Root `Directory.Build.targets` pins that reference to `3.8.4.1`, matching the desktop host, without editing the submodule. This is necessary because compiling the bridge against a newer assembly produces a runtime assembly-version load failure even when the final application resolves the older NuGet package.
+
+The latency correction composes the shared public `MsxAudioEngine` and `MsxAudioPlayer` APIs directly so KV1 can use 512-frame audio buffers. It does not fork or modify the shared library. The native dynamic falling extractor calls the cartridge driver and captures its measured cycle, without copying the cartridge's algorithm or sound bytes into source.
+
+## Expanded disk pipeline
+
+The FAT12 reader, disk stage decoder, table adapters and expanded rotating-door logic were authored in this repository from observations of the owner-supplied disk. They do not copy sibling source or content. Graphics/audio extraction continues to use the already pinned MIT MsxAudio/MiniMsx dependency. A locally installed Python Z80 disassembler was used only for private research listings; it is not a runtime dependency and no generated listings or source bytes are shipped. All native binary resources remain ignored private extraction outputs.

@@ -1,0 +1,6 @@
+<Project>
+  <!-- The shared bridge declares 3.8.*. Compile it against this host's exact assembly version. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Wagenheimer.MsxAudio.MonoGame'">
+    <PackageReference Update="MonoGame.Framework.DesktopGL" Version="3.8.4.1" />
+  </ItemGroup>
+</Project>

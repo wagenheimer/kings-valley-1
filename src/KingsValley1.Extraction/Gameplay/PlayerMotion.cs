@@ -3,6 +3,10 @@ namespace KingsValley1.Extraction.Gameplay;
 /// <summary>Initial managed motion slice: walking, platform/door blocking, jumping and falling. Stair traversal and measured pickaxe actions are included; knife actions retain separate native state machines.</summary>
 public sealed class PlayerMotion
 {
+    public event Action<int>? SoundRequested;
+    public event Action<int,int,int>? RotatingDoorRequested;
+    private readonly bool _allowRotatingDoors;
+    private int _doorPush,_blockingTile;
     private readonly int[][] _map;
     private readonly MotionProfile _profile;
     private int _previous, _control, _jumpIndex, _movement, _tick = -1;
@@ -21,13 +25,21 @@ public sealed class PlayerMotion
     public int Status { get; private set; }
     public int Frame { get; private set; } = 1;
 
-    public PlayerMotion(int[][] map, MotionProfile profile, int x, int y, PickaxeProfile? pickaxe = null, KnifeProfile? knife = null)
+    public PlayerMotion(int[][] map, MotionProfile profile, int x, int y, PickaxeProfile? pickaxe = null, KnifeProfile? knife = null,bool allowRotatingDoors=false)
     {
         if (map.Length != 24 || map.Any(row => row.Length != 96) || profile.JumpDeltas.Length == 0)
             throw new InvalidDataException("Invalid player motion data.");
-        _map = map; _profile = profile; X = x; Y = y;
-        if (pickaxe != null) Digging = new PickaxeAction(map, pickaxe);
+        _map = map; _profile = profile; X = x; Y = y; _allowRotatingDoors=allowRotatingDoors;
+        if (pickaxe != null) { Digging = new PickaxeAction(map, pickaxe); Digging.SoundRequested += id=>SoundRequested?.Invoke(id); }
         if (knife != null) Throwing = new KnifeThrowAction(map, knife);
+    }
+    public void SetDoorPose(int x,int y,int fraction,int frame,int facing)
+    {
+        X=x; Y=y; Fraction=fraction; Frame=frame; Facing=facing; Status=0;
+    }
+    public void RestorePose(int x,int y,int fraction,int status,int facing,int frame)
+    {
+        X=x; Y=y; Fraction=fraction; Status=status; Facing=facing; Frame=frame;
     }
     private int Tile(int x, int y) => y < 0 || y >= 192 || x < 0 || x >= 768 ? 0x12 : _map[y/8][x/8];
     private bool Solid(int x, int y, bool falling = false)
@@ -40,7 +52,7 @@ public sealed class PlayerMotion
     private void Fall()
     {
         Status = 2; Y &= ~3;
-        if (Ground(true)) { Status = 0; return; }
+        if (Ground(true)) { SoundRequested?.Invoke(2); Status = 0; return; }
         SnapX(); Y = (Y + 4) & 0xFC;
     }
     private bool WalkingBlocked()
@@ -50,7 +62,10 @@ public sealed class PlayerMotion
         int family = offset == 0 ? 0x50 : 0x10;
         int column = X/8;
         if ((Facing & 1) == 0) column += offset == 0 ? 1 : 2;
-        return (Tile(column*8, Y)&0xF0) == family || (Tile(column*8, Y+8)&0xF0) == family;
+        _blockingTile=Tile(column*8,Y);
+        if((_blockingTile&0xF0)==family)return true;
+        _blockingTile=Tile(column*8,Y+8);
+        return (_blockingTile&0xF0)==family;
     }
     private bool CanJump(int input)
     {
@@ -104,6 +119,15 @@ public sealed class PlayerMotion
             if (Digging.Complete) { Status = 0; ToolConsumed = true; }
             return;
         }
+        if(Status==6)
+        {
+            if((_tick&1)==0)
+            {
+                if(--_actionWait==0)Status=0;
+                else {_movement=(_movement+1)&255;int fixedX=X*256+Fraction+((Facing&1)!=0?-_profile.WalkingSpeed256:_profile.WalkingSpeed256);X=fixedX>>8;Fraction=fixedX&255;Frame=(_movement>>2)&7;}
+            }
+            return;
+        }
         if (Status == 0)
         {
             if ((trigger & 16) != 0)
@@ -123,15 +147,18 @@ public sealed class PlayerMotion
                 }
                 return;
             }
-            if (!Ground()) { SnapX(); Fall(); return; }
+            if (!Ground()) { SoundRequested?.Invoke(1); SnapX(); Fall(); return; }
             if (TryAcquireStair(input)) return;
             if ((input & 12) == 0) { Frame = 1; _actionWait = 0; return; }
             _movement = (_movement+1)&255;
             if (!WalkingBlocked())
             {
+                _doorPush=0;
                 int fixedX = X*256+Fraction + ((Facing&1) != 0 ? -_profile.WalkingSpeed256 : _profile.WalkingSpeed256);
                 X = fixedX >> 8; Fraction = fixedX & 255;
             }
+            else if(_allowRotatingDoors && (_blockingTile&0xF0)==0x50 && (_blockingTile&15) is 0 or 3 && ++_doorPush==16)
+            {Status=6;_actionWait=32;SoundRequested?.Invoke(3);RotatingDoorRequested?.Invoke(X,Y,Facing);}
             Frame = (_movement >> 2)&7;
             return;
         }

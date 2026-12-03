@@ -118,3 +118,32 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Compare 12,600 contacts, 980 sound-gate updates and 528 wipe/rebuild updates across four profiles.
 - [x] Regress 12,960 explicit-world-clock movement updates and exercise all five deaths in MonoGame.
 - [ ] Implement original entry-door playback and the title-return flow.
+
+## Exit progression milestone (2026-11-29)
+
+- [x] Read native exit frames and contact profiles from each supported cartridge.
+- [x] Reveal the door after gems, require the native lever contact, and animate opening/closure.
+- [x] Reproduce fractional stair traversal and render authentic door occlusion sprites.
+- [x] Follow cartridge destination/entry links, preserving score, reserves and reward state.
+- [x] Preserve completed gems and pay the completion bonus once per pyramid.
+- [x] Compare native door states, pixels, lever contacts, stairs and rotating-door removal.
+- [x] Check controlled linked-pyramid round trips and actual MonoGame GPU captures.
+- [ ] Reconstruct native map travel, smooth scrolling, initial-title flow and ending presentation.
+- [ ] Finish manual campaign playthroughs and independent reference validation.
+
+## Expanded disk campaign milestone
+
+- [x] Identify exact owner-supplied Disk 2 bytes and read FAT12 without changing the source.
+- [x] Decode 29 + 31 stages and all 95 rooms, preserving original metadata.
+- [x] Compare native object maps and rendered room pixels for every room.
+- [x] Extract independent disk sprites, font, HUD, animation tables and audio.
+- [x] Integrate disk/ZIP automatic setup, separate immutable generations and repair.
+- [x] Integrate sixty-stage managed sessions and expanded rotating doors.
+- [x] Compare 68,400 motion updates and 172 rotating-door cases against native code.
+- [x] Exercise actual MonoGame collection, exit progression, audio and pixel scaling.
+- [ ] Complete the disk-specific title/inter-stage/ending presentation and native editor UI.
+- [x] Implement expanded falling-wall behavior and compare 90 native cases / 72,000 updates.
+- [ ] Complete a full campaign playthrough.
+
+Details and evidence: [EXPANDED_DISK.md](EXPANDED_DISK.md).
+

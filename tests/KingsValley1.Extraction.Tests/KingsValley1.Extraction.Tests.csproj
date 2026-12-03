@@ -35,4 +35,5 @@
     <ProjectReference Include="..\..\src\KingsValley1.Extraction\KingsValley1.Extraction.csproj" />
   </ItemGroup>
 
+  <ItemGroup><ProjectReference Include="../../src/KingsValley1.Bootstrap/KingsValley1.Bootstrap.csproj" /></ItemGroup>
 </Project>

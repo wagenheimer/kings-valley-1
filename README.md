@@ -8,7 +8,7 @@ Status: native extraction research, desktop room viewer and an experimental mana
 | Edition | Content | Current status |
 | --- | --- | --- |
 | **Original cartridge, Konami RC727 (1985)** | **15 original pyramids**, 16 KiB ROM, no native level editor. This is the complete original release. | Structural extraction and desktop room viewer for four inventoried cartridge hashes; gameplay is unfinished. |
-| **Expanded disk edition, Konami Game Collection Vol. 1 (1988)** | **60-level edition with a native level editor**, also called King's Valley Plus / with Edit mode. | The supplied Disk 2 filesystem and programs are identified; disk extraction and gameplay are not implemented yet. |
+| **Expanded disk edition, Konami Game Collection Vol. 1 (1988)** | **60-level edition with a native level editor**, also called King's Valley Plus / with Edit mode. | Separate disk extraction and managed gameplay for all 60 pyramids / 95 rooms; native editor and some mechanics/presentation remain unfinished. See [expanded campaign details](docs/EXPANDED_DISK.md). |
 
 The supplied expanded image is **Konami Game Collection - Volume 1 (1988)(Konami)(Disk 2 of 2)[SCC].dsk**, inside the ZIP with the same name. Its exact SHA-1 is `906f91a8e86dfaf2d2321c27b5b5565b4a67c090`, size **737,280 bytes**. It is a disk image, not a 16 KiB cartridge or a missing part of the original 15-level release.
 
@@ -24,13 +24,29 @@ dotnet test KingsValley1.slnx
 dotnet run --project tools/KingsValley1.Tool -- inspect /path/to/cartridge.rom
 ```
 
-Inspection reads a raw file, computes SHA-1/SHA-256 and checks exact size/hash against six catalog entries. It does not alter the source, extract content or claim a cataloged ROM is playable. ZIP and disk images are not implemented. Exit codes: 0 recognized catalog identity, 1 unknown image, 2 usage/read error.
+Inspection reads a raw file, computes SHA-1/SHA-256 and checks exact size/hash against six catalog entries. It does not alter the source, extract content or claim a cataloged ROM is playable. The inspection CLI accepts raw files; the desktop first-run loader additionally supports ZIP archives. The desktop separately supports the identified expanded disk. Exit codes: 0 recognized catalog identity, 1 unknown image, 2 usage/read error.
 
 Target game stack: C# / .NET 10, MonoGame, Nez and Gum. MonoGame is integrated in the desktop host; Nez and Gum remain planned.
 
 See [project roadmap](docs/PROJECT_PLAN.md), [first milestone](docs/IMPLEMENTATION_PLAN.md), [ROM catalog](docs/ROM_CATALOG.md) and [reuse audit](docs/REUSE_AUDIT.md).
 
 No ROMs, extracted assets or patched images are included. No public software license is selected yet.
+
+## First launch: supply your own cartridge or disk
+
+Launch the desktop executable without arguments. On Windows it asks for a supported original 16 KiB cartridge ROM, the identified expanded DSK, or a ZIP containing exactly one supported image. It identifies the bytes, extracts the title, rooms, sprite patterns and native audio automatically, validates the result, and opens the experimental player lab. The expanded edition extracts its own 60 pyramids, 95 rooms, native sprites, font and audio; it does not require the original cartridge. See [expanded disk support](docs/EXPANDED_DISK.md).
+
+```sh
+dotnet run --project src/KingsValley1.Desktop
+# Noninteractive selection, also available on other platforms:
+dotnet run --project src/KingsValley1.Desktop -- --rom /path/to/cartridge.rom
+# Select a different cartridge:
+dotnet run --project src/KingsValley1.Desktop -- --select-rom
+```
+
+No original ROM, artwork, room dumps, music or sound effects are included in the distribution. They are prepared locally from the cartridge you supply. Private content lives under `%LOCALAPPDATA%/KingsValley1`, outside the installation. The original input file is untouched. Subsequent launches reuse the validated extraction; damaged content is rebuilt automatically from the private cartridge copy. Failed extraction never replaces a working generation.
+
+Use `--setup-only` to prepare content without opening the game, and `--cache-root <directory>` for an isolated cache. The native title and audio are extracted and verified. Music and implemented gameplay effects play through the shared MSX audio engine/player used by King's Valley II, with a 32 ms stream queue; title/start presentation remains unfinished. See [first-run details](docs/FIRST_RUN.md), [native audio](docs/NATIVE_AUDIO.md) and [room animation](docs/ROOM_ANIMATION.md).
 
 ## Native capture research
 
@@ -89,3 +105,14 @@ Read [AI and Code Insights](docs/AI_AND_CODE_INSIGHTS.md) for an English overvie
 ## Death and retry
 
 Mummy contact now freezes the world, follows the cartridge-derived death delay and native column wipe, preserves score while rebuilding the attempt, and consumes one reserve. Five attempts lead to native Game Over text; R starts a new run. **12,600 contact cases** and native sound-gate/wipe comparisons passed across four profiles. Original entry playback and full audio remain pending. See [death rules and runtime evidence](docs/PLAYER_DEATH.md).
+
+## Exits and linked-pyramid progression
+
+After collecting all gems, the exit appears closed. **Jump against the lever on the left**, wait for the opening animation and walk into the stairs. Door/stair animation, one-time completion bonuses and linked destination entry now run in the managed game, preserving score and reserve lives. Revisiting completed pyramids does not restore their gems or duplicate the bonus. See [native exit progression and evidence](docs/EXIT_PROGRESSION.md).
+
+The original 15-pyramid map travel presentation now runs between linked exits, including native arrows, flashing node outlines, wipes and map music. Smooth room scrolling and ending screens remain unfinished. A controlled round trip through pyramids 01 and 02 was checked for all four cartridge profiles; this is not a claim that the full campaign has been played through.
+
+## Expanded campaign verification
+
+All 95 disk room backgrounds matched the native routines. Across those rooms, 68,400 controlled player updates and 172 rotating-door cases matched with zero differences. An actual MonoGame run completed pyramid 1 and entered pyramid 2 with 4,000 points. These checks are separate from a full campaign playthrough, which is pending. Page Up/Down starts neighboring expanded pyramids for testing. The disk editor, native inter-stage/ending presentation remain unfinished. Expanded falling walls have 90 native comparison cases / 72,000 updates with zero differences.
+

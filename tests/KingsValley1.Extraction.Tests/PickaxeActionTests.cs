@@ -6,6 +6,25 @@ public class PickaxeActionTests
     private static int[][] Floor() { var map=Enumerable.Range(0,24).Select(_=>new int[96]).ToArray(); Array.Fill(map[11],0x12); Array.Fill(map[12],0x12); return map; }
     private static PickaxeProfile Profile(bool revised=true) => new(revised,new byte[19]);
     [Fact]
+    public void FloorDigRequestsSoundAtEveryNativeStrikeInsteadOfOnlyAtStart()
+    {
+        var action=new PickaxeAction(Floor(),Profile());int tick=0;
+        var strikes=new List<int>();action.SoundRequested+=id=>{Assert.Equal(5,id);strikes.Add(tick);};
+        Assert.True(action.TryStart(100,72,2,0,1));Assert.Empty(strikes);
+        for(tick=1;tick<=92;tick++)action.Update();
+        Assert.Equal(new[]{20,32,44,56,68,80},strikes);Assert.True(action.Complete);
+    }
+    [Fact]
+    public void SideDigHasNativeInitialSoundAndContinuesThroughTheLastStrike()
+    {
+        var map=Floor();map[9][12]=map[9][14]=map[10][12]=map[10][14]=0x12;
+        var action=new PickaxeAction(map,Profile());int tick=0;
+        var strikes=new List<int>();action.SoundRequested+=id=>{Assert.Equal(5,id);strikes.Add(tick);};
+        Assert.True(action.TryStart(100,72,2,0,1));
+        for(tick=1;tick<=74;tick++)action.Update();
+        Assert.Equal(new[]{0,2,14,26,38,50,62},strikes);Assert.True(action.Complete);
+    }
+    [Fact]
     public void PlayerEntersDiggingAndConsumesToolWhenActionFinishes()
     {
         var player=new PlayerMotion(Floor(),new MotionProfile(168,[4,2,0],new byte[10]),100,72,Profile());

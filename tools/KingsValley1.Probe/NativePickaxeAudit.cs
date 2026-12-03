@@ -35,13 +35,19 @@ internal static class NativePickaxeAudit
             for(int row=0;row<24;row++) for(int col=0;col<96;col++) machine.Write((ushort)(0xE700+row*96+col),(byte)map[row][col]);
             for(int address=0xE130;address<=0xE160;address++) machine.Write((ushort)address,0);
             machine.Write(0xE000,5); machine.Write(0xE136,(byte)facing); machine.Write(0xE137,(byte)y); machine.Write(0xE139,(byte)x); machine.Write(0xE13B,168); machine.Write(0xE13F,1); machine.Write(0xE144,0x20);
-            var action=new PickaxeAction(map,profile); bool started=action.TryStart(x,y,facing,0,1); cases++;
+            int currentStep=0;
+            var nativeSounds=new List<int>();var managedSounds=new List<int>();
+            machine.Write(0xE02E,0);
+            machine.RamWriteHook=(address,value,pc)=>{if(address==0xE02E && value==0x45)nativeSounds.Add(currentStep);};
+            var action=new PickaxeAction(map,profile);action.SoundRequested+=id=>managedSounds.Add(currentStep);
+            bool started=action.TryStart(x,y,facing,0,1); cases++;
             for(int step=0;step<120;step++)
             {
+                currentStep=step;
                 machine.Write(0xE008,(byte)(step==0?16:0)); machine.Write(0xE009,(byte)(step==0?16:0)); machine.Write(0xE003,(byte)step);
                 machine.CallRoutine(0x4C59,maxInstructions:100_000);
                 if(step>0) action.Update(); steps++;
-                bool equal=started==(step==0?machine.Memory(0xE134)==5:true);
+                bool equal=started==(step==0?machine.Memory(0xE134)==5:true) && nativeSounds.SequenceEqual(managedSounds);
                 if(started)
                 {
                     equal &= action.X==machine.Memory(0xE139) && action.Y==machine.Memory(0xE137) && action.Frame==machine.Memory(0xE13F)
@@ -53,13 +59,13 @@ internal static class NativePickaxeAudit
                 }
                 if(!equal)
                 {
-                    failures++; if(samples.Count<12) samples.Add(new { Scenario=scenario,Facing=facing,Offset=offset,Step=step,Started=started,Managed=new { action.X,action.Y,action.Frame,action.Wait,action.Remaining,action.HoleX,action.HoleY,action.Complete },Native=new { X=machine.Memory(0xE139),Y=machine.Memory(0xE137),Frame=machine.Memory(0xE13F),Wait=machine.Memory(0xE145),Remaining=machine.Memory(0xE148),HoleX=machine.Memory(0xE14B),HoleY=machine.Memory(0xE149),Status=machine.Memory(0xE134) } });
+                    failures++; if(samples.Count<12) samples.Add(new { Scenario=scenario,Facing=facing,Offset=offset,Step=step,Started=started,NativeSoundTicks=nativeSounds.ToArray(),ManagedSoundTicks=managedSounds.ToArray(),Managed=new { action.X,action.Y,action.Frame,action.Wait,action.Remaining,action.HoleX,action.HoleY,action.Complete },Native=new { X=machine.Memory(0xE139),Y=machine.Memory(0xE137),Frame=machine.Memory(0xE13F),Wait=machine.Memory(0xE145),Remaining=machine.Memory(0xE148),HoleX=machine.Memory(0xE14B),HoleY=machine.Memory(0xE149),Status=machine.Memory(0xE134) } });
                     break;
                 }
                 if(!started || action.Complete) break;
             }
         }
-        File.WriteAllText(Path.Combine(output,"pickaxe-audit.json"),JsonSerializer.Serialize(new { SourceSha1=Convert.ToHexString(SHA1.HashData(image)),Passed=failures==0,Cases=cases,Steps=steps,Failures=failures,Status="Controlled map and native name-table overlay comparisons in MiniMsx; independent hardware validation pending.",Samples=samples },new JsonSerializerOptions { WriteIndented=true }));
+        File.WriteAllText(Path.Combine(output,"pickaxe-audit.json"),JsonSerializer.Serialize(new { SourceSha1=Convert.ToHexString(SHA1.HashData(image)),Passed=failures==0,Cases=cases,Steps=steps,Failures=failures,Status="Controlled map and native name-table overlay and accepted pickaxe-sound timing comparisons in MiniMsx; independent hardware validation pending.",Samples=samples },new JsonSerializerOptions { WriteIndented=true }));
         Console.WriteLine($"Compared {cases} pickaxe scenarios / {steps} updates; {failures} failed."); return failures==0?0:1;
     }
 }

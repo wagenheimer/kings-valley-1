@@ -3,16 +3,19 @@ using System.Text.Json;
 using Wagenheimer.MsxAudio.Extraction;
 using Wagenheimer.MsxGraphics.Video;
 
-if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms" or "--trace-movement" or "--audit-motion" or "--audit-items" or "--trace-tools" or "--audit-pickaxe" or "--audit-knives" or "--audit-mummies" or "--audit-death")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms|--trace-movement|--audit-motion|--audit-items|--trace-tools|--audit-pickaxe|--audit-knives|--audit-mummies|--audit-death]"); return 2; }
+if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms" or "--trace-movement" or "--audit-motion" or "--audit-items" or "--trace-tools" or "--audit-pickaxe" or "--audit-knives" or "--audit-mummies" or "--audit-death" or "--audit-animation" or "--audit-extra-life" or "--audit-exits" or "--walkthrough-exits" or "--audit-expanded" or "--audit-expanded-traps" or "--audit-expanded-death")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms|--trace-movement|--audit-motion|--audit-items|--trace-tools|--audit-pickaxe|--audit-knives|--audit-mummies|--audit-death|--audit-animation|--audit-extra-life|--audit-exits|--walkthrough-exits]"); return 2; }
 byte[] image = File.ReadAllBytes(args[0]);
 string hash = Convert.ToHexString(SHA1.HashData(image)).ToLowerInvariant();
 string[] allowed = ["dda0d1bf4da8b159d08add8b7f4dc75da3e6e242", "bbbb29b2b4e627e874107faed8445843380b0414", "43dc3911b9a336bb7b17bdbe6e48464e01f2c425", "a4383f789482a9e868a9f136aa722129673c2a81"];
-if (image.Length != 16384 || !allowed.Contains(hash)) { Console.Error.WriteLine("This research probe only accepts the four inventoried 16 KiB images."); return 2; }
+if (!(args.Length==3 && args[2] is "--audit-expanded" or "--audit-expanded-traps" or "--audit-expanded-death" && KingsValley1.Extraction.Disks.ExpandedDisk.Matches(image)) && (image.Length != 16384 || !allowed.Contains(hash))) { Console.Error.WriteLine("This research probe only accepts the four inventoried 16 KiB images."); return 2; }
 string output = Path.GetFullPath(args[1]);
 if (Directory.Exists(output) || File.Exists(output)) { Console.Error.WriteLine("Output already exists; use a new directory to preserve earlier evidence."); return 2; }
 Directory.CreateDirectory(output);
 if (args.Length == 3) return args[2] switch
 {
+    "--audit-expanded-death" => ExpandedDeathAudit.Run(image,output),
+    "--audit-expanded-traps" => ExpandedTrapAudit.Run(image,output),
+    "--audit-expanded" => ExpandedRuntimeAudit.Run(image,output),
     "--audit-rooms" => NativeRoomAudit.Run(image, output),
     "--trace-movement" => NativeMovementTrace.Run(image, output),
     "--audit-motion" => NativeMotionAudit.Run(image, output),
@@ -22,6 +25,10 @@ if (args.Length == 3) return args[2] switch
     "--audit-knives" => NativeKnifeAudit.Run(image, output),
     "--audit-mummies" => NativeMummyAudit.Run(image, output),
     "--audit-death" => NativeDeathAudit.Run(image, output),
+    "--audit-animation" => NativeAnimationAudit.Run(image, output),
+    "--audit-extra-life" => NativeExtraLifeAudit.Run(image, output),
+    "--audit-exits" => NativeExitAudit.Run(image, output),
+    "--walkthrough-exits" => ManagedExitWalkthrough.Run(image, output),
     _ => NativeStageAudit.Run(image, output)
 };
 var machine = new MiniMsx(image) { CapturePsg = false, CaptureScc = false };
@@ -61,3 +68,5 @@ File.WriteAllText(Path.Combine(output, "terrain-write-evidence.json"), JsonSeria
 File.WriteAllText(Path.Combine(output, "report.json"), JsonSerializer.Serialize(new { SourceSha1 = hash, Status = "Research captures only; not independently validated against hardware or openMSX.", Width = 256, Height = 192, RefreshRate = machine.RefreshRate, BootBudget = 200000, FrameBudget = 30000, Input = "SPACE held on probe frames 420..479", machine.Warnings, Captures = captures }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"Saved {captures.Count} native VRAM/register snapshots to {output}");
 return 0;
+
+

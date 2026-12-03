@@ -23,6 +23,7 @@ public sealed record PickupRules(int OffsetX, int Width, int OffsetY, int Height
 
 public sealed class ItemCollection
 {
+    public event Action<int>? SoundRequested;
     private readonly NativeObject[] _objects;
     private readonly PickupRules _rules;
     private readonly Dictionary<int, int> _knifeBacking = [];
@@ -74,6 +75,42 @@ public sealed class ItemCollection
         }
         _pending.Clear();
     }
+    public void RestoreScore(int score) { Score=score; Version++; }
+    public void RestoreState(HeldTool held, int score, int gemsCollected, int[] removed, int[][] map)
+    {
+        Held = held; Score = score; GemsCollected = gemsCollected;
+        _pending.Clear(); _removed.Clear();
+        foreach (int index in removed) _removed.Add(index);
+        for (int y = 0; y < Math.Min(Map.Length, map.Length); y++)
+            Array.Copy(map[y], Map[y], Math.Min(Map[y].Length, map[y].Length));
+        Version++;
+    }
+    public void SeedCompletedGems()
+    {
+        for(int i=0;i<_objects.Length;i++) if(_objects[i].Kind=="gem" && !_removed.Contains(i)) _pending.Add(i);
+        BeginUpdate();
+    }
+    public void RemoveRotatingDoors()
+    {
+        foreach(var obj in _objects.Where(o=>o.Kind=="rotatingDoor"))
+        {
+            int left=obj.Position.Room*32+obj.Position.X/8,top=obj.Position.Y/8;
+            int height=((obj.RawBytes[0]>>1)&3)+2;
+            for(int row=0;row<height;row++) { Map[top+row][left]=0; Map[top+row][left+1]=1; }
+        }
+        Version++;
+    }
+    public void RefreshKnifeBackgrounds()
+    {
+        foreach(int index in _knifeBacking.Keys.ToArray())
+        {
+            if(_removed.Contains(index)) continue;
+            var p=Cell(index); int tile=Map[p.Y][p.X];
+            if((tile&0xF0)==0x30) continue;
+            _knifeBacking[index]=tile;
+            Map[p.Y][p.X]=tile is 0x21 or 0x22?tile+16:0x30;
+        }
+    }
     public void AddScore(int points) { Score=(Score+points)%1_000_000; Version++; }
     public void ConsumeHeldTool() { Held = HeldTool.None; HeldKnifeIndex = null; Version++; }
     public void ReturnKnife(int index, int x, int y, int backing)
@@ -92,6 +129,7 @@ public sealed class ItemCollection
                 if (kind != "gem" && Held != HeldTool.None) continue;
                 if (!_rules.Touches(x, y, obj.Position.X, obj.Position.Y)) continue;
                 Version++;
+                SoundRequested?.Invoke(kind == "gem" ? 9 : 4);
                 if (kind == "gem") { _pending.Add(i); Score = (Score+500)%1_000_000; }
                 else
                 {

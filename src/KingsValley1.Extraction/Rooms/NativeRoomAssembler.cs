@@ -24,7 +24,7 @@ public static class NativeRoomAssembler
 
     public static NativeRoomAssembly Assemble(NativeStage stage, bool initializeKnives = false)
     {
-        if (stage.Terrain.Length != 22 || stage.Width is not (32 or 64) || stage.Terrain.Any(row => row.Length != stage.Width))
+        if (stage.Terrain.Length != 22 || stage.Width is not (32 or 64 or 96) || stage.Terrain.Any(row => row.Length != stage.Width))
             throw new InvalidDataException("Invalid native terrain dimensions.");
         int[][] original = Enumerable.Range(0, NativeRows).Select(_ => Enumerable.Repeat(0x14, NativeStride).ToArray()).ToArray();
         for (int y = 0; y < 22; y++) stage.Terrain[y].CopyTo(original[y], 0);

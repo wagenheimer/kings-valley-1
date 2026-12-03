@@ -54,3 +54,9 @@ All **30 GPU captures** matched the CPU-native background in every physical pixe
 ## Remaining work
 
 Original entry-door playback and title-return flow, score-earned extra lives, other death causes such as F2 suicide and trap-wall crushing, rotating-door interaction, player room transitions, campaign progression, full audio and the expanded disk campaign remain pending. The current desktop host remains a gameplay lab rather than the finished remake.
+
+## Sprite visibility during death
+
+Native expanded death holds the existing SAT unchanged for the 49 sound-driver calls. It does not select a separate death sprite animation. Gameplay then calls the column wipe routine; its first actual column also clears the hardware sprite layer to offscreen Y=$C3. The managed presentation previously kept drawing player, mummy and knife sprites over that wipe. All scene actors now follow `PlayerLifeCycle.ActorsVisible`: visible during the frozen sound and at wipe column zero, hidden from column one until the next attempt. Native Game Over remains a separate presentation state.
+
+The regression test covers the sound/wipe/restart visibility boundary. `artifacts/expanded-death-visibility-01/expanded-death-visibility-audit.json` records 49 sound calls, zero native SAT changes during the sound and zero native/managed visibility differences over all 32 wipe columns. The expanded trap runtime diagnostic exercises real death, reserve loss and retry with GPU capture.
