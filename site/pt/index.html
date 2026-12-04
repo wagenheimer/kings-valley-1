@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King's Valley I - reconstrução do cartucho de MSX (prévia de pesquisa)</title>
+<meta name="description" content="Reconstrução em C#, de código aberto, do King's Valley de 1985 da Konami para MSX: extração nativa do cartucho, visualizador de salas e um laboratório de jogo validado com as rotinas originais. Sem ROM.">
+<link rel="canonical" href="https://msx.wagenheimer.com/kings-valley-1/pt/">
+<link rel="alternate" hreflang="en" href="https://msx.wagenheimer.com/kings-valley-1/">
+<link rel="alternate" hreflang="pt-BR" href="https://msx.wagenheimer.com/kings-valley-1/pt/">
+<link rel="alternate" hreflang="x-default" href="https://msx.wagenheimer.com/kings-valley-1/">
+<meta name="theme-color" content="#3c38b4">
+<meta name="author" content="Cezar Wagenheimer">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cezar's MSX workshop">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="King's Valley I - reconstrução do cartucho de MSX">
+<meta property="og:description" content="Extração nativa do cartucho, visualizador de salas e um laboratório de jogo validado com as rotinas originais de 1985. Código aberto, prévia de pesquisa, sem ROM.">
+<meta property="og:url" content="https://msx.wagenheimer.com/kings-valley-1/pt/">
+<meta property="og:image" content="https://msx.wagenheimer.com/kings-valley-1/assets/banner.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Reconstrução de King's Valley I - prévia de pesquisa">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="King's Valley I - reconstrução do cartucho de MSX">
+<meta name="twitter:description" content="Extração, visualizador de salas e um laboratório de jogo medidos contra o cartucho original. Código aberto, prévia de pesquisa.">
+<meta name="twitter:image" content="https://msx.wagenheimer.com/kings-valley-1/assets/banner.png">
+
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/barlow-condensed-800-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "King's Valley I reconstruction",
+  "alternateName": [
+    "King's Valley 1 remake",
+    "Kings Valley 1"
+  ],
+  "description": "Reconstrução em C#, de código aberto, do King's Valley de 1985 da Konami para MSX, com extração nativa do cartucho, visualizador de salas e laboratório de jogo validado com as rotinas originais. Prévia de pesquisa; nenhuma ROM é distribuída.",
+  "url": "https://msx.wagenheimer.com/kings-valley-1/pt/",
+  "image": "https://msx.wagenheimer.com/kings-valley-1/assets/banner.png",
+  "applicationCategory": "GameApplication",
+  "applicationSubCategory": "Game reconstruction",
+  "operatingSystem": "Windows, Linux, macOS",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "license": "https://github.com/wagenheimer/kings-valley-1/blob/main/LICENSE",
+  "codeRepository": "https://github.com/wagenheimer/kings-valley-1",
+  "downloadUrl": "https://github.com/wagenheimer/kings-valley-1/releases",
+  "sameAs": [
+    "https://github.com/wagenheimer/kings-valley-1"
+  ],
+  "softwareRequirements": ".NET 10 SDK, a supported original cartridge or disk image",
+  "author": {
+    "@type": "Person",
+    "name": "Cezar Wagenheimer",
+    "url": "https://wagenheimer.com"
+  },
+  "inLanguage": "pt-BR"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "É um remake terminado?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Não. É uma prévia de pesquisa com extração, visualizador de salas e um laboratório de jogo medido funcionando. A campanha completa ainda não pode ser jogada de ponta a ponta."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Preciso ter o cartucho?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Sim. O repositório não traz ROM, gráficos extraídos, dumps de sala nem áudio. Você fornece uma imagem compatível e tudo é preparado localmente na sua máquina."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Funciona sem um MSX ou um emulador?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Sim. A extração e o visualizador são feitos em C#; não é preciso emulador, BIOS nem hardware de MSX. O núcleo MiniMsx serve só como referência interna de comparação."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Quais edições são suportadas?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "O cartucho RC727 de 1985 (15 pirâmides) e o disquete Konami Game Collection Vol. 1 de 1988 (60 níveis, 95 salas). São campanhas separadas; veja o guia de ROMs no repositório."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Como a reconstrução é validada?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Execuções controladas são comparadas com as rotinas do próprio cartucho no núcleo MiniMsx, e a evidência é registrada como contagem de atualizações: 88 fundos de sala refeitos a partir dos bytes nativos e conferidos com o desenho do cartucho, 342.000 atualizações da IA das múmias, 68.400 atualizações do jogador na versão em disquete e mais."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "O código é aberto?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Sim. O código, a documentação e as ferramentas originais têm licença MIT. O conteúdo do jogo da Konami não está incluído e não é coberto por essa licença."
+      }
+    }
+  ],
+  "inLanguage": "pt-BR"
+}
+</script>
+</head>
+<body class="p-kv1">
+<a class="skip" href="#main">Pular para o conteúdo</a>
+
+<header class="bar">
+  <div class="wrap bar-inner">
+    <a class="brand" href="./"><span class="brand-cart brand-cart--kv1" aria-hidden="true"></span>King's Valley I</a>
+    <nav aria-label="Principal">
+      <ul>
+        <li><a href="https://msx.wagenheimer.com/pt/">Oficina</a></li>
+        <li><a href="#editions">Edições</a></li>
+        <li><a href="#works">O que funciona</a></li>
+        <li><a href="#download">Download</a></li>
+        <li><a href="#faq">Dúvidas</a></li>
+      </ul>
+    </nav>
+    <div class="lang" aria-label="Idioma"><a href="../" hreflang="en" lang="en">EN</a><span aria-current="true" lang="pt-BR">PT</span></div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <article class="cart cart--kv1 hero-cart">
+        <div class="label">
+          <p class="label-row"><b>MSX1 &middot; cartucho e disquete</b><span>Konami 1985 &middot; reconstrução de código aberto</span></p>
+          <h1 class="label-title">King's Valley I</h1>
+          <p class="sub">Medido a partir do cartucho</p>
+          <p class="label-text">
+            Uma reconstrução em C#, de código aberto, do jogo de MSX da Konami de 1985. As salas, os sprites e o
+            áudio são extraídos de um cartucho que você possui, e as regras do jogo são refeitas a partir do que
+            o código original realmente faz &mdash; não de uma descrição dele.
+          </p>
+          <p class="label-status">Prévia de pesquisa &middot; ainda não é um jogo terminado</p>
+          <p class="label-foot label-foot--hero"><a class="get" href="https://github.com/wagenheimer/kings-valley-1/releases"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m0 0-4.5-4.5M10 13l4.5-4.5M3 17h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>Baixar a prévia</a><a class="src" href="https://github.com/wagenheimer/kings-valley-1">Ver o código</a></p>
+          <figure class="label-art">
+            <img src="../assets/gameplay.gif" width="512" height="424" alt="Pirâmide 01 no laboratório de jogo, com múmias animadas, joias e o placar">
+            <figcaption>Pirâmide 01 no laboratório de jogo. Salas e placar vêm dos bytes do cartucho; as múmias se movem com a lógica medida.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="note">
+        <h2 class="h2">Por que estou refazendo</h2>
+        <p>
+          King's Valley foi amor à primeira vista: um quebra-cabeça, uma pirâmide e aquela música da Konami.
+          Reconstruí-lo direto do cartucho é o meu jeito de agradecer, e o melhor jeito que eu conheço de
+          aprender como os criadores tiraram tanto de 16 KiB.
+        </p>
+        <p><a href="https://wagenheimer.com/pt/blog/rebuilding-kings-valley-1985-from-the-cartridge">Como a reconstrução começou, no blog</a>.</p>
+        <p class="sign">Cezar</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="status">
+    <div class="wrap">
+      <h2>Onde está, com sinceridade</h2>
+      <dl class="spec">
+        <div><dt>Funciona e validado</dt><dd>Extração, visualizador de salas e a maior parte das regras: andar, escadas, pulo, joias, picareta, faca, cinco tipos de múmia, morte e saídas conectadas.</dd></div>
+        <div><dt>Ainda em andamento</dt><dd>A campanha completa de ponta a ponta, parte da apresentação e o editor de fases da versão em disquete.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" id="editions">
+    <div class="wrap">
+      <h2>Duas edições, dois jogos diferentes</h2>
+      <p class="section-intro">
+        O cartucho de 1985 e a coleção em disquete de 1988 são campanhas separadas. Não são o mesmo jogo com
+        fases extras, e o projeto trata cada um à parte.
+      </p>
+      <div class="split">
+        <article class="cart cart--kv1">
+          <div class="label">
+            <p class="label-row"><b>Konami RC727</b><span>1985 &middot; 16 KiB</span></p>
+            <h3 class="label-title">Cartucho original</h3>
+            <p class="label-text"><strong>15 pirâmides</strong>, sem editor. Extração estrutural e um visualizador de salas para quatro hashes de cartucho inventariados.</p>
+            <p class="label-status">Extração e visualizador de salas</p>
+          </div>
+        </article>
+        <article class="cart cart--kv1">
+          <div class="label">
+            <p class="label-row"><b>Konami Game Collection Vol. 1</b><span>1988 &middot; disquete</span></p>
+            <h3 class="label-title">Disquete expandido</h3>
+            <p class="label-text"><strong>60 níveis, 95 salas</strong> e um editor de fases nativo, também conhecido como King's Valley Plus. Extração e jogo gerenciado para as 60 pirâmides.</p>
+            <p class="label-status">Editor não terminado</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="works">
+    <div class="wrap">
+      <h2>O que funciona hoje</h2>
+      <p class="section-intro">Tudo abaixo está implementado e comparado com as próprias rotinas do cartucho.</p>
+      <dl class="spec">
+        <div><dt>Extração</dt><dd>Seis identidades de catálogo por tamanho e hash. Título, salas, padrões de sprite, fonte e áudio nativo são extraídos, validados e guardados fora do repositório. O arquivo de entrada nunca é alterado.</dd></div>
+        <div><dt>Visualizador de salas</dt><dd>Dados nativos em 256&times;192, escala inteira e dez pixels de margem num quadro de 256&times;212. Terreno, escadas e itens ficam em camadas separadas, então esconder uma joia é só uma mudança de desenho.</dd></div>
+        <div><dt>Laboratório de jogo</dt><dd>Andar fracionado, escadas, pulo, joias, picareta, faca, cinco tipos de múmia, morte e saídas conectadas &mdash; cada um com evidência registrada e contagem de atualizações.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" id="screens">
+    <div class="wrap">
+      <h2>Rodando com dados nativos</h2>
+      <p class="section-intro">
+        Capturado do aplicativo, não de um emulador. Salas, sprites e o placar vêm dos bytes do cartucho; o
+        movimento e as múmias vêm das rotinas medidas.
+      </p>
+      <div class="screens screens--3 pixel">
+        <figure class="screen">
+          <img src="../assets/mode-select.png" alt="A tela nativa MODE SELECT da versão em disquete" width="1024" height="848" loading="lazy">
+          <figcaption>O MODE SELECT nativo da versão em disquete.</figcaption>
+        </figure>
+        <figure class="screen">
+          <img src="../assets/gameplay.png" alt="Pirâmide 01 com joias, múmias e o placar nativo" width="1024" height="848" loading="lazy">
+          <figcaption>Pirâmide 01, dados de sala e placar nativos.</figcaption>
+        </figure>
+        <figure class="screen">
+          <img src="../assets/room-viewer.png" alt="Uma sala reconstruída a partir dos bytes do cartucho no visualizador" width="1024" height="848" loading="lazy">
+          <figcaption>O visualizador de salas, com as camadas de itens separadas.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="evidence">
+    <div class="wrap">
+      <h2>Por que eu guardo os números</h2>
+      <p class="section-intro">
+        "Parece certo" não basta para um jogo que eu amo tanto. Execuções controladas são comparadas com as
+        rotinas originais no núcleo MiniMsx, e cada número abaixo vem de uma delas.
+      </p>
+      <div class="ledger">
+        <div><b>88</b><span>fundos de sala refeitos a partir dos bytes nativos</span></div>
+        <div><b>342 mil</b><span>atualizações da IA das múmias comparadas</span></div>
+        <div><b>68.400</b><span>atualizações do jogador na versão em disquete</span></div>
+        <div><b>6</b><span>identidades de catálogo reconhecidas</span></div>
+      </div>
+      <p class="soft small gap-top">As tabelas completas e a metodologia estão em <a href="https://github.com/wagenheimer/kings-valley-1/tree/main/docs">docs/</a>.</p>
+      <ol class="steps gap-top">
+        <li><h3>Identificar</h3><p>Calcular SHA-1/SHA-256, conferir o tamanho e casar com uma das seis entradas do catálogo antes de mexer em qualquer coisa.</p></li>
+        <li><h3>Extrair</h3><p>Montar salas e áudio nativo com manifestos e hashes de saída. Uma geração que falha nunca substitui uma que funciona.</p></li>
+        <li><h3>Comparar</h3><p>Rodar cenários controlados contra as rotinas do cartucho e registrar as contagens como evidência.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="download">
+    <div class="wrap">
+      <h2>Baixar e rodar</h2>
+      <p class="section-intro">
+        Os pacotes são gerados pelo GitHub Actions para Windows, Linux e macOS (Intel e Apple silicon), sem
+        dependências. Você ainda precisa da sua própria imagem de cartucho ou disquete compatível.
+      </p>
+      <div class="downloads">
+        <a class="dl" href="https://github.com/wagenheimer/kings-valley-1/releases"><b>Windows</b><span>x64 &middot; .zip</span></a>
+        <a class="dl" href="https://github.com/wagenheimer/kings-valley-1/releases"><b>Linux</b><span>x64 &middot; .tar.gz</span></a>
+        <a class="dl" href="https://github.com/wagenheimer/kings-valley-1/releases"><b>macOS</b><span>Intel &middot; Apple silicon &middot; .zip</span></a>
+      </div>
+      <p class="soft">Ou compile a partir do código:</p>
+      <pre><code>git clone --recursive https://github.com/wagenheimer/kings-valley-1.git
+cd kings-valley-1
+dotnet build KingsValley1.slnx
+
+# identifica uma imagem sem extrair nada
+dotnet run --project tools/KingsValley1.Tool -- inspect /caminho/para/cartucho.rom</code></pre>
+    </div>
+  </section>
+
+  <section class="section" id="memories">
+    <div class="wrap">
+      <div class="note">
+        <h2 class="h2">Lembra da sua primeira pirâmide?</h2>
+        <p>
+          Qual você nunca conseguiu passar? Jogou o cartucho ou a versão em disquete? Me conta &mdash; são
+          essas memórias que me fazem continuar medindo múmias.
+        </p>
+        <p class="actions"><a class="act" href="https://github.com/wagenheimer/kings-valley-2/discussions">Contar uma memória</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="wrap">
+      <h2>Perguntas frequentes</h2>
+      <div class="faq">
+        <details><summary>É um remake terminado?</summary><p>Não. É uma prévia de pesquisa com extração, visualizador de salas e um laboratório de jogo medido funcionando. A campanha completa ainda não pode ser jogada de ponta a ponta.</p></details>
+        <details><summary>Preciso ter o cartucho?</summary><p>Sim. O repositório não traz ROM, gráficos extraídos, dumps de sala nem áudio. Você fornece uma imagem compatível e tudo é preparado localmente na sua máquina.</p></details>
+        <details><summary>Funciona sem um MSX ou um emulador?</summary><p>Sim. A extração e o visualizador são feitos em C#; não é preciso emulador, BIOS nem hardware de MSX. O núcleo MiniMsx serve só como referência interna de comparação.</p></details>
+        <details><summary>Quais edições são suportadas?</summary><p>O cartucho RC727 de 1985 (15 pirâmides) e o disquete Konami Game Collection Vol. 1 de 1988 (60 níveis, 95 salas). São campanhas separadas; veja o guia de ROMs no repositório.</p></details>
+        <details><summary>Como a reconstrução é validada?</summary><p>Execuções controladas são comparadas com as rotinas do próprio cartucho no núcleo MiniMsx, e a evidência é registrada como contagem de atualizações: 88 fundos de sala refeitos a partir dos bytes nativos e conferidos com o desenho do cartucho, 342.000 atualizações da IA das múmias, 68.400 atualizações do jogador na versão em disquete e mais.</p></details>
+        <details><summary>O código é aberto?</summary><p>Sim. O código, a documentação e as ferramentas originais têm licença MIT. O conteúdo do jogo da Konami não está incluído e não é coberto por essa licença.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="title">Reconstrução de King's Valley I</p>
+    <p class="soft">Parte da <a href="https://msx.wagenheimer.com/pt/">oficina MSX do Cezar</a>, feita com muito amor por Cezar Wagenheimer.</p>
+    <ul>
+      <li><a href="https://github.com/wagenheimer/kings-valley-1">Código</a></li>
+      <li><a href="https://github.com/wagenheimer/kings-valley-1/releases">Releases</a></li>
+      <li><a href="https://github.com/wagenheimer/kings-valley-1/blob/main/docs/ROM_GUIDE.md">Guia de ROMs</a></li>
+      <li><a href="https://github.com/wagenheimer/kings-valley-1/blob/main/LICENSE">Licença MIT</a></li>
+      <li><a href="https://msx.wagenheimer.com/kings-valley-2/pt/">Remake de King's Valley II</a></li>
+      <li><a href="../" hreflang="en">In English</a></li>
+    </ul>
+    <p class="legal">King's Valley e seu conteúdo pertencem à Konami. Nenhuma ROM ou dado extraído é distribuído.</p>
+  </div>
+</footer>
+
+<script data-goatcounter="https://wagenheimer.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

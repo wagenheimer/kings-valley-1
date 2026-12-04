@@ -6,11 +6,16 @@
 <title>King's Valley I - MSX cartridge reconstruction (research preview)</title>
 <meta name="description" content="Open-source C# reconstruction of Konami's 1985 King's Valley for MSX: native cartridge extraction, room viewer and a gameplay lab validated against the original routines. No ROM included.">
 <link rel="canonical" href="https://msx.wagenheimer.com/kings-valley-1/">
-<meta name="theme-color" content="#0d1117">
-<meta name="author" content="wagenheimer">
+<link rel="alternate" hreflang="en" href="https://msx.wagenheimer.com/kings-valley-1/">
+<link rel="alternate" hreflang="pt-BR" href="https://msx.wagenheimer.com/kings-valley-1/pt/">
+<link rel="alternate" hreflang="x-default" href="https://msx.wagenheimer.com/kings-valley-1/">
+<meta name="theme-color" content="#3c38b4">
+<meta name="author" content="Cezar Wagenheimer">
 
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="King's Valley I reconstruction">
+<meta property="og:site_name" content="Cezar's MSX workshop">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
 <meta property="og:title" content="King's Valley I - MSX cartridge reconstruction">
 <meta property="og:description" content="Native cartridge extraction, room viewer and a gameplay lab validated against the original 1985 routines. Open source, research preview, no ROM included.">
 <meta property="og:url" content="https://msx.wagenheimer.com/kings-valley-1/">
@@ -24,6 +29,7 @@
 <meta name="twitter:image" content="https://msx.wagenheimer.com/kings-valley-1/assets/banner.png">
 
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/barlow-condensed-800-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 
 <script type="application/ld+json">
@@ -44,7 +50,7 @@
   "downloadUrl": "https://github.com/wagenheimer/kings-valley-1/releases",
   "sameAs": ["https://github.com/wagenheimer/kings-valley-1"],
   "softwareRequirements": ".NET 10 SDK, a supported original cartridge or disk image",
-  "author": { "@type": "Person", "name": "wagenheimer", "url": "https://github.com/wagenheimer" }
+  "author": { "@type": "Person", "name": "Cezar Wagenheimer", "url": "https://wagenheimer.com" }
 }
 </script>
 
@@ -87,223 +93,241 @@
 }
 </script>
 </head>
-<body>
+<body class="p-kv1">
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="./">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span>King's Valley I</span>
-    </a>
+<header class="bar">
+  <div class="wrap bar-inner">
+    <a class="brand" href="./"><span class="brand-cart brand-cart--kv1" aria-hidden="true"></span>King's Valley I</a>
     <nav aria-label="Main">
-      <a href="https://msx.wagenheimer.com/">All projects</a>
-      <a href="#editions">Editions</a>
-      <a href="#works">What works</a>
-      <a href="#evidence">Evidence</a>
-      <a href="#download">Download</a>
-      <a href="https://github.com/wagenheimer/kings-valley-1">GitHub</a>
+      <ul>
+        <li><a href="https://msx.wagenheimer.com/">Workshop</a></li>
+        <li><a href="#editions">Editions</a></li>
+        <li><a href="#works">What works</a></li>
+        <li><a href="#download">Download</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
     </nav>
+    <div class="lang" aria-label="Language"><span aria-current="true" lang="en">EN</span><a href="pt/" hreflang="pt-BR" lang="pt-BR">PT</a></div>
   </div>
 </header>
 
 <main id="main">
-  <section class="hero wrap">
-    <p class="pill">Research preview</p>
-    <h1>King's Valley, measured from the cartridge</h1>
-    <p class="lede">
-      An open-source C# reconstruction of Konami's 1985 MSX game. The rooms, sprites and audio are
-      extracted from a cartridge you own, and the gameplay rules are rebuilt from what the original code
-      actually does — not from a description of it.
-    </p>
-    <p class="lede">King's Valley was love at first sight for me: a puzzle, a pyramid and that Konami music. Rebuilding it straight from the cartridge is my way of saying thank you.</p>
-    <p class="cta-row">
-      <a class="btn btn-primary" href="https://github.com/wagenheimer/kings-valley-1/releases">Download the preview</a>
-      <a class="btn btn-ghost" href="https://github.com/wagenheimer/kings-valley-1">View source</a>
-    </p>
-    <figure class="hero-shot">
-      <img src="assets/banner.png" alt="King's Valley I reconstruction - native extraction, room viewer and gameplay lab" width="1200" height="630">
-    </figure>
-    <p class="honest">
-      <strong>What this is not:</strong> a finished game. Extraction, the room viewer and most gameplay
-      rules work and are validated; the full campaign, part of the presentation and the expanded disk
-      editor are still in progress.
-    </p>
-  </section>
-
-  <section class="wrap section" id="editions">
-    <h2>Two editions, two different games</h2>
-    <p class="section-lede">
-      The 1985 cartridge and the 1988 disk collection are separate campaigns. They are not the same game
-      with extra stages, and the project treats them separately.
-    </p>
-    <div class="editions">
-      <article class="edition">
-        <h3>Original cartridge</h3>
-        <p class="edition-meta">Konami RC727 &middot; 1985 &middot; 16 KiB</p>
-        <p><strong>15 pyramids</strong>, no level editor. Structural extraction and a desktop room viewer
-        for four inventoried cartridge hashes.</p>
-      </article>
-      <article class="edition">
-        <h3>Expanded disk</h3>
-        <p class="edition-meta">Konami Game Collection Vol. 1 &middot; 1988</p>
-        <p><strong>60 levels, 95 rooms</strong> and a native level editor, also known as King's Valley
-        Plus. Extraction and managed gameplay for all 60 pyramids; the editor is unfinished.</p>
+  <section class="hero">
+    <div class="wrap">
+      <article class="cart cart--kv1 hero-cart">
+        <div class="label">
+          <p class="label-row"><b>MSX1 &middot; cartridge and disk</b><span>Konami 1985 &middot; open-source reconstruction</span></p>
+          <h1 class="label-title">King's Valley I</h1>
+          <p class="sub">Measured from the cartridge</p>
+          <p class="label-text">
+            An open-source C# reconstruction of Konami's 1985 MSX game. The rooms, sprites and audio are
+            extracted from a cartridge you own, and the gameplay rules are rebuilt from what the original code
+            actually does &mdash; not from a description of it.
+          </p>
+          <p class="label-status">Research preview &middot; not a finished game yet</p>
+          <p class="label-foot label-foot--hero"><a class="get" href="https://github.com/wagenheimer/kings-valley-1/releases"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m0 0-4.5-4.5M10 13l4.5-4.5M3 17h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>Download the preview</a><a class="src" href="https://github.com/wagenheimer/kings-valley-1">View source</a></p>
+          <figure class="label-art">
+            <img src="assets/gameplay.gif" width="512" height="424" alt="Pyramid 01 in the player lab with animated mummies, gems and the score HUD">
+            <figcaption>Pyramid 01 in the player lab. Rooms and HUD come from the cartridge bytes; the mummies move with their measured logic.</figcaption>
+          </figure>
+        </div>
       </article>
     </div>
   </section>
 
-  <section class="wrap section alt" id="works">
-    <h2>What works today</h2>
-    <p class="section-lede">Everything below is implemented and compared against the cartridge's own routines.</p>
-    <div class="cards">
-      <article class="card">
-        <h3>Extraction</h3>
-        <p>Six catalog identities by size and hash. Title, rooms, sprite patterns, font and native audio
-        are extracted, validated and cached outside the repository. The input file is never modified.</p>
-      </article>
-      <article class="card">
-        <h3>Room viewer</h3>
-        <p>Native 256&times;192 data, integer point scaling and ten pixels of padding in a 256&times;212
-        frame. Terrain, stairs and item layers stay separate, so hiding a gem is a rendering change.</p>
-      </article>
-      <article class="card">
-        <h3>Gameplay lab</h3>
-        <p>Fractional walking, stairs, jumping, gems, pickaxe, knife, five mummy types, death and linked
-        exits — each with recorded evidence and update counts.</p>
-      </article>
+  <section class="section">
+    <div class="wrap">
+      <div class="note">
+        <h2 class="h2">Why I'm rebuilding it</h2>
+        <p>
+          King's Valley was love at first sight for me: a puzzle, a pyramid and that Konami music.
+          Rebuilding it straight from the cartridge is my way of saying thank you, and the best way I know
+          to learn how its designers made so much out of 16 KiB.
+        </p>
+        <p><a href="https://wagenheimer.com/blog/rebuilding-kings-valley-1985-from-the-cartridge">How the rebuild started, on the blog</a>.</p>
+        <p class="sign">Cezar</p>
+      </div>
     </div>
   </section>
 
-  <section class="wrap section" id="screens">
-    <h2>Running on native data</h2>
-    <p class="section-lede">
-      Captured from the application, not from an emulator. Rooms, sprites and the HUD come from the
-      cartridge bytes; the movement and the mummies come from the measured routines.
-    </p>
-    <figure class="shot-wide">
-      <img src="assets/gameplay.gif" alt="Pyramid 01 in the player lab with animated mummies, gems and the score HUD" width="512" height="424" loading="lazy">
-      <figcaption>Pyramid 01 in the player lab. The mummies and mechanisms animate with their native logic.</figcaption>
-    </figure>
-    <div class="gallery">
-      <figure>
-        <img src="assets/mode-select.png" alt="The expanded disk native MODE SELECT screen" width="1024" height="848" loading="lazy">
-        <figcaption>The expanded disk's native MODE SELECT.</figcaption>
-      </figure>
-      <figure>
-        <img src="assets/gameplay.png" alt="Pyramid 01 with gems, mummies and the native score HUD" width="1024" height="848" loading="lazy">
-        <figcaption>Pyramid 01, native room data and HUD.</figcaption>
-      </figure>
-      <figure>
-        <img src="assets/room-viewer.png" alt="A room reconstructed from cartridge bytes in the room viewer" width="1024" height="848" loading="lazy">
-        <figcaption>The room viewer, with item layers kept separate.</figcaption>
-      </figure>
+  <section class="section" id="status">
+    <div class="wrap">
+      <h2>Where it stands, honestly</h2>
+      <dl class="spec">
+        <div><dt>Works and validated</dt><dd>Extraction, the room viewer and most gameplay rules: walking, stairs, jumping, gems, pickaxe, knife, five mummy types, death and linked exits.</dd></div>
+        <div><dt>Still in progress</dt><dd>The full campaign end to end, part of the presentation, and the expanded disk's level editor.</dd></div>
+      </dl>
     </div>
   </section>
 
-  <section class="wrap section" id="evidence">
-    <h2>Why I keep the numbers</h2>
-    <p class="section-lede">
-      The project keeps the numbers. Controlled runs are compared against the original routines in the
-      MiniMsx core, and every claim below comes from one of those runs.
-    </p>
-    <div class="stats">
-      <div class="stat"><span class="stat-value">88</span><span class="stat-label">room backgrounds rebuilt from the native bytes</span></div>
-      <div class="stat"><span class="stat-value">342k</span><span class="stat-label">mummy AI updates compared</span></div>
-      <div class="stat"><span class="stat-value">68,400</span><span class="stat-label">expanded-disk player updates</span></div>
-      <div class="stat"><span class="stat-value">6</span><span class="stat-label">catalog identities recognized</span></div>
+  <section class="section" id="editions">
+    <div class="wrap">
+      <h2>Two editions, two different games</h2>
+      <p class="section-intro">
+        The 1985 cartridge and the 1988 disk collection are separate campaigns. They are not the same game
+        with extra stages, and the project treats them separately.
+      </p>
+      <div class="split">
+        <article class="cart cart--kv1">
+          <div class="label">
+            <p class="label-row"><b>Konami RC727</b><span>1985 &middot; 16 KiB</span></p>
+            <h3 class="label-title">Original cartridge</h3>
+            <p class="label-text"><strong>15 pyramids</strong>, no level editor. Structural extraction and a desktop room viewer for four inventoried cartridge hashes.</p>
+            <p class="label-status">Extraction and room viewer</p>
+          </div>
+        </article>
+        <article class="cart cart--kv1">
+          <div class="label">
+            <p class="label-row"><b>Konami Game Collection Vol. 1</b><span>1988 &middot; disk</span></p>
+            <h3 class="label-title">Expanded disk</h3>
+            <p class="label-text"><strong>60 levels, 95 rooms</strong> and a native level editor, also known as King's Valley Plus. Extraction and managed gameplay for all 60 pyramids.</p>
+            <p class="label-status">Editor unfinished</p>
+          </div>
+        </article>
+      </div>
     </div>
-    <p class="muted">
-      Full tables and the methodology are in
-      <a href="https://github.com/wagenheimer/kings-valley-1/tree/main/docs">docs/</a>.
-    </p>
   </section>
 
-  <section class="wrap section alt">
-    <h2>How it is built</h2>
-    <ol class="steps">
-      <li>
-        <h3>Identify</h3>
-        <p>Compute SHA-1/SHA-256, check size and match one of six catalog entries before touching anything.</p>
-      </li>
-      <li>
-        <h3>Extract</h3>
-        <p>Assemble rooms and native audio with manifests and output hashes. A failed generation never replaces a working one.</p>
-      </li>
-      <li>
-        <h3>Compare</h3>
-        <p>Run controlled scenarios against the cartridge routines and record the update counts as evidence.</p>
-      </li>
-    </ol>
+  <section class="section" id="works">
+    <div class="wrap">
+      <h2>What works today</h2>
+      <p class="section-intro">Everything below is implemented and compared against the cartridge's own routines.</p>
+      <dl class="spec">
+        <div><dt>Extraction</dt><dd>Six catalog identities by size and hash. Title, rooms, sprite patterns, font and native audio are extracted, validated and cached outside the repository. The input file is never modified.</dd></div>
+        <div><dt>Room viewer</dt><dd>Native 256&times;192 data, integer point scaling and ten pixels of padding in a 256&times;212 frame. Terrain, stairs and item layers stay separate, so hiding a gem is a rendering change.</dd></div>
+        <div><dt>Gameplay lab</dt><dd>Fractional walking, stairs, jumping, gems, pickaxe, knife, five mummy types, death and linked exits &mdash; each with recorded evidence and update counts.</dd></div>
+      </dl>
+    </div>
   </section>
 
-  <section class="wrap section" id="download">
-    <h2>Download and run</h2>
-    <p class="section-lede">
-      Release packages are built by GitHub Actions for Windows, Linux and macOS (Intel and Apple silicon),
-      self-contained. You still need your own supported cartridge or disk image.
-    </p>
-    <div class="download-grid">
-      <a class="download-card" href="https://github.com/wagenheimer/kings-valley-1/releases">
-        <span class="os">Windows</span><span class="arch">x64 &middot; .zip</span>
-      </a>
-      <a class="download-card" href="https://github.com/wagenheimer/kings-valley-1/releases">
-        <span class="os">Linux</span><span class="arch">x64 &middot; .tar.gz</span>
-      </a>
-      <a class="download-card" href="https://github.com/wagenheimer/kings-valley-1/releases">
-        <span class="os">macOS</span><span class="arch">Intel &middot; Apple silicon &middot; .zip</span>
-      </a>
+  <section class="section" id="screens">
+    <div class="wrap">
+      <h2>Running on native data</h2>
+      <p class="section-intro">
+        Captured from the application, not from an emulator. Rooms, sprites and the HUD come from the
+        cartridge bytes; the movement and the mummies come from the measured routines.
+      </p>
+      <div class="screens screens--3 pixel">
+        <figure class="screen">
+          <img src="assets/mode-select.png" alt="The expanded disk native MODE SELECT screen" width="1024" height="848" loading="lazy">
+          <figcaption>The expanded disk's native MODE SELECT.</figcaption>
+        </figure>
+        <figure class="screen">
+          <img src="assets/gameplay.png" alt="Pyramid 01 with gems, mummies and the native score HUD" width="1024" height="848" loading="lazy">
+          <figcaption>Pyramid 01, native room data and HUD.</figcaption>
+        </figure>
+        <figure class="screen">
+          <img src="assets/room-viewer.png" alt="A room reconstructed from cartridge bytes in the room viewer" width="1024" height="848" loading="lazy">
+          <figcaption>The room viewer, with item layers kept separate.</figcaption>
+        </figure>
+      </div>
     </div>
-    <p class="muted">Or build from source:</p>
-    <pre><code>git clone --recursive https://github.com/wagenheimer/kings-valley-1.git
+  </section>
+
+  <section class="section" id="evidence">
+    <div class="wrap">
+      <h2>Why I keep the numbers</h2>
+      <p class="section-intro">
+        "Looks right" isn't good enough for a game I love this much. Controlled runs are compared against the
+        original routines in the MiniMsx core, and every number below comes from one of those runs.
+      </p>
+      <div class="ledger">
+        <div><b>88</b><span>room backgrounds rebuilt from the native bytes</span></div>
+        <div><b>342k</b><span>mummy AI updates compared</span></div>
+        <div><b>68,400</b><span>expanded-disk player updates</span></div>
+        <div><b>6</b><span>catalog identities recognized</span></div>
+      </div>
+      <p class="soft small gap-top">Full tables and the methodology are in <a href="https://github.com/wagenheimer/kings-valley-1/tree/main/docs">docs/</a>.</p>
+      <ol class="steps gap-top">
+        <li><h3>Identify</h3><p>Compute SHA-1/SHA-256, check the size and match one of six catalog entries before touching anything.</p></li>
+        <li><h3>Extract</h3><p>Assemble rooms and native audio with manifests and output hashes. A failed generation never replaces a working one.</p></li>
+        <li><h3>Compare</h3><p>Run controlled scenarios against the cartridge routines and record the update counts as evidence.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="download">
+    <div class="wrap">
+      <h2>Download and run</h2>
+      <p class="section-intro">
+        Release packages are built by GitHub Actions for Windows, Linux and macOS (Intel and Apple silicon),
+        self-contained. You still need your own supported cartridge or disk image.
+      </p>
+      <div class="downloads">
+        <a class="dl" href="https://github.com/wagenheimer/kings-valley-1/releases"><b>Windows</b><span>x64 &middot; .zip</span></a>
+        <a class="dl" href="https://github.com/wagenheimer/kings-valley-1/releases"><b>Linux</b><span>x64 &middot; .tar.gz</span></a>
+        <a class="dl" href="https://github.com/wagenheimer/kings-valley-1/releases"><b>macOS</b><span>Intel &middot; Apple silicon &middot; .zip</span></a>
+      </div>
+      <p class="soft">Or build from source:</p>
+      <pre><code>git clone --recursive https://github.com/wagenheimer/kings-valley-1.git
 cd kings-valley-1
 dotnet build KingsValley1.slnx
 
 # identify an image without extracting anything
 dotnet run --project tools/KingsValley1.Tool -- inspect /path/to/cartridge.rom</code></pre>
+    </div>
   </section>
 
-  <section class="wrap section alt" id="faq">
-    <h2>Frequently asked questions</h2>
-    <details>
-      <summary>Is this a finished remake?</summary>
-      <p>No. It is a research preview with a working extraction pipeline, room viewer and a measured gameplay lab. The full campaign is not playable end to end yet.</p>
-    </details>
-    <details>
-      <summary>Do I need to own the cartridge?</summary>
-      <p>Yes. The repository ships no ROM, no extracted graphics, no room dumps and no audio. You supply a supported image and everything is prepared locally on your machine.</p>
-    </details>
-    <details>
-      <summary>Does it work without an MSX or an emulator?</summary>
-      <p>Yes. Extraction and the viewer are implemented in C#; no emulator, BIOS or MSX hardware is required. The MiniMsx core is only used as an internal comparison reference.</p>
-    </details>
-    <details>
-      <summary>Which editions are supported?</summary>
-      <p>The 1985 RC727 cartridge (15 pyramids) and the 1988 Konami Game Collection Vol. 1 disk (60 levels, 95 rooms). They are separate campaigns; see the ROM guide in the repository.</p>
-    </details>
-    <details>
-      <summary>How is the reconstruction validated?</summary>
-      <p>Controlled runs are compared against the cartridge's own routines in the MiniMsx core, and the evidence is recorded as update counts: 88 room backgrounds rebuilt from the native bytes and checked against the cartridge rendering, 342,000 mummy AI updates, 68,400 expanded-disk player updates and more.</p>
-    </details>
-    <details>
-      <summary>Is the source code open source?</summary>
-      <p>Yes. The original code, documentation and tooling are MIT licensed. Konami's game content is not included and is not covered by that license.</p>
-    </details>
+  <section class="section" id="memories">
+    <div class="wrap">
+      <div class="note">
+        <h2 class="h2">Remember your first pyramid?</h2>
+        <p>
+          Which one did you never get past? Did you play the cartridge or the disk version? Tell me &mdash;
+          memories are what keep me measuring mummies.
+        </p>
+        <p class="actions"><a class="act" href="https://github.com/wagenheimer/kings-valley-2/discussions">Share a memory</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="wrap">
+      <h2>Frequently asked questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Is this a finished remake?</summary>
+          <p>No. It is a research preview with a working extraction pipeline, room viewer and a measured gameplay lab. The full campaign is not playable end to end yet.</p>
+        </details>
+        <details>
+          <summary>Do I need to own the cartridge?</summary>
+          <p>Yes. The repository ships no ROM, no extracted graphics, no room dumps and no audio. You supply a supported image and everything is prepared locally on your machine.</p>
+        </details>
+        <details>
+          <summary>Does it work without an MSX or an emulator?</summary>
+          <p>Yes. Extraction and the viewer are implemented in C#; no emulator, BIOS or MSX hardware is required. The MiniMsx core is only used as an internal comparison reference.</p>
+        </details>
+        <details>
+          <summary>Which editions are supported?</summary>
+          <p>The 1985 RC727 cartridge (15 pyramids) and the 1988 Konami Game Collection Vol. 1 disk (60 levels, 95 rooms). They are separate campaigns; see the ROM guide in the repository.</p>
+        </details>
+        <details>
+          <summary>How is the reconstruction validated?</summary>
+          <p>Controlled runs are compared against the cartridge's own routines in the MiniMsx core, and the evidence is recorded as update counts: 88 room backgrounds rebuilt from the native bytes and checked against the cartridge rendering, 342,000 mummy AI updates, 68,400 expanded-disk player updates and more.</p>
+        </details>
+        <details>
+          <summary>Is the source code open source?</summary>
+          <p>Yes. The original code, documentation and tooling are MIT licensed. Konami's game content is not included and is not covered by that license.</p>
+        </details>
+      </div>
+    </div>
   </section>
 </main>
 
-<footer class="site-footer">
+<footer class="foot">
   <div class="wrap">
-    <p><strong>King's Valley I reconstruction</strong> &middot; MSX research and preservation project.</p>
+    <p class="title">King's Valley I reconstruction</p>
+    <p class="soft">Part of <a href="https://msx.wagenheimer.com/">Cezar's MSX workshop</a>, made with a lot of love by Cezar Wagenheimer.</p>
     <ul>
-      <li><a href="https://msx.wagenheimer.com/">All projects</a></li>
       <li><a href="https://github.com/wagenheimer/kings-valley-1">Source</a></li>
       <li><a href="https://github.com/wagenheimer/kings-valley-1/releases">Releases</a></li>
       <li><a href="https://github.com/wagenheimer/kings-valley-1/blob/main/docs/ROM_GUIDE.md">ROM guide</a></li>
       <li><a href="https://github.com/wagenheimer/kings-valley-1/blob/main/LICENSE">MIT license</a></li>
-      <li><a href="https://github.com/wagenheimer/kings-valley-2">King's Valley 2 remake</a></li>
+      <li><a href="https://msx.wagenheimer.com/kings-valley-2/">King's Valley II remake</a></li>
+      <li><a href="pt/" hreflang="pt-BR">Em português</a></li>
     </ul>
-    <p class="muted">King's Valley and its content belong to Konami. No ROMs or extracted data are distributed.</p>
+    <p class="legal">King's Valley and its content belong to Konami. No ROMs or extracted data are distributed.</p>
   </div>
 </footer>
 
