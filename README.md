@@ -80,7 +80,7 @@ tap a destination and let the character find the path) and, once that exists, a 
 - Windows, Linux or macOS. The interactive cartridge picker uses native Windows dialogs; on Linux and
   macOS select the ROM from the command line.
 
-The project uses `lib/MsxAudio` as a submodule, so clone recursively:
+The project uses `lib/MsxAudio` and `lib/MsxGraphics` as submodules, so clone recursively:
 
 ```bash
 git clone --recursive https://github.com/wagenheimer/kings-valley-1.git
@@ -220,6 +220,7 @@ alters behavior should come with evidence against the cartridge routines.
 
 - [King's Valley II remake](https://github.com/wagenheimer/kings-valley-2) — the complete sequel remake, with 60 stages and a level editor.
 - [MSXScope](https://github.com/wagenheimer/MsxAudio) — the MSX music player and soundtrack extractor.
+- [MsxGraphics](https://github.com/wagenheimer/MsxGraphics) — the shared MSX video decoders and disk readers used by this project.
 - [All MSX projects](https://msx.wagenheimer.com/) — the hub with the three project sites.
 
 ## License and legal

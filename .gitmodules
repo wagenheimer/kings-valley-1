@@ -1,3 +1,6 @@
 [submodule "lib/MsxAudio"]
 	path = lib/MsxAudio
 	url = https://github.com/wagenheimer/MsxAudio.git
+[submodule "lib/MsxGraphics"]
+	path = lib/MsxGraphics
+	url = https://github.com/wagenheimer/MsxGraphics.git

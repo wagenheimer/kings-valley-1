@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\lib\MsxGraphics\src\Wagenheimer.MsxGraphics\Wagenheimer.MsxGraphics.csproj" />
+  </ItemGroup>
+
 </Project>

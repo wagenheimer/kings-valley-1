@@ -17,7 +17,7 @@ User data will use KingsValley1, never KingsValley or King's Valley II extractio
 ## Integrated for the native capture probe
 
 - MsxAudio is a Git submodule pinned to e9711a81bc669e9f3f96f017992ecba6ba9e69a8, MIT, upstream https://github.com/wagenheimer/MsxAudio.git. Original LICENSE remains in the submodule. Z80dotNet 1.1.0 is its transitive CPU dependency. No MonoGame/audio-device dependency is needed for these captures.
-- src/KingsValley1.Extraction/Video/Tms9918.cs is an unchanged selective copy of src/Wagenheimer.MsxGraphics/Video/Tms9918.cs from the owner-authorized King's Valley II base, commit c94240b2c9dc2eb7ad79dec674c9e71a9e8906c7. It contains independent decoding attributed in-source to an openMSX reference revision, not a copied cartridge routine. No new blanket license is assigned.
+- MsxGraphics is a Git submodule at `lib/MsxGraphics`, pinned to `v1.0.0`, MIT, upstream https://github.com/wagenheimer/MsxGraphics.git. It replaces the earlier selective copy of `Tms9918.cs` from the King's Valley II base, so both games share one SCREEN 2 and sprite decoder (attributed in-source to an openMSX reference revision, independently implemented). The expanded disk now reads its FAT12 filesystem and BLOAD programs through the same library; the result was compared byte for byte with the previous reader on the owner's disk (8 files, 60 stages, identical program image).
 - Research disassembly remains ignored under artifacts/research. No assembly, cartridge bytes, stage assets or FRS patches are versioned.
 - No sibling source or submodule working tree was modified.
 
