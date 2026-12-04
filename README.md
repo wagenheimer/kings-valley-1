@@ -4,6 +4,8 @@ An independent reconstruction of Konami's **King's Valley** (MSX, 1985) in C#, b
 original cartridge instead of guessing: the game logic is reimplemented and the graphics, rooms, music
 and effects are extracted from a ROM you supply.
 
+**Why I'm building it:** King's Valley was one of my very first cartridges, and it was love at first sight. Rebuilding it straight from the cartridge is my way of saying thank you. The story is in [King's Valley (1985): Love at First Sight, Rebuilt](https://wagenheimer.com/blog/rebuilding-kings-valley-1985-from-the-cartridge), and all my MSX projects live at [msx.wagenheimer.com](https://msx.wagenheimer.com/).
+
 [![CI](https://github.com/wagenheimer/kings-valley-1/actions/workflows/ci.yml/badge.svg)](https://github.com/wagenheimer/kings-valley-1/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/wagenheimer/kings-valley-1?label=release&include_prereleases)](https://github.com/wagenheimer/kings-valley-1/releases)
 [![License](https://img.shields.io/github/license/wagenheimer/kings-valley-1)](LICENSE)
