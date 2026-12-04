@@ -1,5 +1,7 @@
 # King's Valley I — cartridge reconstruction
 
+🇧🇷 [Leia em português](README.pt-BR.md)
+
 An independent reconstruction of Konami's **King's Valley** (MSX, 1985) in C#, built by measuring the
 original cartridge instead of guessing: the game logic is reimplemented and the graphics, rooms, music
 and effects are extracted from a ROM you supply.

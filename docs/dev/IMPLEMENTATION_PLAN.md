@@ -145,5 +145,5 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Implement expanded falling-wall behavior and compare 90 native cases / 72,000 updates.
 - [ ] Complete a full campaign playthrough.
 
-Details and evidence: [EXPANDED_DISK.md](EXPANDED_DISK.md).
+Details and evidence: [EXPANDED_DISK.md](../EXPANDED_DISK.md).
 
