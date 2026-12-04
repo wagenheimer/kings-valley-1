@@ -218,7 +218,7 @@ alters behavior should come with evidence against the cartridge routines.
 
 - [King's Valley II remake](https://github.com/wagenheimer/kings-valley-2) — the complete sequel remake, with 60 stages and a level editor.
 - [MSXScope](https://github.com/wagenheimer/MsxAudio) — the MSX music player and soundtrack extractor.
-- [All MSX projects](https://wagenheimer.github.io/) — the hub with the three project sites.
+- [All MSX projects](https://msx.wagenheimer.com/) — the hub with the three project sites.
 
 ## License and legal
 
