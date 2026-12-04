@@ -57,7 +57,8 @@ internal sealed class RoomViewerGame : Game
     private int _titleFrames, _titleSelection;
     private byte[]? _pendingBytes, _autoExtractSource;
     private Task<(byte[] Bytes, CachedGame Prepared)>? _extractTask;
-    private string? _extractStatus;
+    private string? _extractStatus, _lastReportPath;
+    private readonly bool _openReport;
     private readonly object _statusLock = new();
 
     public RoomViewerGame(
@@ -71,8 +72,10 @@ internal sealed class RoomViewerGame : Game
         FirstRunCache? cache = null,
         string? cacheRoot = null,
         bool showStartupMenu = false,
-        byte[]? autoExtractSource = null)
+        byte[]? autoExtractSource = null,
+        bool openReport = true)
     {
+        _openReport = openReport;
         _session = session;
         _audioPath = audioPath;
         _cache = cache;
@@ -317,6 +320,9 @@ internal sealed class RoomViewerGame : Game
         if (!_extractTask.IsCompleted) return;
         var task = _extractTask;
         _extractTask = null;
+        _lastReportPath = _cache?.LastReportPath;
+        _startupMenu.ReportAvailable = _lastReportPath != null;
+        if (_lastReportPath != null) Console.WriteLine("Extraction report: " + _lastReportPath);
         if (task.IsFaulted)
         {
             string message = task.Exception?.GetBaseException().Message ?? "Extraction failed.";
@@ -324,6 +330,8 @@ internal sealed class RoomViewerGame : Game
             return;
         }
         var (bytes, prepared) = task.Result;
+        // Show the report as soon as a fresh extraction finishes; failures offer it from the menu instead.
+        if (_openReport) ReportLauncher.Open(_lastReportPath);
         _audioPath = Path.Combine(prepared.GenerationDirectory, "Audio", "native.msxaudio");
         _session = new RoomViewerSession(bytes, Path.Combine(prepared.GenerationDirectory, "Rooms"));
         _lab = _startLab;
@@ -415,6 +423,9 @@ internal sealed class RoomViewerGame : Game
                 break;
             case MenuAction.RetryExtraction when _pendingBytes != null:
                 StartExtraction(_pendingBytes);
+                break;
+            case MenuAction.OpenReport:
+                ReportLauncher.Open(_lastReportPath);
                 break;
             case MenuAction.Quit:
                 Exit();

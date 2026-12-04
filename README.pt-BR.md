@@ -62,6 +62,15 @@ dotnet run --project src/KingsValley1.Desktop -- --rom /caminho/para/o/cartucho.
 O conteúdo extraído fica em `%LOCALAPPDATA%/KingsValley1`, fora da instalação e do repositório. O arquivo
 original nunca é alterado.
 
+Quando a extração termina, o app abre no navegador um **relatório de extração em HTML**, que funciona offline,
+tanto para o cartucho de 1985 quanto para o disquete de 1988. Ele mostra prévias das telas de título e de mapa,
+de todas as salas extraídas e dos sprites nativos da primeira sala, toca cada música e efeito sonoro, lista
+cada arquivo com tamanho e SHA-256 e diz o que ainda não é extraído. Uma extração que falha também gera o
+relatório, e o menu inicial oferece **EXTRACTION REPORT**. Ele fica em
+`%LOCALAPPDATA%/KingsValley1/Reports/<sha1>/index.html`, usa o relatório compartilhado da
+[MsxGraphics](https://github.com/wagenheimer/MsxGraphics) e nunca sai do seu computador. Use `--no-report` para
+não abri-lo.
+
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em
 [Releases](https://github.com/wagenheimer/kings-valley-1/releases), marcados como prévia.
 

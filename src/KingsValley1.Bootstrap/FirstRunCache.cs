@@ -15,16 +15,25 @@ public sealed class FirstRunCache
     private readonly Action<byte[], string, Action<string>?> extract;
     private readonly Action<string, string> validate;
     private readonly Func<byte[], string> identify;
+    private readonly Func<ExtractionAttempt, string>? report;
     private sealed record Pointer(string SourceSha1, string Generation);
 
     public FirstRunCache(string root, Action<byte[], string, Action<string>?> extract,
-        Action<string, string> validate, Func<byte[], string>? identify = null)
+        Action<string, string> validate, Func<byte[], string>? identify = null, Func<ExtractionAttempt, string>? report = null)
     {
         this.root = Path.GetFullPath(root);
         this.extract = extract;
         this.validate = validate;
         this.identify = identify ?? IdentifySupportedRom;
+        this.report = report;
     }
+
+    /// <summary>The standard cache: game extractor, validator and the offline extraction report.</summary>
+    public static FirstRunCache CreateDefault(string root) => new(root, GameContentExtractor.Extract, GameContentExtractor.Validate,
+        report: attempt => ExtractionReportBuilder.Build(attempt, ExtractionReportBuilder.DirectoryFor(Path.GetFullPath(root), attempt.SourceSha1)));
+
+    /// <summary>The report written for the most recent fresh extraction attempt of this instance, successful or failed.</summary>
+    public string? LastReportPath { get; private set; }
 
     public static string IdentifySupportedRom(byte[] rom)
     {
@@ -39,6 +48,7 @@ public sealed class FirstRunCache
     {
         // Snapshot caller-owned bytes so identification, storage and extraction see the same input.
         rom = rom.ToArray();
+        LastReportPath = null;
         string sha1 = identify(rom);
         if (sha1 != Hash(rom)) throw new InvalidDataException("Cartridge identity does not match its SHA-1.");
         Directory.CreateDirectory(root);
@@ -70,16 +80,46 @@ public sealed class FirstRunCache
         }
         string generation = Guid.NewGuid().ToString("N");
         string staging = Path.Combine(perRom, "staging", generation);
-        Directory.CreateDirectory(staging);
-        // Failed attempts remain isolated for diagnostics and never replace the current pointer.
-        extract(rom, staging, log);
-        validate(staging, sha1);
         string published = Path.Combine(generations, generation);
-        Directory.Move(staging, published);
-        validate(published, sha1);
-        AtomicWrite(current, JsonSerializer.SerializeToUtf8Bytes(new Pointer(sha1, generation)));
-        PublishLast(sha1);
-        return new(romPath, published, sha1);
+        Directory.CreateDirectory(staging);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        string? failure = null;
+        try
+        {
+            // Failed attempts remain isolated for diagnostics and never replace the current pointer.
+            extract(rom, staging, log);
+            validate(staging, sha1);
+            Directory.Move(staging, published);
+            validate(published, sha1);
+            AtomicWrite(current, JsonSerializer.SerializeToUtf8Bytes(new Pointer(sha1, generation)));
+            PublishLast(sha1);
+            return new(romPath, published, sha1);
+        }
+        catch (Exception exception)
+        {
+            failure = exception.Message;
+            throw;
+        }
+        finally
+        {
+            WriteReport(new(sha1, failure == null ? published : Directory.Exists(published) ? published : staging,
+                failure == null ? "completed" : "failed", clock.Elapsed.TotalSeconds, failure), log);
+        }
+    }
+
+    // A report is a convenience: it never changes the outcome of the extraction it describes.
+    private void WriteReport(ExtractionAttempt attempt, Action<string>? log)
+    {
+        if (report == null) return;
+        try
+        {
+            LastReportPath = report(attempt);
+            log?.Invoke("Extraction report: " + LastReportPath);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            log?.Invoke("Could not write the extraction report: " + exception.Message);
+        }
     }
 
     public byte[]? LoadLastRomBytes()

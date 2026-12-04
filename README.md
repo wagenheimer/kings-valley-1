@@ -128,6 +128,14 @@ Extracted content lives under `%LOCALAPPDATA%/KingsValley1` (or `--cache-root <d
 installation and outside the repository. The original file is never modified. Failed extraction never
 replaces a working generation; damaged content is rebuilt from the private cartridge copy.
 
+When an extraction finishes, the app opens an **offline HTML extraction report** in your browser, for both the
+1985 cartridge and the 1988 disk. It shows previews of the title and map screens, every extracted room and the
+first room's native sprites, plays every music track and sound effect, lists every file with its size and
+SHA-256, and states what is not extracted yet. A failed run still writes the report, and the startup menu
+offers **EXTRACTION REPORT**. It lives in `%LOCALAPPDATA%/KingsValley1/Reports/<sha1>/index.html`, is built
+with the shared [MsxGraphics](https://github.com/wagenheimer/MsxGraphics) report, and never leaves your
+machine. Pass `--no-report` to skip opening it.
+
 Music and implemented effects play through the shared MSX audio engine used by King's Valley II, with a
 32 ms stream queue. See [first-run details](docs/FIRST_RUN.md) and [native audio](docs/NATIVE_AUDIO.md).
 

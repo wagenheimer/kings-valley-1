@@ -23,7 +23,8 @@ public enum MenuAction
     ToggleMusic,
     ToggleSoundEffects,
     CycleAudioProfile,
-    ToggleFullscreen
+    ToggleFullscreen,
+    OpenReport
 }
 
 public sealed record MenuItem(string Label, MenuAction Action);
@@ -36,6 +37,8 @@ public sealed class StartupMenuController
     public string ErrorMessage { get; private set; } = "";
     public string ReadyEdition { get; private set; } = "";
     public EditionEntry[] Editions { get; private set; } = [];
+    /// <summary>True when the last extraction attempt wrote an offline report the menu can offer.</summary>
+    public bool ReportAvailable { get; set; }
     private StartupPhase _beforeGuide = StartupPhase.NeedsRom;
 
     public StartupMenuController(bool hasReadyContent = false, string readyEdition = "", EditionEntry[]? editions = null)
@@ -62,22 +65,25 @@ public sealed class StartupMenuController
     {
         StartupPhase.NeedsRom => BuildNeedsRomItems(),
         StartupPhase.Extracting => [],
-        StartupPhase.Error =>
+        StartupPhase.Error => WithReport(
         [
             new("RETRY", MenuAction.RetryExtraction),
             new("SELECT ROM / DISK", MenuAction.SelectRom),
             new("QUIT", MenuAction.Quit)
-        ],
-        StartupPhase.Ready =>
+        ]),
+        StartupPhase.Ready => WithReport(
         [
             new("PLAY", MenuAction.Play),
             new("SELECT ANOTHER ROM / DISK", MenuAction.SelectRom),
             new("ROM GUIDE", MenuAction.None),
             new("QUIT", MenuAction.Quit)
-        ],
+        ]),
         StartupPhase.Guide => [new("BACK", MenuAction.None)],
         _ => []
     };
+
+    private MenuItem[] WithReport(MenuItem[] items) =>
+        ReportAvailable ? [.. items[..^1], new("EXTRACTION REPORT", MenuAction.OpenReport), items[^1]] : items;
 
     private MenuItem[] BuildNeedsRomItems()
     {

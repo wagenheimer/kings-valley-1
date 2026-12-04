@@ -9,6 +9,10 @@ Only a fully validated generation replaces `current.json`. Publication uses an a
 These directories are user data, never release content or source-control input. No legacy King's Valley II paths are read or modified. Cache validation proves artifact integrity according to the extraction validator; it does not substitute for visual or hardware comparison with the original cartridge.
 
 
+## Extraction report
+
+Every fresh extraction attempt, successful or failed, writes an offline report to `Reports/<sha1>/index.html` with `report.json` and WAV previews under `media/`. `ExtractionReportBuilder` in `KingsValley1.Bootstrap` collects the evidence: SCREEN 2 previews of `Presentation` and room VRAM snapshots, the first room's native SAT and sprite pattern table, the native audio package (only when its identity matches the cartridge SHA-1), the room audit, the content-manifest validation and a file inventory with SHA-256. Presentation comes from `Wagenheimer.MsxGraphics.Reports`, shared with King's Valley II. Reusing a validated generation writes no new report. A report error is logged and never changes the extraction outcome. After a successful run the desktop app opens the report; after a failure the startup menu offers it.
+
 ## Launch options
 
 Launch without arguments on Windows to select the cartridge using the native file dialog. Cancel exits without preparing content. An invalid selection displays an English error and lets you select another file. Once preparation succeeds, future launches load the last successfully prepared cartridge automatically.
@@ -17,6 +21,7 @@ Launch without arguments on Windows to select the cartridge using the native fil
 - `--select-rom` opens the picker even when a previous cartridge is available.
 - `--cache-root <directory>` uses an isolated private cache.
 - `--setup-only` prepares and validates content, then exits without opening the game.
+- `--no-report` writes the extraction report without opening it in the browser.
 - `--help` prints the available launch modes.
 
 The native picker currently targets Windows. Other desktop platforms can use `--rom`. Preparation logs progress to the console. The generation contains binary title VRAM/registers, all cartridge rooms and native sprite patterns, and a validated native audio package. The current game starts the experimental player lab directly; title/start presentation remains unfinished. Music and implemented gameplay effects now play through the shared MSX audio host.
