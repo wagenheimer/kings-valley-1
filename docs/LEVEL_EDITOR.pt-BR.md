@@ -153,13 +153,17 @@ ampliado para a janela:
 - **Caixa de ferramentas (esquerda):** TERRAIN ou OBJECTS, a paleta de tiles em tamanho dobrado ou a lista de
   objetos, e o modo: SELECT, BRUSH (PLACE para objetos), FILL e ERASE.
 - **Área da fase (centro):** a sala em edição, do maior tamanho que o espaço permite, com GRID, WHOLE e MAP, e os
-  problemas da fase abaixo dela. **WHOLE** (ou **Z**) afasta o zoom e mostra todas as salas lado a lado; clique em
+  problemas da fase abaixo dela; clique num problema para ver a sala e a célula dele. **WHOLE** (ou **Z**) afasta o zoom e mostra todas as salas lado a lado; clique em
   qualquer sala para editá-la ali mesmo. A área é desenhada na resolução da própria janela, nítida em qualquer
   tamanho.
 - **Inspetor (direita):** o objeto ou a porta selecionada com PREV/NEXT (variante ou destino), DIR e DELETE, ou
-  as contagens da fase; ROOMS com uma imagem clicável de cada sala, ADD e REMOVE; CLIPBOARD com COPY e PASTE;
+  as contagens da fase e o que um clique faz com a ferramenta atual; ROOMS com uma imagem clicável de cada sala, ADD e REMOVE; CLIPBOARD com COPY e PASTE;
   CHECK com NEXT PROBLEM e REACH HINTS.
-- **Linha de status:** a última mensagem e a sala atual.
+- **Linha de status:** a última mensagem, a sala e a célula sob o mouse com o que há nela (um tile, um objeto ou
+  uma porta), e a sala atual.
+
+No modo PLACE, clicar num objeto que já existe o pega em vez de adicionar outro: arraste para movê-lo, como no
+SELECT. O mesmo vale para uma porta ao colocar portas.
 
 Todo comando é um botão; as teclas abaixo continuam como atalhos.
 
@@ -185,6 +189,7 @@ Todo comando é um botão; as teclas abaixo continuam como atalhos.
 | **Z** | Fase inteira: todas as salas lado a lado na área da fase, editáveis; **Z** de novo mostra uma sala |
 | **Esc** | Limpa a seleção; depois volta ao menu principal (nunca fecha o jogo) |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
+| **F6** | Testar com o jogador de pé na célula sob o mouse (ou o cursor do controle); perder uma vida recomeça ali |
 
 Com controle (gamepad), o analógico ou o direcional move um cursor de célula, **A** usa a ferramenta, **B**
 apaga, **X** troca a ferramenta, **LB/RB** trocam tile ou objeto, **LT/RT** trocam de sala, **Y** desfaz,

@@ -120,6 +120,7 @@ internal sealed partial class LevelEditorScreen
             "N          NEXT PROBLEM   G  GRID",
             "Z          WHOLE LEVEL: EVERY ROOM SIDE BY SIDE",
             "F5         TEST-PLAY (ESC RETURNS)",
+            "F6         TEST-PLAY FROM THE CELL UNDER THE MOUSE",
             "ESC        BACK TO MENU",
             "PAD  STICK MOVES, A TOOL, B ERASE, X TOOL",
             "     LB RB TILE, Y UNDO, START TEST, BACK LEVELS",

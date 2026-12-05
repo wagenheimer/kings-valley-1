@@ -36,7 +36,7 @@ internal sealed partial class LevelEditorScreen
 
     /// <summary>
     /// Where game pixel (0, 0) of the first shown room lands in the window, and window pixels per game pixel. A whole
-    /// number keeps pixels square; it is used unless it would waste more than about a sixth of the space.
+    /// number keeps pixels even; one room uses it unless it would waste more than about a sixth of the space.
     /// </summary>
     private (Vector2 Origin, float Scale) ScreenView()
     {
@@ -46,7 +46,8 @@ internal sealed partial class LevelEditorScreen
         float contentWidth = RoomWidth * ShownRooms;
         float fit = Math.Min(width / contentWidth, height / RoomHeight);
         float whole = MathF.Floor(fit);
-        float scale = whole >= 1 && whole >= fit * 0.85f ? whole : fit;
+        // Rooms side by side leave little height to spare, so they take the whole fit rather than a smaller whole number.
+        float scale = ShownRooms == 1 && whole >= 1 && whole >= fit * 0.85f ? whole : fit;
         return (new Vector2(MathF.Round(left + (width - contentWidth * scale) / 2), MathF.Round(top + (height - RoomHeight * scale) / 2)), scale);
     }
 

@@ -70,7 +70,7 @@ public sealed partial class LevelEditor
         {
             case EditorTool.Paint: _strokeLabel = "Paint"; PaintCell(cellX, cellY, PaintTile); break;
             case EditorTool.Erase: _strokeLabel = "Erase"; EraseCell(cellX, cellY); break;
-            case EditorTool.Place: _strokeLabel = "Place " + PlaceKind; Place(cellX, cellY); break;
+            case EditorTool.Place: Place(cellX, cellY); break;
             case EditorTool.Select: _strokeLabel = "Move"; Select(cellX, cellY); break;
             case EditorTool.Fill: _strokeLabel = "Fill"; FloodFill(cellX, cellY, PaintTile); break;
         }
@@ -82,7 +82,7 @@ public sealed partial class LevelEditor
         var tool = _strokeErases ? EditorTool.Erase : Tool;
         if (tool == EditorTool.Paint) PaintCell(cellX, cellY, PaintTile);
         else if (tool == EditorTool.Erase) EraseCell(cellX, cellY);
-        else if (tool == EditorTool.Select) Drag(cellX, cellY);
+        else if (tool is EditorTool.Select or EditorTool.Place) Drag(cellX, cellY);
     }
 
     public void PointerUp()
@@ -232,8 +232,11 @@ public sealed partial class LevelEditor
 
     private void Place(int cellX, int cellY)
     {
-        // Placing on an existing object selects it instead of stacking a duplicate.
-        if (ObjectAt(cellX, cellY) is { } existing) { ClearSelection(); SelectedObject = existing; return; }
+        // Placing on an existing object (or a door on a door) picks it up instead of stacking a duplicate:
+        // dragging then moves it.
+        if (ObjectAt(cellX, cellY) is { } existing) { PickUp(cellX, cellY, existing, null); return; }
+        if (PlaceKind == DoorKind && DoorAt(cellX, cellY) is { } slot) { PickUp(cellX, cellY, null, slot); return; }
+        _strokeLabel = "Place " + PlaceKind;
         if (PlaceKind == DoorKind) { PlaceDoor(cellX, cellY); return; }
         var placed = new LevelObject(PlaceKind, Room, cellX * 8, cellY * 8, DefaultVariant(PlaceKind));
         Level = Level with { Objects = Level.Objects.Add(placed) };
@@ -241,9 +244,17 @@ public sealed partial class LevelEditor
         SelectedObject = Level.Objects.Length - 1;
     }
 
+    private void PickUp(int cellX, int cellY, int? objectIndex, int? doorSlot)
+    {
+        ClearSelection();
+        SelectedObject = objectIndex;
+        SelectedDoor = doorSlot;
+        _dragFrom = (cellX, cellY);
+        _strokeLabel = "Move " + (objectIndex is { } index ? Level.Objects[index].Kind : "door");
+    }
+
     private void PlaceDoor(int cellX, int cellY)
     {
-        if (DoorAt(cellX, cellY) is { } slot) { ClearSelection(); SelectedDoor = slot; return; }
         var used = Level.Doors.Select(d => d.Slot).ToHashSet();
         int free = Enumerable.Range(0, 4).FirstOrDefault(s => !used.Contains(s), -1);
         if (free < 0) { Status = "All four door slots are in use"; return; }

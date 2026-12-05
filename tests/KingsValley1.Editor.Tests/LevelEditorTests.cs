@@ -115,6 +115,45 @@ public class LevelEditorTests
     }
 
     [Fact]
+    public void PlacingOnAnObjectDragsItInsteadOfAddingAnother()
+    {
+        var editor = new LevelEditor(Synthetic.Level()) { Tool = EditorTool.Place, PlaceKind = ObjectKinds.Mummy };
+        int count = editor.Level.Objects.Length;
+        editor.PointerDown(8, 12);
+        editor.PointerMove(9, 12);
+        editor.PointerMove(10, 11);
+        editor.PointerUp();
+        var gem = editor.Level.Objects.Single(o => o.Kind == "gem");
+        Assert.Equal((80, 88), (gem.X, gem.Y));
+        Assert.Equal(count, editor.Level.Objects.Length);
+        Assert.Equal(1, editor.History.UndoCount);
+        Assert.Equal("Move gem", editor.Status);
+    }
+
+    [Fact]
+    public void PlacingADoorOnADoorDragsIt()
+    {
+        var editor = new LevelEditor(Synthetic.Level()) { Tool = EditorTool.Place, PlaceKind = LevelEditor.DoorKind };
+        var door = editor.Level.Doors[0];
+        editor.PointerDown(door.Left + 1, door.Top + 1);
+        editor.PointerMove(door.Left + 2, door.Top + 1);
+        editor.PointerUp();
+        Assert.Single(editor.Level.Doors);
+        Assert.Equal(door.Left + 1, editor.Level.Doors[0].Left);
+        Assert.Equal(1, editor.History.UndoCount);
+    }
+
+    [Fact]
+    public void ClickingAnObjectInPlaceModeOnlySelectsIt()
+    {
+        var editor = new LevelEditor(Synthetic.Level()) { Tool = EditorTool.Place, PlaceKind = ObjectKinds.Gem };
+        editor.PointerDown(8, 12);
+        editor.PointerUp();
+        Assert.NotNull(editor.SelectedObject);
+        Assert.Equal(0, editor.History.UndoCount);
+    }
+
+    [Fact]
     public void DraggingADoorKeepsItInsideTheRoom()
     {
         var editor = new LevelEditor(Synthetic.Level()) { Tool = EditorTool.Select };

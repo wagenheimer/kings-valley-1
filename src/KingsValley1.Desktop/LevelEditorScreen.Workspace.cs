@@ -171,18 +171,26 @@ internal sealed partial class LevelEditorScreen
         var view = ViewArea;
         int y = view.Bottom + 3, chars = CharsFor(view.Width);
         int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
-        string summary = _issues.Count == 0 ? "NO PROBLEMS: READY TO TEST" : $"{errors} ERROR(S)  {warnings} WARNING(S)  CHECK SHOWS THEM";
+        string summary = _issues.Count == 0 ? "NO PROBLEMS: READY TO TEST" : $"{Counted(errors, "ERROR")}  {Counted(warnings, "WARNING")}  CLICK ONE TO SEE IT";
         _font.DrawString(batch, Fit(summary, chars), view.X, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
         y += 11;
-        foreach (var issue in _issues)
+        for (int i = 0; i < _issues.Count; i++)
         {
+            var issue = _issues[i];
             var lines = Wrap($"R{issue.Room + 1} {issue.Message}", chars, 2);
             if (y + lines.Count * 9 > DockBottom + 1) break;
+            // Each problem is a link: clicking it shows the room and flashes the cell, as NEXT PROBLEM does.
+            var area = new Rectangle(view.X - 2, y - 1, view.Width + 4, lines.Count * 9);
+            bool hovered = area.Contains(_pointer) && _modal == Modal.None;
+            if (hovered || i == _issueCursor) batch.Draw(_font.Pixel, area, new Color(40, 40, 80));
+            var color = issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor;
             foreach (string line in lines)
             {
-                _font.DrawString(batch, line, view.X, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
+                _font.DrawString(batch, line, view.X, y, hovered ? Color.White : color);
                 y += 9;
             }
+            int index = i;
+            _panelHits.Add((area, () => JumpToIssue(index)));
         }
     }
 
@@ -251,13 +259,27 @@ internal sealed partial class LevelEditorScreen
         }
         else
         {
-            _font.DrawString(batch, $"{level.Rooms} ROOM(S)", x, y, Dim);
-            _font.DrawString(batch, $"{level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS", x, y + 10, Dim);
-            _font.DrawString(batch, $"{level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES", x, y + 20, Dim);
-            _font.DrawString(batch, $"{level.Doors.Length} DOOR(S)", x, y + 30, Dim);
-            _font.DrawString(batch, "SELECT TO EDIT", x, y + 44, Dim);
+            _font.DrawString(batch, Counted(level.Rooms, "ROOM"), x, y, Dim);
+            _font.DrawString(batch, Counted(level.Objects.Count(o => o.Kind == ObjectKinds.Gem), "GEM"), x, y + 10, Dim);
+            _font.DrawString(batch, Counted(level.Objects.Count(o => o.Kind == ObjectKinds.Mummy), "MUMMY", "MUMMIES"), x, y + 20, Dim);
+            _font.DrawString(batch, Counted(level.Doors.Length, "DOOR"), x, y + 30, Dim);
+            foreach (var (line, i) in Wrap(ToolHint(), CharsFor(width), 4).Select((l, i) => (l, i)))
+                _font.DrawString(batch, line, x, y + 43 + i * 9, Color.White * 0.8f);
         }
     }
+
+    /// <summary>"1 GEM", "2 GEMS", "0 MUMMIES".</summary>
+    internal static string Counted(int count, string one, string? many = null) => $"{count} {(count == 1 ? one : many ?? one + "S")}";
+
+    /// <summary>What a click does with the current tool, shown while nothing is selected.</summary>
+    private string ToolHint() => _editor.Tool switch
+    {
+        EditorTool.Paint => "CLICK OR DRAG TO PAINT. RIGHT BUTTON ERASES.",
+        EditorTool.Erase => "CLICK OR DRAG TO ERASE TILES AND OBJECTS.",
+        EditorTool.Place => "CLICK A CELL TO ADD ONE. DRAG ONE TO MOVE IT.",
+        EditorTool.Fill => "CLICK TO FILL AN AREA OF EQUAL TILES.",
+        _ => "CLICK TO SELECT. DRAG TO MOVE, OR MARK AN AREA."
+    };
 
     /// <summary>The variant (or a door's destination) stepper: previous and next.</summary>
     private void DrawStepper(SpriteBatch batch, int x, int y, int width)
@@ -301,8 +323,33 @@ internal sealed partial class LevelEditorScreen
         var bar = new Rectangle(2, StatusY, LogicalWidth - 4, 10);
         batch.Draw(_font.Pixel, bar, SectionFill);
         string room = $"ROOM {_editor.Room + 1}/{_editor.Level.Rooms}";
-        _font.DrawString(batch, room, bar.Right - 3 - PixelFont.MeasureWidth(room), bar.Y + 2, SectionText);
-        _font.DrawString(batch, Fit(_message, CharsFor(bar.Width - PixelFont.MeasureWidth(room) - 14)), bar.X + 3, bar.Y + 2, Color.White);
+        int right = bar.Right - 3 - PixelFont.MeasureWidth(room);
+        _font.DrawString(batch, room, right, bar.Y + 2, SectionText);
+        if (UnderPointer() is { } under)
+        {
+            right -= PixelFont.MeasureWidth(under) + 12;
+            _font.DrawString(batch, under, right, bar.Y + 2, Accent);
+        }
+        _font.DrawString(batch, Fit(_message, CharsFor(right - bar.X - 14)), bar.X + 3, bar.Y + 2, Color.White);
+    }
+
+    /// <summary>The cell under the mouse or pad cursor and what is on it, such as "R2 12,9 GEM" or "R1 3,20 TILE 12".</summary>
+    private string? UnderPointer()
+    {
+        var at = _pointerCell ?? (_hover is { } pad && _modal == Modal.None ? ((int Room, Point Cell)?)(_editor.Room, pad) : null);
+        if (at is not { } cell) return null;
+        var level = _editor.Level;
+        int room = cell.Room, x = cell.Cell.X, y = cell.Cell.Y;
+        string what;
+        if (level.Objects.LastOrDefault(o => o.Room == room && LevelEditor.Footprint(o).Contains((x, y))) is { } o) what = KindLabel(o.Kind);
+        else if (level.Doors.FirstOrDefault(d => d.Room == room && LevelEditor.Footprint(d).Contains((x, y))) is { } door)
+            what = door.Slot == EntrySlot ? "ENTRY DOOR" : "EXIT DOOR";
+        else
+        {
+            byte tile = y < TerrainGrid.Rows ? level.Terrain[room * LevelEditor.Columns + x, y] : (byte)0;
+            what = tile == 0 ? "EMPTY" : $"TILE {tile:X2}";
+        }
+        return $"R{room + 1} {x},{y} {what}";
     }
 
     // ---- Controls ----

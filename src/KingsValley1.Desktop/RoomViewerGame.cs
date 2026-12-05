@@ -937,6 +937,7 @@ internal sealed partial class RoomViewerGame : Game
             _editorScreen = new LevelEditorScreen(GraphicsDevice, _font, session, EditorDataRoot, type =>
                 _mummyPoses.TryGetValue(session.MummyEditorPose(type), out var texture) ? texture : null);
             _editorScreen.TestRequested += StartTest;
+            _editorScreen.TestFromRequested += (level, room, x, y) => StartTest(level, (room, x, y));
             _editorScreen.PlayRequested += StartCustomPlay;
             _editorScreen.ExitRequested += CloseEditor;
             // Start on the level list, so opening an existing level is the first thing on screen.
@@ -955,14 +956,17 @@ internal sealed partial class RoomViewerGame : Game
         Window.Title = "King's Valley I";
     }
 
-    private void StartTest(CustomLevel level)
+    private void StartTest(CustomLevel level) => StartTest(level, null);
+
+    /// <summary>Test-plays the level from its entry door, or with the player standing at <paramref name="startAt"/>.</summary>
+    private void StartTest(CustomLevel level, (int Room, int X, int Y)? startAt)
     {
         var session = _session!;
         try
         {
             session.UseCustomStage(level.TemplatePyramid, LevelConverter.ToNative(level));
             _testPyramid = level.TemplatePyramid;
-            session.StartPlayerLab(_testPyramid, enterThroughDoor: true);
+            session.StartPlayerLab(_testPyramid, enterThroughDoor: true, startAt: startAt);
             _lab = true;
             _testPlaying = true;
             DispatchAudio();

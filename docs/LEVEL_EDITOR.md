@@ -150,12 +150,16 @@ docks move to the sides and the level view in the middle grows:
 - **Toolbox (left):** TERRAIN or OBJECTS, the tile palette at double size or the object list, and the paint mode:
   SELECT, BRUSH (PLACE for objects), FILL and ERASE.
 - **Level view (middle):** the room being edited, as large as the space allows, with GRID, WHOLE and MAP, and the
-  level's problems under it. **WHOLE** (or **Z**) zooms out to every room side by side; click in any room to edit it
+  level's problems under it; click a problem to see its room and cell. **WHOLE** (or **Z**) zooms out to every room side by side; click in any room to edit it
   there. The view is drawn at the window's own resolution, so it stays sharp at any size.
 - **Inspector (right):** the selected object or door with PREV/NEXT (variant or destination), DIR and DELETE, or
-  the level's counts; ROOMS with a clickable picture of each room, ADD and REMOVE; CLIPBOARD with COPY and PASTE;
+  the level's counts and what a click does with the current tool; ROOMS with a clickable picture of each room, ADD and REMOVE; CLIPBOARD with COPY and PASTE;
   CHECK with NEXT PROBLEM and REACH HINTS.
-- **Status line:** the last message and the current room.
+- **Status line:** the last message, the room and cell under the mouse with what is on it (a tile, an object or a
+  door), and the current room.
+
+With PLACE, clicking an object that is already there picks it up instead of adding another: drag to move it, as
+SELECT does. The same goes for a door while placing doors.
 
 Every command is a button; the keys below remain shortcuts.
 
@@ -181,6 +185,7 @@ Every command is a button; the keys below remain shortcuts.
 | **Z** | Whole level: every room side by side in the level view, editable; **Z** again shows one room |
 | **Esc** | Clear the selection, then go back to the main menu (it never quits the game) |
 | **F5** | Test-play; **Esc** or **F5** returns, and clearing the pyramid or a Game Over also returns |
+| **F6** | Test-play with the player standing in the cell under the mouse (or the pad cursor); losing a life restarts there |
 
 With a gamepad, the stick or D-pad moves a cell cursor, **A** uses the tool, **B** erases, **X** changes
 tool, **LB/RB** change tile or object, **LT/RT** change room, **Y** undoes, **START** test-plays and **BACK**

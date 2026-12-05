@@ -57,6 +57,12 @@ internal sealed partial class RoomViewerGame
                 EndTest("Back from test-play.");
                 Log($"Returned: active={_testPlaying}, custom={_session!.UsesCustomStage}, objects kept={editor.Level.Objects.Length}, dirty={editor.IsDirty}");
                 break;
+            case 212:
+                _editorScreen.TestFromCursor(0, new Point(5, 8)); // on the floor painted at row 9
+                Log($"Test from cursor: active={_testPlaying}, room={_session!.Room}, player={_session.Player?.X},{_session.Player?.Y}");
+                break;
+            case 224: _smokeCapture = "editor-03b-test-from-cursor"; break;
+            case 226: EndTest("Back from testing at the cursor."); break;
             case 230: _smokeCapture = "editor-04-returned"; break;
             case 240:
                 editor.Tool = EditorTool.Select;

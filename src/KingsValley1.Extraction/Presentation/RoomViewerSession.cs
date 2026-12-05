@@ -357,7 +357,9 @@ public sealed class RoomViewerSession
         player.RotatingDoorRequested+=(px,py,facing)=>{foreach(var door in _rotatingDoors)if(door.Request(px,py,facing))break;};
         return player;
     }
-    public void StartPlayerLab(int pyramid=0, bool enterThroughDoor=false)
+    /// <param name="startAt">When set, the player starts standing there (room, and the sprite's top-left in room
+    /// pixels) instead of at the entry door; losing a life restarts there too. The level editor tests from the cursor.</param>
+    public void StartPlayerLab(int pyramid=0, bool enterThroughDoor=false, (int Room,int X,int Y)? startAt=null)
     {
         if(pyramid<0 || pyramid>=PyramidCount)throw new ArgumentOutOfRangeException(nameof(pyramid));
         ChangePyramid(pyramid-Pyramid);
@@ -365,6 +367,14 @@ public sealed class RoomViewerSession
         _life=new PlayerLifeCycle(_death); _extraLife.Reset();
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
+        if(startAt is {} start)
+        {
+            // The play map is 96 cells wide: at most three rooms of 32.
+            if(start.Room<0 || start.Room*32>=_items!.Map[0].Length) throw new ArgumentOutOfRangeException(nameof(startAt));
+            Room=start.Room; _attemptX=start.Room*256+Math.Clamp(start.X,0,240); _attemptY=Math.Clamp(start.Y,8,160);
+            Player=CreatePlayer(_attemptX,_attemptY);
+            return;
+        }
         if(enterThroughDoor && _exits.Count>0)
         {
             var door=_exits[0]; var p=door.Door.Position!;

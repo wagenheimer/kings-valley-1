@@ -38,6 +38,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
 
     /// <summary>Raised with a valid native stage when the user asks to test-play.</summary>
     public event Action<CustomLevel>? TestRequested;
+    /// <summary>Test-play from a cell: the level, the room, then the player sprite's top-left in room pixels.</summary>
+    public event Action<CustomLevel, int, int, int>? TestFromRequested;
     public event Action? ExitRequested;
 
     public LevelEditorScreen(GraphicsDevice device, PixelFont font, RoomViewerSession session, string cacheRoot,
@@ -168,6 +170,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
         if (Pressed(keys, Keys.PageUp)) OpenPyramid(_editor.Level.TemplatePyramid - 1);
         if (Pressed(keys, Keys.PageDown)) OpenPyramid(_editor.Level.TemplatePyramid + 1);
         if (Pressed(keys, Keys.F5)) RequestTest();
+        if (Pressed(keys, Keys.F6)) RequestTestFromCursor();
         if (Pressed(keys, Keys.Escape))
         {
             if (_help) _help = false;
@@ -260,7 +263,14 @@ internal sealed partial class LevelEditorScreen : IDisposable
     private void JumpToNextIssue()
     {
         if (_issues.Count == 0) { Say("No problems found."); return; }
-        _issueCursor = (_issueCursor + 1) % _issues.Count;
+        JumpToIssue((_issueCursor + 1) % _issues.Count);
+    }
+
+    /// <summary>Shows the room of a problem (in either view) and flashes its cell.</summary>
+    private void JumpToIssue(int index)
+    {
+        if (index < 0 || index >= _issues.Count) return;
+        _issueCursor = index;
         var issue = _issues[_issueCursor];
         _editor.SetRoom(issue.Room);
         _hover = new Point(issue.CellX, issue.CellY);
@@ -277,6 +287,22 @@ internal sealed partial class LevelEditorScreen : IDisposable
         }
         TestRequested?.Invoke(_editor.Level);
     }
+
+    /// <summary>
+    /// Test-play with the player standing in the cell under the mouse (or the pad cursor), to try a jump or a stair
+    /// without walking there from the entry door. Losing a life restarts at the same place.
+    /// </summary>
+    private void RequestTestFromCursor()
+    {
+        var at = _pointerCell ?? (_hover is { } pad ? ((int Room, Point Cell)?)(_editor.Room, pad) : null);
+        if (at is not { } cell) { Say("Point at a cell, then F6 tests from there."); return; }
+        if (LevelValidator.HasErrors(_issues)) { Say("Fix the errors before testing. N jumps to the next one."); return; }
+        TestFromCursor(cell.Room, cell.Cell);
+    }
+
+    /// <summary>The player is two cells tall: its feet go in the cell, its head in the one above.</summary>
+    internal void TestFromCursor(int room, Point cell) =>
+        TestFromRequested?.Invoke(_editor.Level, room, cell.X * 8, (cell.Y - 1) * 8);
 
     private void Save()
     {
