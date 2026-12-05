@@ -138,36 +138,4 @@ internal sealed partial class LevelEditorScreen
         }
     }
 
-    /// <summary>One pixel per two-by-two cell block, with gems, mummies and doors as dots. Click to change rooms.</summary>
-    private void DrawMinimap(SpriteBatch batch)
-    {
-        var level = _editor.Level;
-        var box = new Rectangle(266, Canvas.Bottom + 3, LogicalWidth - 270, 40);
-        Box(batch, box);
-        _font.DrawString(batch, "ROOMS", box.X + 3, box.Y + 3, Dim);
-        for (int room = 0; room <= Math.Min(level.Rooms, CustomLevel.MaxRoomsFor(level.Edition) - 1); room++)
-        {
-            var frame = new Rectangle(box.X + 3 + room * 23, box.Y + 14, 18, 13);
-            if (room == level.Rooms)
-            {
-                Outline(batch, frame, PanelBorder);
-                _font.DrawCentered(batch, "+", frame.Center.X, frame.Y + 3, Dim);
-                _panelHits.Add((frame, () => { _editor.AddRoom(); Say(_editor.Status); }));
-                continue;
-            }
-            int r = room;
-            batch.Draw(_font.Pixel, frame, Color.Black);
-            for (int y = 1; y < 23; y += 2)
-                for (int x = 0; x < 32; x += 2)
-                    if (level.Terrain[r * 32 + x, y] != 0 || level.Terrain[r * 32 + x + 1, y] != 0 || (y < 22 && level.Terrain[r * 32 + x, y + 1] != 0))
-                        batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + x / 2, frame.Y + 1 + y / 2, 1, 1), Dim);
-            foreach (var o in level.Objects.Where(o => o.Room == r))
-                batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + o.CellX / 2, frame.Y + 1 + o.CellY / 2, 1, 1),
-                    o.Kind == ObjectKinds.Gem ? Accent : o.Kind == ObjectKinds.Mummy ? ErrorColor : Color.White);
-            foreach (var d in level.Doors.Where(d => d.Room == r))
-                batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + d.Left / 2, frame.Y + 1 + d.Top / 2, 2, 2), new Color(120, 200, 255));
-            Outline(batch, frame, r == _editor.Room ? Accent : PanelBorder);
-            _panelHits.Add((frame, () => _editor.SetRoom(r)));
-        }
-    }
 }

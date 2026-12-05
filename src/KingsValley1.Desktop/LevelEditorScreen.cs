@@ -12,9 +12,10 @@ namespace KingsValley1.Desktop;
 /// </summary>
 internal sealed partial class LevelEditorScreen : IDisposable
 {
-    public const int LogicalWidth = 344, LogicalHeight = 282;
-    private static readonly Rectangle Canvas = new(4, 16, 256, 192);
-    private static readonly Point PanelOrigin = new(266, 16);
+    // A desktop workspace in the King's Valley II editor's arrangement: toolbar on top, toolbox on the left,
+    // inspector and rooms on the right, the room in the middle at native size, a status line at the bottom.
+    public const int LogicalWidth = 480, LogicalHeight = 300;
+    private static readonly Rectangle Canvas = new(112, 54, 256, 192);
 
     private readonly RoomViewerSession _session;
     private readonly CustomLevelStore _store;
@@ -163,6 +164,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
     {
         MouseTookOver(mouse);
         var logical = ToLogical(mouse.X, mouse.Y);
+        _pointer = logical;
         _hover = Canvas.Contains(logical) ? new Point((logical.X - Canvas.X) / 8, (logical.Y - Canvas.Y) / 8) : null;
         bool left = mouse.LeftButton == ButtonState.Pressed, right = mouse.RightButton == ButtonState.Pressed;
         bool leftDown = left && _previousMouse.LeftButton != ButtonState.Pressed;
@@ -189,6 +191,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
     private void SetTool(EditorTool tool)
     {
         _editor.Tool = tool;
+        if (tool == EditorTool.Place) _objectsCategory = true;
+        else if (tool == EditorTool.Paint) _objectsCategory = false;
         Say(tool switch
         {
             EditorTool.Paint => "Paint: left button paints the chosen tile, right button erases.",

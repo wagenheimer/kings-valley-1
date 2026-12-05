@@ -13,11 +13,11 @@ internal sealed partial class LevelEditorScreen
 {
     private enum RowKind { NewLevel, NewCampaign, Campaign, Level, Pyramid }
     private sealed record BrowserRow(RowKind Kind, string Label, string Path);
-    /// <summary>A row's contents. <c>Schematic</c> is the one-pixel-per-cell level map, <c>Compact</c> its one-third copy for the list.</summary>
-    private sealed record BrowserEntry(CustomLevel? Level, Texture2D? Schematic, Texture2D? Compact, CustomCampaign? Campaign, string Detail);
+    /// <summary>A row's contents. <c>Thumbnail</c> shows every room with the game's own artwork, reduced with averaging.</summary>
+    private sealed record BrowserEntry(CustomLevel? Level, Texture2D? Thumbnail, CustomCampaign? Campaign, string Detail);
 
-    private const int BrowserRows = 17;
-    private const int CardColumns = 3, CardRows = 4, CardWidth = 102, CardHeight = 44;
+    private const int BrowserRows = 20;
+    private const int CardColumns = 3, CardRows = 3, CardWidth = 148, CardHeight = 74, ThumbWidth = 140, ThumbHeight = 46;
 
     // Schematic colours, indexed by ThumbnailPixel.
     private static readonly Color[] SchematicColors =
@@ -36,7 +36,7 @@ internal sealed partial class LevelEditorScreen
 
     private IReadOnlyList<BrowserRow> _rows = [];
     private int _browserCursor, _browserScroll;
-    private bool _confirmDelete, _playMode, _cardView;
+    private bool _confirmDelete, _playMode, _cardView = true;
     private readonly Dictionary<string, BrowserEntry> _entries = [];
     private readonly Dictionary<string, Texture2D?> _pictures = [];
 
@@ -49,6 +49,15 @@ internal sealed partial class LevelEditorScreen
         _playMode = true;
         OpenBrowser();
         Say("Pick a level or campaign to play. ENTER plays, ESC returns to the menu.");
+    }
+
+    /// <summary>FROM GAME: the browser with the game's own pyramids highlighted, each opened as a copy.</summary>
+    private void OpenGameBrowser()
+    {
+        OpenBrowser();
+        int first = _rows.ToList().FindIndex(r => r.Kind == RowKind.Pyramid);
+        if (first >= 0) { _browserCursor = first; KeepCursorVisible(); }
+        Say("The game's own pyramids: ENTER opens a copy to edit.");
     }
 
     /// <summary>Shows the browser in edit mode, the editor's starting point: saved levels, the game's pyramids and new ones.</summary>
@@ -215,11 +224,7 @@ internal sealed partial class LevelEditorScreen
         level.SourceSha1 == _session.SourceSha1 && level.Edition == Edition
         && level.TemplatePyramid < _session.PyramidCount && level.Rooms <= CustomLevel.MaxRoomsFor(Edition);
 
-    private static void DisposeEntry(BrowserEntry entry)
-    {
-        entry.Schematic?.Dispose();
-        entry.Compact?.Dispose();
-    }
+    private static void DisposeEntry(BrowserEntry entry) => entry.Thumbnail?.Dispose();
 
     /// <summary>What a browser row holds, with schematic pictures of its (first) level, cached while the browser is open.</summary>
     private BrowserEntry Entry(BrowserRow row)
@@ -247,8 +252,8 @@ internal sealed partial class LevelEditorScreen
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
-        LevelThumbnail? schematic = level == null ? null : LevelThumbnail.Of(level);
-        return _entries[key] = new BrowserEntry(level, Schematic(schematic), Schematic(schematic?.Reduce(3)), campaign, detail);
+        var thumbnail = ArtThumbnail(level, ThumbWidth, ThumbHeight) ?? (level == null ? null : Schematic(LevelThumbnail.Of(level)));
+        return _entries[key] = new BrowserEntry(level, thumbnail, campaign, detail);
     }
 
     private Texture2D? Schematic(LevelThumbnail? image)
@@ -257,6 +262,56 @@ internal sealed partial class LevelEditorScreen
         var texture = new Texture2D(_device, image.Width, image.Height);
         texture.SetData(image.Pixels.Select(p => SchematicColors[(int)p]).ToArray());
         return texture;
+    }
+
+    /// <summary>
+    /// Every room of the level side by side, drawn as the game draws it (play area only, without the score lines),
+    /// then reduced to fit the box by averaging each block of pixels, so the thumbnail stays sharp and readable.
+    /// </summary>
+    private Texture2D? ArtThumbnail(CustomLevel? level, int maxWidth, int maxHeight)
+    {
+        if (level == null || !Compatible(level)) return null;
+        try
+        {
+            const int top = 8, rows = 168;
+            var native = LevelConverter.ToNative(Drawable(level));
+            int width = 256 * level.Rooms;
+            var full = new Color[width * rows];
+            for (int room = 0; room < level.Rooms; room++)
+            {
+                var pixels = Palette(_session.StagePreviewIndices(native, level.TemplatePyramid, room));
+                for (int y = 0; y < rows; y++) Array.Copy(pixels, (y + top) * 256, full, y * width + room * 256, 256);
+            }
+            float scale = Math.Min(maxWidth / (float)width, maxHeight / (float)rows);
+            int w = Math.Max(1, (int)(width * scale)), h = Math.Max(1, (int)(rows * scale));
+            var texture = new Texture2D(_device, w, h);
+            texture.SetData(Downscale(full, width, rows, w, h));
+            return texture;
+        }
+        catch (InvalidDataException) { return null; }
+    }
+
+    /// <summary>Box-filter reduction: each target pixel is the average of the source pixels it covers.</summary>
+    internal static Color[] Downscale(Color[] source, int width, int height, int targetWidth, int targetHeight)
+    {
+        var result = new Color[targetWidth * targetHeight];
+        for (int y = 0; y < targetHeight; y++)
+        {
+            int y0 = y * height / targetHeight, y1 = Math.Max(y0 + 1, (y + 1) * height / targetHeight);
+            for (int x = 0; x < targetWidth; x++)
+            {
+                int x0 = x * width / targetWidth, x1 = Math.Max(x0 + 1, (x + 1) * width / targetWidth);
+                int r = 0, g = 0, b = 0, n = 0;
+                for (int sy = y0; sy < y1; sy++)
+                    for (int sx = x0; sx < x1; sx++)
+                    {
+                        var c = source[sy * width + sx];
+                        r += c.R; g += c.G; b += c.B; n++;
+                    }
+                result[y * targetWidth + x] = new Color(r / n, g / n, b / n);
+            }
+        }
+        return result;
     }
 
     /// <summary>The game-accurate picture of the highlighted row, made only when it is shown.</summary>
@@ -281,8 +336,8 @@ internal sealed partial class LevelEditorScreen
 
     private void DrawBrowser(SpriteBatch batch)
     {
-        var area = new Rectangle(12, 18, LogicalWidth - 24, 236);
-        batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 235));
+        var area = new Rectangle(12, 18, LogicalWidth - 24, LogicalHeight - 36);
+        batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 240));
         Outline(batch, area, Accent);
         _font.DrawString(batch, _playMode ? "PLAY CUSTOM LEVELS" : "LEVELS AND CAMPAIGNS", area.X + 6, area.Y + 5, Accent);
         string view = _cardView ? "V: LIST" : "V: CARDS";
@@ -313,14 +368,13 @@ internal sealed partial class LevelEditorScreen
         {
             var row = _rows[index];
             int r = index;
-            var hit = new Rectangle(x - 2, y - 1, 162, 10);
+            var hit = new Rectangle(x - 2, y - 1, 186, 10);
             if (r == _browserCursor) batch.Draw(_font.Pixel, hit, new Color(60, 60, 120));
-            if (Entry(row).Compact is { } compact) batch.Draw(compact, new Vector2(x, y), Color.White);
-            _font.DrawString(batch, Fit(row.Label, 20), x + 37, y, RowColor(row, r == _browserCursor));
+            _font.DrawString(batch, Fit(row.Label, 30), x, y, RowColor(row, r == _browserCursor));
             _panelHits.Add((hit, () => { if (_browserCursor == r) ActivateHighlighted(); else _browserCursor = r; }));
             y += 11;
         }
-        if (Highlighted is { } highlighted) DrawBrowserDetails(batch, highlighted, area.X + 176, area.Y + 18);
+        if (Highlighted is { } highlighted) DrawBrowserDetails(batch, highlighted, area.Right - 262, area.Y + 18);
     }
 
     /// <summary>Larger cards: the full one-pixel-per-cell schematic, the name and a short summary.</summary>
@@ -336,37 +390,38 @@ internal sealed partial class LevelEditorScreen
             bool highlighted = r == _browserCursor;
             batch.Draw(_font.Pixel, card, highlighted ? new Color(40, 40, 90) : PanelFill);
             Outline(batch, card, highlighted ? Accent : PanelBorder);
-            if (entry.Schematic is { } schematic)
-                batch.Draw(schematic, new Vector2(card.X + (card.Width - schematic.Width) / 2, card.Y + 2), Color.White);
-            else _font.DrawCentered(batch, row.Kind == RowKind.NewCampaign ? "CAMPAIGN" : "CANNOT READ", card.Center.X, card.Y + 9, Dim);
-            _font.DrawString(batch, Fit(row.Label, 16), card.X + 3, card.Y + 25, RowColor(row, highlighted));
+            var picture = new Rectangle(card.X + 4, card.Y + 4, ThumbWidth, ThumbHeight);
+            batch.Draw(_font.Pixel, picture, Color.Black);
+            if (entry.Thumbnail is { } thumbnail)
+                batch.Draw(thumbnail, new Vector2(picture.X + (picture.Width - thumbnail.Width) / 2, picture.Y + (picture.Height - thumbnail.Height) / 2), Color.White);
+            else _font.DrawCentered(batch, row.Kind == RowKind.NewCampaign ? "NEW CAMPAIGN" : "CANNOT READ", picture.Center.X, picture.Center.Y - 3, Dim);
+            _font.DrawString(batch, Fit(row.Label, 23), card.X + 4, card.Y + 53, RowColor(row, highlighted));
             string summary = entry.Level is { } level
-                ? $"{level.Rooms}R {level.Objects.Count(o => o.Kind == ObjectKinds.Gem)}G {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)}M"
+                ? $"{level.Rooms} RM  {level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES"
                 : entry.Campaign != null ? "CAMPAIGN" : "";
-            _font.DrawString(batch, summary, card.X + 3, card.Y + 34, Dim);
+            _font.DrawString(batch, Fit(summary, 23), card.X + 4, card.Y + 63, Dim);
             _panelHits.Add((card, () => { if (_browserCursor == r) ActivateHighlighted(); else _browserCursor = r; }));
         }
     }
 
     private void DrawBrowserDetails(SpriteBatch batch, BrowserRow row, int x, int y)
     {
-        Outline(batch, new Rectangle(x - 1, y - 1, 130, 98), PanelBorder);
+        Outline(batch, new Rectangle(x - 1, y - 1, 258, 194), PanelBorder);
         var entry = Entry(row);
-        if (DetailPicture(row, entry) is { } picture) batch.Draw(picture, new Rectangle(x, y, 128, 96), Color.White);
+        if (DetailPicture(row, entry) is { } picture) batch.Draw(picture, new Rectangle(x, y, 256, 192), Color.White);
         else if (row.Kind != RowKind.NewCampaign)
-            _font.DrawCentered(batch, entry.Level == null ? "CANNOT READ" : "OTHER CARTRIDGE", x + 64, y + 44, ErrorColor);
-        y += 104;
+            _font.DrawCentered(batch, entry.Level == null ? "CANNOT READ" : "OTHER CARTRIDGE", x + 128, y + 92, ErrorColor);
+        y += 197;
         if (entry.Campaign is { } campaign)
         {
-            _font.DrawString(batch, Fit(campaign.Name, 21), x, y, Color.White); y += 10;
+            _font.DrawString(batch, Fit(campaign.Name, 42), x, y, Color.White); y += 10;
         }
         else if (entry.Level is { } level)
         {
-            _font.DrawString(batch, Fit(level.Name, 21), x, y, Color.White); y += 10;
-            _font.DrawString(batch, $"{level.Rooms} ROOM(S)  PYR {level.TemplatePyramid + 1:00}", x, y, Dim); y += 10;
-            _font.DrawString(batch, $"{level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES", x, y, Dim); y += 10;
+            _font.DrawString(batch, Fit(level.Name, 42), x, y, Color.White); y += 10;
+            _font.DrawString(batch, $"{level.Rooms} ROOM(S)  PYR {level.TemplatePyramid + 1:00}  {level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES", x, y, Dim); y += 10;
         }
-        var detail = Wrap(entry.Detail, 21, 3);
+        var detail = Wrap(entry.Detail, 42, 2);
         for (int i = 0; i < detail.Count; i++) _font.DrawString(batch, detail[i], x, y + i * 10, Dim);
     }
 }

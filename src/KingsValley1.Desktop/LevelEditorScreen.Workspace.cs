@@ -1,0 +1,322 @@
+using KingsValley1.Editor;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace KingsValley1.Desktop;
+
+/// <summary>
+/// The editor's workspace around the room, arranged like the King's Valley II editor: a toolbar with the file and
+/// history commands, a toolbox (terrain or objects, palette, paint mode) on the left, an inspector with the rooms and
+/// clipboard on the right, and a status line. Every command is a button; the keys stay as shortcuts.
+/// </summary>
+internal sealed partial class LevelEditorScreen
+{
+    private const int DockWidth = 106, DockTop = 40, DockBottom = 287, StatusY = 289;
+    private static readonly Rectangle LeftDock = new(2, DockTop, DockWidth, DockBottom - DockTop);
+    private static readonly Rectangle RightDock = new(LogicalWidth - 2 - DockWidth, DockTop, DockWidth, DockBottom - DockTop);
+    private static readonly Color ButtonFill = new(26, 30, 62), ButtonHot = new(46, 52, 100), ButtonOff = new(18, 20, 36),
+        SelectedFill = new(72, 60, 18), TestFill = new(25, 111, 57), SectionFill = new(34, 40, 82), SectionText = new(197, 215, 239),
+        DoorColor = new(120, 200, 255);
+
+    private Point _pointer = new(-1, -1);
+    private bool _objectsCategory;
+
+    private void DrawWorkspace(SpriteBatch batch)
+    {
+        DrawHeader(batch);
+        DrawToolbar(batch);
+        DrawDocumentLine(batch);
+        DrawLeftDock(batch);
+        DrawCanvasHeader(batch);
+        DrawIssues(batch);
+        DrawRightDock(batch);
+        DrawStatusBar(batch);
+    }
+
+    // ---- Top: title, toolbar, document line ----
+
+    private void DrawHeader(SpriteBatch batch)
+    {
+        _font.DrawString(batch, "KING'S VALLEY I", 4, 2, Accent);
+        _font.DrawCentered(batch, "LEVEL EDITOR", LogicalWidth / 2, 2, Color.White);
+        string edition = Fit(_session.EditionName.ToUpperInvariant(), 32);
+        _font.DrawString(batch, edition, LogicalWidth - 4 - PixelFont.MeasureWidth(edition), 2, Dim);
+    }
+
+    private void DrawToolbar(SpriteBatch batch)
+    {
+        const int y = 12, height = 13;
+        int x = 4;
+        Rectangle Next(string label, int gap = 3)
+        {
+            var area = new Rectangle(x, y, PixelFont.MeasureWidth(label) + 10, height);
+            x = area.Right + gap;
+            return area;
+        }
+        Button(batch, Next("NEW"), "NEW", NewLevel);
+        Button(batch, Next("OPEN"), "OPEN", OpenEditBrowser);
+        Button(batch, Next("SAVE", 9), "SAVE", Save);
+        Button(batch, Next("FROM GAME"), "FROM GAME", OpenGameBrowser);
+        Button(batch, Next("CAMPAIGN", 9), "CAMPAIGN", OpenCampaignPanel);
+        Button(batch, Next("UNDO"), "UNDO", () => { if (_editor.Undo()) Say(_editor.Status); }, enabled: _editor.History.CanUndo);
+        Button(batch, Next("REDO"), "REDO", () => { if (_editor.Redo()) Say(_editor.Status); }, enabled: _editor.History.CanRedo);
+
+        var test = new Rectangle(LogicalWidth - 4 - 42, y, 42, height);
+        Button(batch, test, "TEST", RequestTest, fill: TestFill);
+        var check = new Rectangle(test.X - 3 - 40, y, 40, height);
+        Button(batch, check, "CHECK", JumpToNextIssue);
+    }
+
+    private void DrawDocumentLine(SpriteBatch batch)
+    {
+        const int y = 28;
+        string name = Fit(_editor.Level.Name, 34);
+        _font.DrawString(batch, name, 4, y + 2, Color.White);
+        string state = _editor.IsDirty ? "/  UNSAVED CHANGES" : "/  SAVED";
+        _font.DrawString(batch, state, 4 + PixelFont.MeasureWidth(name) + 8, y + 2, _editor.IsDirty ? Accent : Dim);
+
+        var back = new Rectangle(LogicalWidth - 4 - 34, y, 34, 11);
+        Button(batch, back, "BACK", LeaveEditor);
+        var keys = new Rectangle(back.X - 3 - 34, y, 34, 11);
+        Button(batch, keys, "KEYS", () => _help = !_help, selected: _help);
+    }
+
+    // ---- Left: toolbox ----
+
+    private void DrawLeftDock(SpriteBatch batch)
+    {
+        Box(batch, LeftDock);
+        int x = LeftDock.X + 4, width = LeftDock.Width - 8, half = width / 2 - 1;
+        int y = Section(batch, LeftDock, LeftDock.Y + 3, "TOOLBOX");
+        Button(batch, new Rectangle(x, y, half, 12), "TERRAIN", () => SetTool(EditorTool.Paint), selected: !_objectsCategory);
+        Button(batch, new Rectangle(x + half + 2, y, half, 12), "OBJECTS", () => SetTool(EditorTool.Place), selected: _objectsCategory);
+        y += 17;
+        if (_objectsCategory) y = DrawObjectPalette(batch, x, y, width);
+        else y = DrawTilePalette(batch, x, y, width);
+
+        y = Section(batch, LeftDock, y + 4, "PAINT MODE");
+        var modes = new (EditorTool Tool, string Label)[]
+        {
+            (EditorTool.Select, "SELECT"),
+            (_objectsCategory ? EditorTool.Place : EditorTool.Paint, _objectsCategory ? "PLACE" : "BRUSH"),
+            (EditorTool.Fill, "FILL"),
+            (EditorTool.Erase, "ERASE"),
+        };
+        for (int i = 0; i < modes.Length; i++)
+        {
+            var (tool, label) = modes[i];
+            var area = new Rectangle(x + i % 2 * (half + 2), y + i / 2 * 14, half, 12);
+            Button(batch, area, label, () => SetTool(tool), selected: _editor.Tool == tool);
+        }
+
+        int hints = LeftDock.Bottom - 41;
+        _font.DrawString(batch, "1-5  MODES", x, hints, Dim);
+        _font.DrawString(batch, "TAB  NEXT ITEM", x, hints + 10, Dim);
+        _font.DrawString(batch, "RIGHT  ERASES", x, hints + 20, Dim);
+        _font.DrawString(batch, "F1   ALL KEYS", x, hints + 30, Dim);
+    }
+
+    /// <summary>The terrain tiles at double size, four to a row; picking one switches to the brush.</summary>
+    private int DrawTilePalette(SpriteBatch batch, int x, int y, int width)
+    {
+        y = Section(batch, LeftDock, y, $"TILES  {_editor.PaintTile:X2}");
+        const int cell = 24, size = 16;
+        int columns = width / cell;
+        for (int i = 0; i < _palette.Count; i++)
+        {
+            int id = _palette[i];
+            var area = new Rectangle(x + i % columns * cell, y + i / columns * cell, size + 4, size + 4);
+            batch.Draw(_font.Pixel, area, Color.Black);
+            batch.Draw(TileTexture(id), new Rectangle(area.X + 2, area.Y + 2, size, size), Color.White);
+            bool chosen = _editor.PaintTile == id && !_objectsCategory;
+            Outline(batch, area, chosen ? Accent : area.Contains(_pointer) ? Color.White : PanelBorder);
+            _panelHits.Add((area, () => { _editor.PaintTile = (byte)id; if (_editor.Tool is not (EditorTool.Paint or EditorTool.Fill)) SetTool(EditorTool.Paint); }));
+        }
+        return y + (_palette.Count + columns - 1) / columns * cell;
+    }
+
+    /// <summary>Every object the edition allows, one per row; picking one switches to placing it.</summary>
+    private int DrawObjectPalette(SpriteBatch batch, int x, int y, int width)
+    {
+        y = Section(batch, LeftDock, y, "OBJECTS");
+        foreach (string kind in _editor.PlaceableKinds)
+        {
+            string k = kind;
+            Button(batch, new Rectangle(x, y, width, 11), KindLabel(kind), () => { _editor.PlaceKind = k; SetTool(EditorTool.Place); },
+                selected: _editor.PlaceKind == kind && _editor.Tool == EditorTool.Place);
+            y += 12;
+        }
+        return y;
+    }
+
+    // ---- Middle: room header and problems ----
+
+    private void DrawCanvasHeader(SpriteBatch batch)
+    {
+        var level = _editor.Level;
+        _font.DrawString(batch, $"ROOM {_editor.Room + 1} OF {level.Rooms}   PYRAMID {level.TemplatePyramid + 1:00}", Canvas.X, 44, Dim);
+        var map = new Rectangle(Canvas.Right - 30, 42, 30, 11);
+        Button(batch, map, "MAP", OpenMap);
+        var grid = new Rectangle(map.X - 3 - 30, 42, 30, 11);
+        Button(batch, grid, "GRID", () => _grid = !_grid, selected: _grid);
+    }
+
+    private void DrawIssues(SpriteBatch batch)
+    {
+        int y = Canvas.Bottom + 4, chars = CharsFor(Canvas.Width);
+        int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
+        string summary = _issues.Count == 0 ? "NO PROBLEMS: READY TO TEST" : $"{errors} ERROR(S)  {warnings} WARNING(S)  CHECK SHOWS THEM";
+        _font.DrawString(batch, Fit(summary, chars), Canvas.X, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
+        y += 11;
+        foreach (var issue in _issues)
+        {
+            var lines = Wrap($"R{issue.Room + 1} {issue.Message}", chars, 2);
+            if (y + lines.Count * 9 > DockBottom) break;
+            foreach (string line in lines)
+            {
+                _font.DrawString(batch, line, Canvas.X, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
+                y += 9;
+            }
+        }
+    }
+
+    // ---- Right: inspector, rooms, clipboard, checks ----
+
+    private void DrawRightDock(SpriteBatch batch)
+    {
+        Box(batch, RightDock);
+        int x = RightDock.X + 4, width = RightDock.Width - 8;
+        int y = Section(batch, RightDock, RightDock.Y + 3, "INSPECTOR");
+        _font.DrawCentered(batch, ToolName(), RightDock.Center.X, y, Accent);
+        DrawInspector(batch, x, y + 13, width);
+
+        y = Section(batch, RightDock, RightDock.Y + 104, "ROOMS");
+        y = DrawRooms(batch, x, y, width);
+        int half = width / 2 - 1;
+        Button(batch, new Rectangle(x, y, half, 12), "ADD", () => { _editor.AddRoom(); Say(_editor.Status); }, enabled: _editor.CanAddRoom);
+        Button(batch, new Rectangle(x + half + 2, y, half, 12), "REMOVE", () => { _editor.RemoveRoom(); Say(_editor.Status); }, enabled: _editor.CanRemoveRoom);
+
+        y = Section(batch, RightDock, y + 18, "CLIPBOARD");
+        Button(batch, new Rectangle(x, y, half, 12), "COPY", () => { _editor.Copy(); Say(_editor.Status); },
+            enabled: _editor.SelectionArea != null || _editor.SelectedObject != null);
+        Button(batch, new Rectangle(x + half + 2, y, half, 12), "PASTE", PasteHere, enabled: _editor.Clipboard != null);
+
+        y = Section(batch, RightDock, y + 18, "CHECK");
+        Button(batch, new Rectangle(x, y, width, 12), "NEXT PROBLEM", JumpToNextIssue, enabled: _issues.Count > 0);
+        Button(batch, new Rectangle(x, y + 14, width, 12), "REACH HINTS", RunReachabilityHints);
+    }
+
+    private string ToolName() => _editor.Tool switch
+    {
+        EditorTool.Paint => $"BRUSH  TILE {_editor.PaintTile:X2}",
+        EditorTool.Place => "PLACE " + KindLabel(_editor.PlaceKind),
+        EditorTool.Fill => $"FILL  TILE {_editor.PaintTile:X2}",
+        EditorTool.Erase => "ERASE",
+        _ => "SELECT"
+    };
+
+    /// <summary>What is selected, with buttons for what can be changed; with nothing selected, the level's counts.</summary>
+    private void DrawInspector(SpriteBatch batch, int x, int y, int width)
+    {
+        var level = _editor.Level;
+        int half = width / 2 - 1;
+        if (_editor.SelectedObject is { } index && index < level.Objects.Length)
+        {
+            var o = level.Objects[index];
+            _font.DrawString(batch, KindLabel(o.Kind), x, y, Color.White);
+            foreach (var (line, i) in Wrap(LevelEditor.DescribeVariant(o.Kind, o.Variant), CharsFor(width), 2).Select((l, i) => (l, i)))
+                _font.DrawString(batch, line, x, y + 10 + i * 9, Dim);
+            DrawStepper(batch, x, y + 30, width);
+            Button(batch, new Rectangle(x, y + 44, width, 12), "DELETE", () => { _editor.DeleteSelection(); Say(_editor.Status); });
+        }
+        else if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } door)
+        {
+            _font.DrawString(batch, slot == EntrySlot ? "ENTRY DOOR" : $"EXIT DOOR {slot + 1}", x, y, Color.White);
+            _font.DrawString(batch, $"GOES TO PYRAMID {door.Destination:00}", x, y + 10, Dim);
+            DrawStepper(batch, x, y + 20, width);
+            Button(batch, new Rectangle(x, y + 34, half, 12), $"DIR {door.Direction}".ToUpperInvariant(), () => { _editor.CycleDirection(1); Say(_editor.Status); });
+            Button(batch, new Rectangle(x + half + 2, y + 34, half, 12), "DELETE", () => { _editor.DeleteSelection(); Say(_editor.Status); });
+        }
+        else if (_editor.SelectionArea is { } area)
+        {
+            _font.DrawString(batch, $"AREA {area.Width} X {area.Height}", x, y, Color.White);
+            Button(batch, new Rectangle(x, y + 12, half, 12), "COPY", () => { _editor.Copy(); Say(_editor.Status); });
+            Button(batch, new Rectangle(x + half + 2, y + 12, half, 12), "CLEAR", () => { _editor.DeleteSelection(); Say(_editor.Status); });
+        }
+        else
+        {
+            _font.DrawString(batch, $"{level.Rooms} ROOM(S)", x, y, Dim);
+            _font.DrawString(batch, $"{level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS", x, y + 10, Dim);
+            _font.DrawString(batch, $"{level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES", x, y + 20, Dim);
+            _font.DrawString(batch, $"{level.Doors.Length} DOOR(S)", x, y + 30, Dim);
+            _font.DrawString(batch, "SELECT TO EDIT", x, y + 44, Dim);
+        }
+    }
+
+    /// <summary>The variant (or a door's destination) stepper: previous and next.</summary>
+    private void DrawStepper(SpriteBatch batch, int x, int y, int width)
+    {
+        int half = width / 2 - 1;
+        Button(batch, new Rectangle(x, y, half, 12), "PREV", () => StepSelection(-1));
+        Button(batch, new Rectangle(x + half + 2, y, half, 12), "NEXT", () => StepSelection(1));
+    }
+
+    /// <summary>One pixel per cell for each room, with gems, mummies and doors marked. Click a room to edit it.</summary>
+    private int DrawRooms(SpriteBatch batch, int x, int y, int width)
+    {
+        var level = _editor.Level;
+        const int frameWidth = 34, frameHeight = 24;
+        int columns = Math.Max(1, (width + 4) / (frameWidth + 4));
+        for (int room = 0; room < level.Rooms; room++)
+        {
+            int r = room;
+            var frame = new Rectangle(x + room % columns * (frameWidth + 4), y + room / columns * (frameHeight + 4), frameWidth, frameHeight);
+            batch.Draw(_font.Pixel, frame, Color.Black);
+            for (int cy = 1; cy <= 21; cy++)
+                for (int cx = 0; cx < 32; cx++)
+                    if (level.Terrain[r * 32 + cx, cy] != 0)
+                        batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + cx, frame.Y + 1 + cy, 1, 1), Dim * 0.8f);
+            foreach (var o in level.Objects.Where(o => o.Room == r))
+                batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + o.CellX, frame.Y + 1 + o.CellY, 2, 2),
+                    o.Kind == ObjectKinds.Gem ? Accent : o.Kind == ObjectKinds.Mummy ? ErrorColor : Color.White);
+            foreach (var d in level.Doors.Where(d => d.Room == r))
+                batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + d.Left, frame.Y + 1 + d.Top, 3, 3), DoorColor);
+            Outline(batch, frame, r == _editor.Room ? Accent : frame.Contains(_pointer) ? Color.White : PanelBorder);
+            _font.DrawString(batch, $"{r + 1}", frame.X + 2, frame.Y + 2, r == _editor.Room ? Accent : Color.White);
+            _panelHits.Add((frame, () => _editor.SetRoom(r)));
+        }
+        return y + (level.Rooms + columns - 1) / columns * (frameHeight + 4);
+    }
+
+    // ---- Bottom: status ----
+
+    private void DrawStatusBar(SpriteBatch batch)
+    {
+        var bar = new Rectangle(2, StatusY, LogicalWidth - 4, 10);
+        batch.Draw(_font.Pixel, bar, SectionFill);
+        string room = $"ROOM {_editor.Room + 1}/{_editor.Level.Rooms}";
+        _font.DrawString(batch, room, bar.Right - 3 - PixelFont.MeasureWidth(room), bar.Y + 2, SectionText);
+        _font.DrawString(batch, Fit(_message, CharsFor(bar.Width - PixelFont.MeasureWidth(room) - 14)), bar.X + 3, bar.Y + 2, Color.White);
+    }
+
+    // ---- Controls ----
+
+    private int Section(SpriteBatch batch, Rectangle dock, int y, string title)
+    {
+        batch.Draw(_font.Pixel, new Rectangle(dock.X + 2, y, dock.Width - 4, 10), SectionFill);
+        _font.DrawString(batch, title, dock.X + 5, y + 2, SectionText);
+        return y + 13;
+    }
+
+    private void Button(SpriteBatch batch, Rectangle area, string label, Action click, bool selected = false, bool enabled = true, Color? fill = null)
+    {
+        bool hot = enabled && area.Contains(_pointer);
+        batch.Draw(_font.Pixel, area, !enabled ? ButtonOff : selected ? SelectedFill : hot ? ButtonHot : fill ?? ButtonFill);
+        Outline(batch, area, selected ? Accent : hot ? Color.White * 0.7f : PanelBorder);
+        var color = !enabled ? new Color(90, 90, 110) : selected ? Accent : Color.White;
+        _font.DrawCentered(batch, Fit(label, CharsFor(area.Width - 4)), area.Center.X, area.Y + (area.Height - PixelFont.GlyphHeight) / 2, color);
+        if (enabled) _panelHits.Add((area, click));
+    }
+
+    private void NewLevel() => Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); });
+}

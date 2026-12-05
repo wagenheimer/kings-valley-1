@@ -38,12 +38,9 @@ internal sealed partial class LevelEditorScreen
         _device.Clear(Color.Black);
         _panelHits.Clear();
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-        DrawTitle(batch);
         batch.Draw(_canvas, Canvas, Color.White);
         DrawOverlays(batch);
-        DrawPanel(batch);
-        DrawFooter(batch);
-        DrawMinimap(batch);
+        DrawWorkspace(batch);
         if (_help) DrawHelp(batch);
         if (_modal != Modal.None)
         {
@@ -98,15 +95,6 @@ internal sealed partial class LevelEditorScreen
         return _tileTextures[mapId] = texture;
     }
 
-    private void DrawTitle(SpriteBatch batch)
-    {
-        var level = _editor.Level;
-        string title = $"{level.Name}{(_editor.IsDirty ? " - UNSAVED" : "")}";
-        _font.DrawString(batch, Fit(title, 34), 4, 4, Color.White);
-        string room = $"ROOM {_editor.Room + 1}/{level.Rooms}  PYR {level.TemplatePyramid + 1:00}";
-        _font.DrawString(batch, room, LogicalWidth - 4 - PixelFont.MeasureWidth(room), 4, Dim);
-    }
-
     private void DrawOverlays(SpriteBatch batch)
     {
         var level = _editor.Level;
@@ -140,124 +128,6 @@ internal sealed partial class LevelEditorScreen
         if (_flash is { } flash) Outline(batch, CellRect(flash.X - 1, flash.Y - 1, 3, 3), ErrorColor);
         if (_hover is { } hover) Outline(batch, CellRect(hover.X, hover.Y, 1, 1), Color.White);
         Outline(batch, new Rectangle(Canvas.X - 1, Canvas.Y - 1, Canvas.Width + 2, Canvas.Height + 2), PanelBorder);
-    }
-
-    private void DrawPanel(SpriteBatch batch)
-    {
-        int x = PanelOrigin.X, y = PanelOrigin.Y;
-        Box(batch, new Rectangle(x, y - 1, LogicalWidth - x - 4, Canvas.Height + 2));
-        x += 3; y += 3;
-        _font.DrawString(batch, "TOOLS", x, y, Dim); y += 10;
-        foreach (var (tool, label) in new[] { (EditorTool.Paint, "1 PAINT"), (EditorTool.Erase, "2 ERASE"), (EditorTool.Place, "3 PLACE"), (EditorTool.Select, "4 SELECT"), (EditorTool.Fill, "5 FILL") })
-        {
-            var t = tool;
-            Row(batch, x, y, label, _editor.Tool == tool, () => SetTool(t));
-            y += 10;
-        }
-        y += 4;
-        if (_editor.Tool == EditorTool.Place)
-        {
-            _font.DrawString(batch, "OBJECTS", x, y, Dim); y += 10;
-            foreach (string kind in _editor.PlaceableKinds)
-            {
-                string k = kind;
-                Row(batch, x, y, KindLabel(kind), _editor.PlaceKind == kind, () => _editor.PlaceKind = k);
-                y += 10;
-            }
-        }
-        else
-        {
-            _font.DrawString(batch, $"TILES  {_editor.PaintTile:X2}", x, y, Dim); y += 10;
-            // Tiles at double size, three to a row, when they fit above the selection details; otherwise actual size.
-            int big = (_palette.Count + 2) / 3 * TileCellLarge;
-            bool large = y + big <= PanelOrigin.Y + SelectionTop - 2;
-            int size = large ? 16 : 8, cell = large ? TileCellLarge : 11, columns = large ? 3 : 6;
-            for (int i = 0; i < _palette.Count; i++)
-            {
-                int id = _palette[i];
-                var area = new Rectangle(x + i % columns * cell, y + i / columns * cell, size + 2, size + 2);
-                batch.Draw(TileTexture(id), new Rectangle(area.X + 1, area.Y + 1, size, size), Color.White);
-                Outline(batch, area, _editor.PaintTile == id ? Accent : PanelBorder);
-                _panelHits.Add((area, () => { _editor.PaintTile = (byte)id; _editor.Tool = EditorTool.Paint; }));
-            }
-            // Draw the selected frame last, so a neighbour's frame does not cover it.
-            if (_palette.ToList().IndexOf(_editor.PaintTile) is >= 0 and var chosen)
-                Outline(batch, new Rectangle(x + chosen % columns * cell, y + chosen / columns * cell, size + 2, size + 2), Accent);
-            y += (_palette.Count + columns - 1) / columns * cell + 2;
-        }
-        y = Math.Max(y + 4, PanelOrigin.Y + SelectionTop);
-        DrawSelection(batch, x, y);
-    }
-
-    /// <summary>Where the selection details start in the side panel, and the double-size tile cell.</summary>
-    private const int SelectionTop = 150, TileCellLarge = 17;
-
-    private void DrawSelection(SpriteBatch batch, int x, int y)
-    {
-        var level = _editor.Level;
-        if (_editor.SelectedObject is { } index && index < level.Objects.Length)
-        {
-            var o = level.Objects[index];
-            _font.DrawString(batch, KindLabel(o.Kind), x, y, Accent);
-            _font.DrawString(batch, LevelEditor.DescribeVariant(o.Kind, o.Variant), x, y + 10, Color.White);
-            _font.DrawString(batch, ", . CHANGE", x, y + 20, Dim);
-        }
-        else if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } door)
-        {
-            _font.DrawString(batch, slot == EntrySlot ? "ENTRY DOOR" : $"EXIT DOOR {slot + 1}", x, y, Accent);
-            _font.DrawString(batch, $"GOES TO {door.Destination:00}", x, y + 10, Color.White);
-            _font.DrawString(batch, $"DIRECTION {door.Direction}", x, y + 20, Color.White);
-            _font.DrawString(batch, ",. D CHANGE", x, y + 30, Dim);
-        }
-        else if (_editor.SelectionArea is { } area)
-        {
-            _font.DrawString(batch, $"AREA {area.Width}X{area.Height}", x, y, Accent);
-            _font.DrawString(batch, "CTRL+C COPY", x, y + 10, Dim);
-            _font.DrawString(batch, "DEL CLEAR", x, y + 20, Dim);
-        }
-    }
-
-    private void DrawFooter(SpriteBatch batch)
-    {
-        int y = Canvas.Bottom + 4;
-        foreach (string line in Wrap(_message, FooterChars, 2)) { _font.DrawString(batch, line, 4, y, Color.White); y += 9; }
-        y += 1;
-        int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
-        string summary = _issues.Count == 0 ? "READY TO TEST: F5" : $"{errors} ERROR(S)  {warnings} WARNING(S)  N: NEXT";
-        _font.DrawString(batch, summary, 4, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
-        y += 10;
-        int bottom = LogicalHeight - 11; // the key line
-        foreach (var issue in _issues)
-        {
-            var lines = Wrap($"R{issue.Room + 1} {issue.Message}", FooterChars, 2);
-            if (y + lines.Count * 9 > bottom) break;
-            foreach (string line in lines) { _font.DrawString(batch, line, 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor); y += 9; }
-        }
-        DrawCommandBar(batch, LogicalHeight - 11);
-    }
-
-    /// <summary>The bottom line: clickable buttons for what otherwise needs a shortcut, so loading a level is visible.</summary>
-    private void DrawCommandBar(SpriteBatch batch, int y)
-    {
-        var commands = new (string Label, Action Click)[]
-        {
-            ("LEVELS", OpenBrowser),
-            ("SAVE", Save),
-            ("NEW", () => Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); })),
-            ("MAP", OpenMap),
-            ("TEST", RequestTest),
-            ("KEYS", () => _help = !_help),
-            ("MENU", LeaveEditor),
-        };
-        int x = 4;
-        foreach (var (label, click) in commands)
-        {
-            var area = new Rectangle(x, y, PixelFont.MeasureWidth(label) + 7, 10);
-            Box(batch, area);
-            _font.DrawString(batch, label, area.X + 4, area.Y + 2, label == "LEVELS" ? Accent : Color.White);
-            _panelHits.Add((area, click));
-            x = area.Right + 3;
-        }
     }
 
     private void DrawHelp(SpriteBatch batch)
@@ -326,9 +196,6 @@ internal sealed partial class LevelEditorScreen
     };
 
     private static string Fit(string text, int chars) => text.Length <= chars ? text : text[..(chars - 1)] + ".";
-
-    /// <summary>The footer text fits left of the rooms box.</summary>
-    private const int FooterChars = 43;
 
     /// <summary>How many characters fit in <paramref name="pixels"/> of width.</summary>
     private static int CharsFor(int pixels) => (pixels + 1) / PixelFont.AdvanceX;
