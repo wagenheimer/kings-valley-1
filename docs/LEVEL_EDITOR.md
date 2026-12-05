@@ -137,8 +137,25 @@ issue carries a room and a cell, and the editor jumps to it.
 
 ## Using the editor
 
-Open it with **LEVEL EDITOR** in the startup menu or `--editor`. It starts on a copy of pyramid 01, or on
-unsaved work that the last session left behind.
+Open it with **LEVEL EDITOR** in the main menu (after the Konami logo and the title), in the **ESC** menu
+during play, or with `--editor`. It starts on the level browser, so opening a saved level or one of the game's
+pyramids is the first choice; **ESC** there edits a copy of pyramid 01. If the last session left unsaved work,
+the editor reopens that work instead.
+
+The screen is a workspace arranged like the King's Valley II editor, in a 480 × 300 frame scaled to the window:
+
+- **Toolbar:** NEW, OPEN, SAVE, FROM GAME (the browser at the game's pyramids), CAMPAIGN, UNDO and REDO on the
+  left; CHECK (next problem) and TEST on the right. Below it, the level name with *UNSAVED CHANGES* or *SAVED*,
+  and KEYS and BACK.
+- **Toolbox (left):** TERRAIN or OBJECTS, the tile palette at double size or the object list, and the paint mode:
+  SELECT, BRUSH (PLACE for objects), FILL and ERASE.
+- **Room (middle):** the room at native size with GRID and MAP, and the level's problems under it.
+- **Inspector (right):** the selected object or door with PREV/NEXT (variant or destination), DIR and DELETE, or
+  the level's counts; ROOMS with a clickable picture of each room, ADD and REMOVE; CLIPBOARD with COPY and PASTE;
+  CHECK with NEXT PROBLEM and REACH HINTS.
+- **Status line:** the last message and the current room.
+
+Every command is a button; the keys below remain shortcuts.
 
 | Keys | Action |
 | --- | --- |
@@ -149,8 +166,8 @@ unsaved work that the last session left behind.
 | **D**, **Shift+D** | Change the selected door's direction |
 | **Del** | Delete the selection or clear the selected area |
 | **Ctrl+C / Ctrl+V** | Copy the selected area (or object) / paste it at the mouse |
-| **Q E**, arrows, minimap | Previous / next room; click a room under **ROOMS** |
-| **Ctrl+Ins / Ctrl+Del** | Add a room after this one / remove this room (also **Ctrl++ / Ctrl+-**, or **+** in the minimap) |
+| **Q E**, arrows | Previous / next room; or click a room under **ROOMS** |
+| **Ctrl+Ins / Ctrl+Del** | Add a room after this one / remove this room (also **Ctrl++ / Ctrl+-**, or **ADD** / **REMOVE**) |
 | **PgUp PgDn** | Start a new level from another original pyramid |
 | **Ctrl+Z / Ctrl+Y** | Undo / redo |
 | **Ctrl+S** | Save |
@@ -160,7 +177,7 @@ unsaved work that the last session left behind.
 | **H** | Reachability hints: list gems that walking, jumps and stairs may not reach |
 | **M** | Level map: every room side by side; **PgUp/PgDn** page through the game's own pyramids and **Enter** opens one as a copy |
 | **Ctrl+K** | Campaign panel |
-| **Esc** | Clear the selection, then leave the editor |
+| **Esc** | Clear the selection, then go back to the main menu (it never quits the game) |
 | **F5** | Test-play; **Esc** or **F5** returns, and clearing the pyramid or a Game Over also returns |
 
 With a gamepad, the stick or D-pad moves a cell cursor, **A** uses the tool, **B** erases, **X** changes
@@ -186,14 +203,14 @@ a campaign, share its `.kv1campaign` file together with its `.kv1level` files.
 The level browser (**Ctrl+O**) also lists the game's own pyramids (**GAME PYRAMID 01** onwards); opening one
 makes a copy to edit.
 
-Every row shows a schematic thumbnail of its level, made only from the level data: one pixel per cell, with
-diggable brick, solid wall, stairs and empty space in their own colours, and gems, mummies, knives and
-pickaxes, rotating doors and trap walls, and exit doors as small marks. Rooms sit side by side in room order.
-The list shows the thumbnail at one third of its size next to the name, with the game-accurate picture of the
-highlighted row on the right. **V** (**X** on a gamepad, or the button in the corner) switches to cards: a grid
-with the full-size schematic, the name and the room, gem and mummy counts. In cards the arrows move in both
-directions. The idea comes from the King's Valley II editor's stage thumbnails (`StageThumbnail`, same author);
-`LevelThumbnail` is written for this game's tile families and object kinds, with no copied code.
+The browser opens in cards: a grid of nine per page with a picture of each level, its name and its room, gem
+and mummy counts. The picture shows every room side by side, drawn with the game's own artwork (the play area,
+without the score lines) and reduced by averaging each block of pixels, so it stays sharp. The arrows move in
+both directions. **V** (**X** on a gamepad, or the button in the corner) switches to a list of names with the
+highlighted level at full size on the right. A level from another cartridge or disk, which cannot be drawn with
+this edition's artwork, falls back to the schematic `LevelThumbnail`: one pixel per cell with terrain families
+and objects in their own colours. The idea of stage thumbnails comes from the King's Valley II editor
+(`StageThumbnail`, same author); no code is copied.
 
 **CUSTOM LEVELS** in the startup menu opens the same browser in play mode: **Enter** plays the highlighted
 campaign, or a single level as a one-level game, and **Esc** returns to the menu. Leaving a game with **Esc**,

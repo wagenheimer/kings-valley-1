@@ -140,8 +140,26 @@ problema traz sala e célula, e o editor pula até ele.
 
 ## Usando o editor
 
-Abra com **LEVEL EDITOR** no menu inicial ou `--editor`. Ele começa numa cópia da pirâmide 01, ou no trabalho
-não salvo que a última sessão deixou.
+Abra com **LEVEL EDITOR** no menu principal (depois da logo da Konami e da tela título), no menu do **ESC**
+durante o jogo, ou com `--editor`. Ele começa no navegador de fases, então abrir uma fase gravada ou uma das
+pirâmides do jogo é a primeira escolha; ali, **ESC** edita uma cópia da pirâmide 01. Se a última sessão deixou
+trabalho não salvo, o editor reabre esse trabalho.
+
+A tela é uma área de trabalho organizada como a do editor do King's Valley II, num quadro de 480 × 300
+ampliado para a janela:
+
+- **Barra de ferramentas:** NEW, OPEN, SAVE, FROM GAME (o navegador já nas pirâmides do jogo), CAMPAIGN, UNDO
+  e REDO à esquerda; CHECK (próximo problema) e TEST à direita. Embaixo, o nome da fase com *UNSAVED CHANGES*
+  ou *SAVED*, e KEYS e BACK.
+- **Caixa de ferramentas (esquerda):** TERRAIN ou OBJECTS, a paleta de tiles em tamanho dobrado ou a lista de
+  objetos, e o modo: SELECT, BRUSH (PLACE para objetos), FILL e ERASE.
+- **Sala (centro):** a sala em tamanho nativo com GRID e MAP, e os problemas da fase abaixo dela.
+- **Inspetor (direita):** o objeto ou a porta selecionada com PREV/NEXT (variante ou destino), DIR e DELETE, ou
+  as contagens da fase; ROOMS com uma imagem clicável de cada sala, ADD e REMOVE; CLIPBOARD com COPY e PASTE;
+  CHECK com NEXT PROBLEM e REACH HINTS.
+- **Linha de status:** a última mensagem e a sala atual.
+
+Todo comando é um botão; as teclas abaixo continuam como atalhos.
 
 | Teclas | Ação |
 | --- | --- |
@@ -152,8 +170,8 @@ não salvo que a última sessão deixou.
 | **D**, **Shift+D** | Trocar a direção da porta selecionada |
 | **Del** | Excluir a seleção ou limpar a área selecionada |
 | **Ctrl+C / Ctrl+V** | Copiar a área (ou o objeto) selecionada / colar no ponto do mouse |
-| **Q E**, setas, minimapa | Sala anterior / próxima; clique numa sala em **ROOMS** |
-| **Ctrl+Ins / Ctrl+Del** | Adicionar sala depois desta / remover esta sala (também **Ctrl++ / Ctrl+-**, ou **+** no minimapa) |
+| **Q E**, setas | Sala anterior / próxima; ou clique numa sala em **ROOMS** |
+| **Ctrl+Ins / Ctrl+Del** | Adicionar sala depois desta / remover esta sala (também **Ctrl++ / Ctrl+-**, ou **ADD** / **REMOVE**) |
 | **PgUp PgDn** | Começar uma fase nova a partir de outra pirâmide original |
 | **Ctrl+Z / Ctrl+Y** | Desfazer / refazer |
 | **Ctrl+S** | Gravar |
@@ -163,7 +181,7 @@ não salvo que a última sessão deixou.
 | **H** | Dicas de alcance: lista gemas que andar, pular e escadas talvez não alcancem |
 | **M** | Mapa da fase: todas as salas lado a lado; **PgUp/PgDn** passam pelas pirâmides do próprio jogo e **Enter** abre uma como cópia |
 | **Ctrl+K** | Painel de campanha |
-| **Esc** | Limpa a seleção; depois sai do editor |
+| **Esc** | Limpa a seleção; depois volta ao menu principal (nunca fecha o jogo) |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
 
 Com controle (gamepad), o analógico ou o direcional move um cursor de célula, **A** usa a ferramenta, **B**
@@ -190,14 +208,14 @@ Para compartilhar uma campanha, mande o `.kv1campaign` junto com os arquivos `.k
 O navegador de fases (**Ctrl+O**) também lista as pirâmides do próprio jogo (**GAME PYRAMID 01** em diante);
 abrir uma cria uma cópia para editar.
 
-Cada linha mostra uma miniatura esquemática da fase, feita só com os dados da fase: um pixel por célula, com
-tijolo escavável, parede sólida, escadas e espaço vazio em cores próprias, e gemas, múmias, facas e picaretas,
-portas giratórias e paredes armadilha e portas de saída como pequenas marcas. As salas ficam lado a lado, na
-ordem das salas. A lista mostra a miniatura em um terço do tamanho ao lado do nome, com a imagem fiel ao jogo
-da linha destacada à direita. **V** (**X** no controle, ou o botão no canto) alterna para cartões: uma grade com
-o esquema em tamanho cheio, o nome e a contagem de salas, gemas e múmias. Nos cartões, as setas andam nas duas
-direções. A ideia vem das miniaturas de fase do editor do King's Valley II (`StageThumbnail`, do mesmo autor);
-`LevelThumbnail` foi escrito para as famílias de tiles e os tipos de objeto deste jogo, sem código copiado.
+O navegador abre em cartões: uma grade de nove por página com a imagem de cada fase, o nome e a contagem de
+salas, gemas e múmias. A imagem mostra todas as salas lado a lado, desenhadas com a arte do próprio jogo (a área
+de jogo, sem as linhas de pontuação) e reduzidas pela média de cada bloco de pixels, para ficar nítida. Nos
+cartões, as setas andam nas duas direções. **V** (**X** no controle, ou o botão no canto) alterna para uma lista
+de nomes com a fase destacada em tamanho real à direita. Uma fase de outro cartucho ou disco, que não pode ser
+desenhada com a arte desta edição, usa o esquema `LevelThumbnail`: um pixel por célula, com famílias de terreno
+e objetos em cores próprias. A ideia das miniaturas vem do editor do King's Valley II (`StageThumbnail`, do mesmo
+autor); nenhum código foi copiado.
 
 **CUSTOM LEVELS** no menu inicial abre o mesmo navegador no modo de jogo: **Enter** joga a campanha destacada,
 ou uma fase sozinha como jogo de uma fase, e **Esc** volta ao menu. Sair do jogo com **Esc**, terminar ou um
