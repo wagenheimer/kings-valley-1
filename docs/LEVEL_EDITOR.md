@@ -206,7 +206,8 @@ makes a copy to edit.
 
 The browser opens in cards: two large cards per row with a picture of the whole level, its name and its room,
 gem and mummy counts. The mouse wheel scrolls the cards or the list, and the scrollbar on the right can be
-clicked or dragged. The picture shows every room side by side, drawn with the game's own artwork (the play area,
+clicked or dragged. The pictures are drawn a second time at the window's own resolution, so they stay sharp
+in a large window instead of being enlarged from the 480 × 300 layout. The picture shows every room side by side, drawn with the game's own artwork (the play area,
 without the score lines) and reduced by averaging each block of pixels, so it stays sharp. The arrows move in
 both directions. **V** (**X** on a gamepad, or the button in the corner) switches to a list of names with the
 highlighted level (all its rooms) on the right. A level from another cartridge or disk, which cannot be drawn with

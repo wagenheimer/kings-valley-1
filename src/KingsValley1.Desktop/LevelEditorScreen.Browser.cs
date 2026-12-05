@@ -96,6 +96,7 @@ internal sealed partial class LevelEditorScreen
         _entries.Clear();
         foreach (var picture in _pictures.Values) picture?.Dispose();
         _pictures.Clear();
+        ClearSharpPictures();
         if (_playMode) { _playMode = false; ExitRequested?.Invoke(); }
     }
 
@@ -316,24 +317,12 @@ internal sealed partial class LevelEditorScreen
     private Texture2D? ArtThumbnail(CustomLevel? level, int maxWidth, int maxHeight)
     {
         if (level == null || !Compatible(level)) return null;
-        try
-        {
-            const int top = 8, rows = 168;
-            var native = LevelConverter.ToNative(Drawable(level));
-            int width = 256 * level.Rooms;
-            var full = new Color[width * rows];
-            for (int room = 0; room < level.Rooms; room++)
-            {
-                var pixels = Palette(_session.StagePreviewIndices(native, level.TemplatePyramid, room));
-                for (int y = 0; y < rows; y++) Array.Copy(pixels, (y + top) * 256, full, y * width + room * 256, 256);
-            }
-            float scale = Math.Min(maxWidth / (float)width, maxHeight / (float)rows);
-            int w = Math.Max(1, (int)(width * scale)), h = Math.Max(1, (int)(rows * scale));
-            var texture = new Texture2D(_device, w, h);
-            texture.SetData(Downscale(full, width, rows, w, h));
-            return texture;
-        }
-        catch (InvalidDataException) { return null; }
+        if (Art(level) is not { } art) return null;
+        float scale = Math.Min(maxWidth / (float)art.Width, maxHeight / (float)art.Height);
+        int w = Math.Max(1, (int)(art.Width * scale)), h = Math.Max(1, (int)(art.Height * scale));
+        var texture = new Texture2D(_device, w, h);
+        texture.SetData(Downscale(art.Pixels, art.Width, art.Height, w, h));
+        return texture;
     }
 
     /// <summary>Box-filter reduction: each target pixel is the average of the source pixels it covers.</summary>
@@ -429,7 +418,10 @@ internal sealed partial class LevelEditorScreen
             var picture = new Rectangle(card.X + 4, card.Y + 4, ThumbWidth, ThumbHeight);
             batch.Draw(_font.Pixel, picture, Color.Black);
             if (entry.Thumbnail is { } thumbnail)
+            {
                 batch.Draw(thumbnail, new Vector2(picture.X + (picture.Width - thumbnail.Width) / 2, picture.Y + (picture.Height - thumbnail.Height) / 2), Color.White);
+                QueueSharp(entry.Level, picture);
+            }
             else if (row.Kind == RowKind.NewCampaign)
                 foreach (var (line, i) in new[] { "A CAMPAIGN IS A SEQUENCE OF", "YOUR SAVED LEVELS, PLAYED ONE", "AFTER THE OTHER AS ONE GAME" }.Select((l, i) => (l, i)))
                     _font.DrawCentered(batch, line, picture.Center.X, picture.Y + 26 + i * 11, Dim);
@@ -447,7 +439,11 @@ internal sealed partial class LevelEditorScreen
     {
         Outline(batch, new Rectangle(x - 1, y - 1, 258, 194), PanelBorder);
         var entry = Entry(row);
-        if (DetailPicture(row, entry) is { } picture) batch.Draw(picture, new Rectangle(x, y, 256, 192), Color.White);
+        if (DetailPicture(row, entry) is { } picture)
+        {
+            batch.Draw(picture, new Vector2(x + (256 - picture.Width) / 2, y + (192 - picture.Height) / 2), Color.White);
+            QueueSharp(entry.Level, new Rectangle(x, y, 256, 192));
+        }
         else if (row.Kind != RowKind.NewCampaign)
             _font.DrawCentered(batch, entry.Level == null ? "CANNOT READ" : "OTHER CARTRIDGE", x + 128, y + 92, ErrorColor);
         y += 197;

@@ -211,7 +211,8 @@ abrir uma cria uma cópia para editar.
 
 O navegador abre em cartões: dois cartões grandes por linha com a imagem da fase inteira, o nome e a contagem de
 salas, gemas e múmias. A roda do mouse rola os cartões ou a lista, e a barra de rolagem à direita aceita clique e
-arraste. A imagem mostra todas as salas lado a lado, desenhadas com a arte do próprio jogo (a área
+arraste. As imagens são desenhadas de novo na resolução da própria janela, então continuam nítidas numa janela
+grande em vez de ampliadas do layout de 480 × 300. A imagem mostra todas as salas lado a lado, desenhadas com a arte do próprio jogo (a área
 de jogo, sem as linhas de pontuação) e reduzidas pela média de cada bloco de pixels, para ficar nítida. Nos
 cartões, as setas andam nas duas direções. **V** (**X** no controle, ou o botão no canto) alterna para uma lista
 de nomes com a fase destacada (todas as salas) à direita. Uma fase de outro cartucho ou disco, que não pode ser

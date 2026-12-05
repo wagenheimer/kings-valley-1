@@ -152,11 +152,24 @@ internal sealed partial class RoomViewerGame
         if (_editorSmoke == null || _smokeCapture == null) return;
         Directory.CreateDirectory(_editorSmoke);
         string path = Path.Combine(_editorSmoke, _smokeCapture + ".bmp");
-        if (editorView && _editorScreen != null) _editorScreen.SaveFrame(path);
+        if (editorView && _editorScreen != null)
+        {
+            _editorScreen.SaveFrame(path);
+            if (_smokeCapture.Contains("browser")) SaveWindowFrame(Path.Combine(_editorSmoke, _smokeCapture + "-window.bmp"));
+        }
         else if (!editorView && _sceneTarget != null) WriteGpuFrame(path);
         else return;
         Log("Captured " + Path.GetFileName(path));
         _smokeCapture = null;
+    }
+
+    /// <summary>The whole window as presented, including the pictures drawn at window resolution.</summary>
+    private void SaveWindowFrame(string path)
+    {
+        int width = GraphicsDevice.PresentationParameters.BackBufferWidth, height = GraphicsDevice.PresentationParameters.BackBufferHeight;
+        var pixels = new Color[width * height];
+        GraphicsDevice.GetBackBufferData(pixels);
+        WriteBmp(path, pixels, width, height);
     }
 
     /// <summary>The smoke run keeps its levels and recovery copy in its own folder, never the player's.</summary>

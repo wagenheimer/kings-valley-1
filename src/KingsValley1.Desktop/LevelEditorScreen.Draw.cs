@@ -37,6 +37,7 @@ internal sealed partial class LevelEditorScreen
         _device.SetRenderTarget(_target);
         _device.Clear(Color.Black);
         _panelHits.Clear();
+        _sharpQueue.Clear();
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         batch.Draw(_canvas, Canvas, Color.White);
         DrawOverlays(batch);
@@ -53,6 +54,7 @@ internal sealed partial class LevelEditorScreen
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
         batch.Draw(_target, _screen, Color.White);
         batch.End();
+        DrawSharpPictures(batch);
     }
 
     /// <summary>Writes the last drawn editor frame (logical resolution) as a BMP, for smoke evidence.</summary>
