@@ -233,7 +233,31 @@ internal sealed partial class LevelEditorScreen
             if (y + lines.Count * 9 > bottom) break;
             foreach (string line in lines) { _font.DrawString(batch, line, 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor); y += 9; }
         }
-        _font.DrawString(batch, "F1 KEYS  F5 TEST  CTRL+S SAVE  CTRL+Z UNDO  ESC MENU", 4, LogicalHeight - 9, Dim);
+        DrawCommandBar(batch, LogicalHeight - 11);
+    }
+
+    /// <summary>The bottom line: clickable buttons for what otherwise needs a shortcut, so loading a level is visible.</summary>
+    private void DrawCommandBar(SpriteBatch batch, int y)
+    {
+        var commands = new (string Label, Action Click)[]
+        {
+            ("LEVELS", OpenBrowser),
+            ("SAVE", Save),
+            ("NEW", () => Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); })),
+            ("MAP", OpenMap),
+            ("TEST", RequestTest),
+            ("KEYS", () => _help = !_help),
+            ("MENU", LeaveEditor),
+        };
+        int x = 4;
+        foreach (var (label, click) in commands)
+        {
+            var area = new Rectangle(x, y, PixelFont.MeasureWidth(label) + 7, 10);
+            Box(batch, area);
+            _font.DrawString(batch, label, area.X + 4, area.Y + 2, label == "LEVELS" ? Accent : Color.White);
+            _panelHits.Add((area, click));
+            x = area.Right + 3;
+        }
     }
 
     private void DrawHelp(SpriteBatch batch)

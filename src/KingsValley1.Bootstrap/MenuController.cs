@@ -193,8 +193,7 @@ public sealed class StartupMenuController
             SelectedIndex = 0;
             return MenuAction.None;
         }
-        if (Phase is StartupPhase.NeedsRom or StartupPhase.Ready or StartupPhase.Error)
-            return MenuAction.Quit;
+        // ESC never closes the game: only QUIT (or closing the window) does.
         return MenuAction.None;
     }
 }

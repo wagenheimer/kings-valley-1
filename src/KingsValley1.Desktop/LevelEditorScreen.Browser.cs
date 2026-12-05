@@ -51,6 +51,13 @@ internal sealed partial class LevelEditorScreen
         Say("Pick a level or campaign to play. ENTER plays, ESC returns to the menu.");
     }
 
+    /// <summary>Shows the browser in edit mode, the editor's starting point: saved levels, the game's pyramids and new ones.</summary>
+    public void OpenEditBrowser()
+    {
+        OpenBrowser();
+        Say("Pick a level to edit: yours, a GAME PYRAMID (opens a copy) or a new one. ESC edits pyramid 01.");
+    }
+
     private void OpenBrowser()
     {
         var rows = new List<BrowserRow>();

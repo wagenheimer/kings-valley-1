@@ -49,10 +49,14 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _editor = new LevelEditor(FromPyramid(0));
         _target = new RenderTarget2D(device, LogicalWidth, LogicalHeight);
         _canvas = new Texture2D(device, 256, 192);
-        if (!TryRestoreRecovery()) Say("Opened pyramid 01 as a new level. F1 shows the keys, CTRL+O the levels.");
+        RestoredRecovery = TryRestoreRecovery();
+        if (!RestoredRecovery) Say("Opened pyramid 01 as a new level. F1 shows the keys, CTRL+O the levels.");
     }
 
     public LevelEditor Editor => _editor;
+
+    /// <summary>True when the editor reopened unsaved work from the last session instead of a fresh copy.</summary>
+    public bool RestoredRecovery { get; }
     public string? Path => _path;
 
     private LevelEdition Edition => _session.IsExpanded ? LevelEdition.Expanded : LevelEdition.Cartridge;
@@ -149,9 +153,11 @@ internal sealed partial class LevelEditorScreen : IDisposable
         {
             if (_help) _help = false;
             else if (_editor.SelectionArea != null || _editor.SelectedObject != null || _editor.SelectedDoor != null) _editor.ClearSelection();
-            else Guard("leave the editor", () => { _store.ClearRecovery(); ExitRequested?.Invoke(); });
+            else LeaveEditor();
         }
     }
+
+    private void LeaveEditor() => Guard("leave the editor", () => { _store.ClearRecovery(); ExitRequested?.Invoke(); });
 
     private void HandleMouse(MouseState mouse)
     {

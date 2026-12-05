@@ -939,6 +939,8 @@ internal sealed partial class RoomViewerGame : Game
             _editorScreen.TestRequested += StartTest;
             _editorScreen.PlayRequested += StartCustomPlay;
             _editorScreen.ExitRequested += CloseEditor;
+            // Start on the level list, so opening an existing level is the first thing on screen.
+            if (_editorSmoke == null && !_editorScreen.RestoredRecovery) _editorScreen.OpenEditBrowser();
         }
         _editorScreen.ResyncInput();
         Window.Title = $"King's Valley I - LEVEL EDITOR | {session.EditionName}";

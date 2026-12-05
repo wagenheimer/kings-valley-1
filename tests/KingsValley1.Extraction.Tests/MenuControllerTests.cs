@@ -34,6 +34,9 @@ public sealed class MenuControllerTests : IDisposable
         Assert.Equal(MenuAction.Play, menu.Activate());
         menu.Move(1);
         Assert.Equal(MenuAction.OpenLevelEditor, menu.Activate());
+        Assert.Equal(MenuAction.None, menu.Back());
+        Assert.Equal(StartupPhase.Ready, menu.Phase);
+        Assert.Equal(MenuAction.None, new StartupMenuController().Back());
     }
 
     [Fact]
