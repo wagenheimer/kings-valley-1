@@ -41,7 +41,8 @@ internal static class MenuRenderer
     {
         var items = menu.Items(prefs, slots, canSave, switchEditionLabel);
         var bounds = new Rectangle[items.Count];
-        int step = menu.Phase == SystemMenuPhase.Main ? 11 : 12;
+        // The main list tightens to 10 px rows once it holds more than 12 items, so it stays inside the panel.
+        int step = menu.Phase == SystemMenuPhase.Main ? (items.Count > 12 ? 10 : 11) : 12;
         int startY = menu.Phase switch
         {
             SystemMenuPhase.Main => 42,
@@ -134,7 +135,7 @@ internal static class MenuRenderer
         {
             DrawGuideLines(batch, font, 46);
         }
-        else if (menu.Phase is SystemMenuPhase.ConfirmRestart or SystemMenuPhase.ConfirmSwitchEdition or SystemMenuPhase.ConfirmRomSetup or SystemMenuPhase.ConfirmQuit)
+        else if (menu.IsConfirming)
         {
             font.DrawCentered(batch, menu.ConfirmPrompt, 128, 74, TextColor);
         }

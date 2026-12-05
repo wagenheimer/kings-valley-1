@@ -2,7 +2,7 @@ namespace KingsValley1.Bootstrap;
 
 public enum StartupPhase { NeedsRom, Extracting, Error, Ready, Guide }
 
-public enum SystemMenuPhase { Closed, Main, SaveSlots, LoadSlots, ConfirmRestart, ConfirmSwitchEdition, ConfirmRomSetup, ConfirmQuit, Guide }
+public enum SystemMenuPhase { Closed, Main, SaveSlots, LoadSlots, ConfirmRestart, ConfirmSwitchEdition, ConfirmRomSetup, ConfirmQuit, ConfirmLevelEditor, Guide }
 
 public enum MenuAction
 {
@@ -205,18 +205,21 @@ public sealed class SystemMenuController
     public int SelectedIndex { get; private set; }
     public int SelectedSaveSlot { get; private set; } = 1;
     public bool IsOpen => Phase != SystemMenuPhase.Closed;
+    public bool IsConfirming => Phase is SystemMenuPhase.ConfirmRestart or SystemMenuPhase.ConfirmSwitchEdition
+        or SystemMenuPhase.ConfirmRomSetup or SystemMenuPhase.ConfirmQuit or SystemMenuPhase.ConfirmLevelEditor;
 
     public IReadOnlyList<MenuItem> Items(UserPreferences prefs, SaveStateSummary[]? slots = null, bool canSave = true, string? switchEditionLabel = null) => Phase switch
     {
         SystemMenuPhase.Main => BuildMainItems(prefs, switchEditionLabel),
         SystemMenuPhase.SaveSlots or SystemMenuPhase.LoadSlots => BuildSaveStateItems(slots),
-        SystemMenuPhase.ConfirmRestart or SystemMenuPhase.ConfirmSwitchEdition or SystemMenuPhase.ConfirmRomSetup or SystemMenuPhase.ConfirmQuit =>
+        SystemMenuPhase.ConfirmRestart or SystemMenuPhase.ConfirmSwitchEdition or SystemMenuPhase.ConfirmRomSetup or SystemMenuPhase.ConfirmQuit or SystemMenuPhase.ConfirmLevelEditor =>
         [
             new("CONFIRM", Phase switch
             {
                 SystemMenuPhase.ConfirmRestart => MenuAction.RestartGame,
                 SystemMenuPhase.ConfirmSwitchEdition => MenuAction.SwitchEdition,
                 SystemMenuPhase.ConfirmRomSetup => MenuAction.OpenRomSetup,
+                SystemMenuPhase.ConfirmLevelEditor => MenuAction.OpenLevelEditor,
                 _ => MenuAction.Quit
             }),
             new("CANCEL", MenuAction.None)
@@ -240,6 +243,7 @@ public sealed class SystemMenuController
         };
         if (!string.IsNullOrEmpty(switchEditionLabel))
             list.Add(new(switchEditionLabel, MenuAction.SwitchEdition));
+        list.Add(new("LEVEL EDITOR", MenuAction.OpenLevelEditor));
         list.Add(new("ROM SETUP", MenuAction.OpenRomSetup));
         list.Add(new("ROM GUIDE & CONTROLS", MenuAction.None));
         list.Add(new("QUIT", MenuAction.Quit));
@@ -264,6 +268,7 @@ public sealed class SystemMenuController
         SystemMenuPhase.ConfirmSwitchEdition => "SWITCH EDITION & LEAVE RUN?",
         SystemMenuPhase.ConfirmRomSetup => "LEAVE RUN FOR ROM SETUP?",
         SystemMenuPhase.ConfirmQuit => "QUIT KING'S VALLEY I?",
+        SystemMenuPhase.ConfirmLevelEditor => "LEAVE RUN FOR LEVEL EDITOR?",
         _ => ""
     };
 
@@ -338,6 +343,10 @@ public sealed class SystemMenuController
                     Phase = SystemMenuPhase.ConfirmRomSetup;
                     SelectedIndex = 1;
                     return MenuAction.None;
+                case MenuAction.OpenLevelEditor:
+                    Phase = SystemMenuPhase.ConfirmLevelEditor;
+                    SelectedIndex = 1;
+                    return MenuAction.None;
                 case MenuAction.Quit:
                     Phase = SystemMenuPhase.ConfirmQuit;
                     SelectedIndex = 1;
@@ -383,7 +392,7 @@ public sealed class SystemMenuController
             SelectedIndex = 0;
             return MenuAction.None;
         }
-        if (Phase is SystemMenuPhase.ConfirmRestart or SystemMenuPhase.ConfirmSwitchEdition or SystemMenuPhase.ConfirmRomSetup or SystemMenuPhase.ConfirmQuit)
+        if (IsConfirming)
         {
             if (item.Label == "CANCEL")
             {

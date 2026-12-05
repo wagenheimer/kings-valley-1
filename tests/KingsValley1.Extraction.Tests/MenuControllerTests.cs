@@ -58,11 +58,38 @@ public sealed class MenuControllerTests : IDisposable
         Assert.Equal(MenuAction.None, menu.Activate(prefs));
         Assert.Equal(SystemMenuPhase.Main, menu.Phase);
 
-        menu.Hover(10, pointerMoved: true, prefs);
+        menu.Hover(11, pointerMoved: true, prefs);
         Assert.Equal(MenuAction.None, menu.Activate(prefs));
         Assert.Equal(SystemMenuPhase.ConfirmQuit, menu.Phase);
         menu.Move(-1, prefs);
         Assert.Equal(MenuAction.Quit, menu.Activate(prefs));
+        Assert.False(menu.IsOpen);
+    }
+
+    [Fact]
+    public void SystemMenuOpensTheLevelEditorAfterConfirmation()
+    {
+        var menu = new SystemMenuController();
+        var prefs = new UserPreferences();
+        menu.Open();
+        var items = menu.Items(prefs);
+        int editor = items.ToList().FindIndex(i => i.Action == MenuAction.OpenLevelEditor);
+        Assert.Equal("LEVEL EDITOR", items[editor].Label);
+        Assert.Equal(MenuAction.Quit, items[^1].Action);
+
+        menu.Hover(editor, pointerMoved: true, prefs);
+        Assert.Equal(MenuAction.None, menu.Activate(prefs));
+        Assert.Equal(SystemMenuPhase.ConfirmLevelEditor, menu.Phase);
+        Assert.True(menu.IsConfirming);
+        Assert.Equal("LEAVE RUN FOR LEVEL EDITOR?", menu.ConfirmPrompt);
+        Assert.Equal(1, menu.SelectedIndex);
+        Assert.Equal(MenuAction.None, menu.Activate(prefs));
+        Assert.Equal(SystemMenuPhase.Main, menu.Phase);
+
+        menu.Hover(editor, pointerMoved: true, prefs);
+        menu.Activate(prefs);
+        menu.Move(-1, prefs);
+        Assert.Equal(MenuAction.OpenLevelEditor, menu.Activate(prefs));
         Assert.False(menu.IsOpen);
     }
 

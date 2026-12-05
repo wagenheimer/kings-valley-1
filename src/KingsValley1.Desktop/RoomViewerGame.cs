@@ -356,6 +356,37 @@ internal sealed partial class RoomViewerGame : Game
         }
     }
 
+    /// <summary>After the logo and the title, the main menu chooses between playing, the editor and custom levels.</summary>
+    private void ShowMainMenu()
+    {
+        _titlePhase = TitlePhase.None;
+        _lab = false;
+        _inStartup = true;
+        _startupMenu!.CompleteExtraction(_session?.EditionName ?? "");
+        Window.Title = "King's Valley I";
+    }
+
+    /// <summary>PLAY from the main menu: the start jingle and wipe, then the first pyramid.</summary>
+    private void BeginStartingFromMenu()
+    {
+        if (_session == null) return;
+        if (_session.HasTitleScreen)
+        {
+            _lab = false;
+            _titlePhase = TitlePhase.Starting;
+            _titleFrames = 0;
+            _titleSelection = 0;
+            _audio?.Play(20, resumeAfterMusic: true);
+            Refresh();
+            return;
+        }
+        _titlePhase = TitlePhase.None;
+        _lab = true;
+        _session.StartPlayerLab(0, enterThroughDoor: true);
+        DispatchAudio();
+        Refresh();
+    }
+
     private void StartTitleSequence()
     {
         if (_session == null) return;
@@ -417,7 +448,7 @@ internal sealed partial class RoomViewerGame : Game
             case MenuAction.Play when _session != null:
                 _inStartup = false;
                 _systemMenu.Close();
-                StartTitleSequence();
+                BeginStartingFromMenu();
                 break;
             case MenuAction.OpenLevelEditor when _session != null:
                 _inStartup = false;
@@ -574,6 +605,11 @@ internal sealed partial class RoomViewerGame : Game
                     ActivateEdition(other);
                 }
                 break;
+            case MenuAction.OpenLevelEditor when _session != null:
+                _audio?.Play(0);
+                _inStartup = false;
+                OpenEditor();
+                break;
             case MenuAction.OpenRomSetup:
                 _audio?.Play(0);
                 RefreshEditions();
@@ -671,7 +707,14 @@ internal sealed partial class RoomViewerGame : Game
                         else if (nx is >= 88 and <= 168 && ny is >= 148 and <= 161) { _titleSelection = 1; }
                     }
                 }
-                if (advance && !(_session.IsExpanded && _titleSelection == 1))
+                if (advance && _startupMenu != null)
+                {
+                    // The expanded disk's second title option is its editor: open ours.
+                    if (_session.IsExpanded && _titleSelection == 1) OpenEditor();
+                    else ShowMainMenu();
+                    dirty = true;
+                }
+                else if (advance && !(_session.IsExpanded && _titleSelection == 1))
                 {
                     _titlePhase = TitlePhase.Starting;
                     _titleFrames = 0;
