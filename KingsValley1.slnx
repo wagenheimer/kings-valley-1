@@ -7,9 +7,11 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/KingsValley1.Bootstrap/KingsValley1.Bootstrap.csproj" />
+    <Project Path="src/KingsValley1.Editor/KingsValley1.Editor.csproj" />
     <Project Path="src/KingsValley1.Extraction/KingsValley1.Extraction.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/KingsValley1.Editor.Tests/KingsValley1.Editor.Tests.csproj" />
     <Project Path="tests/KingsValley1.Extraction.Tests/KingsValley1.Extraction.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

@@ -9,7 +9,7 @@ bool automatic = args.Length == 0 || args[0].StartsWith("--", StringComparison.O
 if (args.Contains("--help"))
 {
     Console.WriteLine("King's Valley I: launch without arguments to select your cartridge and prepare content automatically.");
-    Console.WriteLine("Options: --rom <ROM or ZIP> --cache-root <private directory> --select-rom --setup-only --no-report");
+    Console.WriteLine("Options: --rom <ROM or ZIP> --cache-root <private directory> --select-rom --setup-only --no-report --editor");
     Console.WriteLine("Research mode: <raw ROM> <verified room capture directory> [--player-lab | <diagnostic> <new evidence directory>]");
     return 0;
 }
@@ -19,7 +19,8 @@ if (automatic)
     {
         string? selected = null;
         string root = FirstRunCache.DefaultRoot;
-        bool forceSelect = false, setupOnly = false, showMenu = false, openReport = true;
+        bool forceSelect = false, setupOnly = false, showMenu = false, openReport = true, startEditor = false;
+        string? editorSmoke = null;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -30,6 +31,8 @@ if (automatic)
                 case "--setup-only": setupOnly = true; break;
                 case "--menu": showMenu = true; break;
                 case "--no-report": openReport = false; break;
+                case "--editor": startEditor = true; break;
+                case "--editor-smoke" when i + 1 < args.Length: startEditor = true; openReport = false; editorSmoke = Path.GetFullPath(args[++i]); break;
                 default: throw new ArgumentException("Unknown or incomplete option: " + args[i]);
             }
         }
@@ -66,7 +69,7 @@ if (automatic)
         }
         var cached = cache.Prepare(source);
         var session = new RoomViewerSession(source, Path.Combine(cached.GenerationDirectory, "Rooms"));
-        using var game = new RoomViewerGame(session, null, startLab: true, audioPath: Path.Combine(cached.GenerationDirectory, "Audio", "native.msxaudio"), cache: cache, cacheRoot: root, showStartupMenu: showMenu, openReport: openReport);
+        using var game = new RoomViewerGame(session, null, startLab: true, audioPath: Path.Combine(cached.GenerationDirectory, "Audio", "native.msxaudio"), cache: cache, cacheRoot: root, showStartupMenu: showMenu, openReport: openReport, startEditor: startEditor, editorSmoke: editorSmoke);
         game.Run();
         return 0;
     }

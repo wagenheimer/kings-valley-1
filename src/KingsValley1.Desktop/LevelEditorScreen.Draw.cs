@@ -1,0 +1,268 @@
+using KingsValley1.Editor;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Wagenheimer.MsxGraphics.Video;
+
+namespace KingsValley1.Desktop;
+
+internal sealed partial class LevelEditorScreen
+{
+    private static readonly Color PanelFill = new(16, 16, 40), PanelBorder = new(70, 70, 140), Accent = new(255, 220, 80),
+        Dim = new(150, 150, 170), ErrorColor = new(255, 80, 80), WarningColor = new(255, 170, 60), GridColor = new(255, 255, 255, 28);
+
+    private readonly GraphicsDevice _device;
+    private readonly PixelFont _font;
+    private readonly Func<int, Texture2D?> _mummyTexture;
+    private readonly RenderTarget2D _target;
+    private readonly Texture2D _canvas;
+    private readonly Dictionary<int, Texture2D> _tileTextures = [];
+    private readonly List<(Rectangle Area, Action Click)> _panelHits = [];
+    private CustomLevel? _canvasLevel;
+    private int _canvasRoom = -1;
+    private bool _help;
+    private Point? _flash;
+
+    /// <summary>Test-play enters through the lowest used slot, as the gameplay lab does.</summary>
+    private int? EntrySlot => _editor.Level.Doors.IsEmpty ? null : _editor.Level.Doors.Min(d => d.Slot);
+
+    private void ClickPanel(Point logical)
+    {
+        foreach (var (area, click) in _panelHits)
+            if (area.Contains(logical)) { click(); return; }
+    }
+
+    public void Draw(SpriteBatch batch)
+    {
+        RefreshCanvas();
+        _device.SetRenderTarget(_target);
+        _device.Clear(Color.Black);
+        _panelHits.Clear();
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        DrawTitle(batch);
+        batch.Draw(_canvas, Canvas, Color.White);
+        DrawOverlays(batch);
+        DrawPanel(batch);
+        DrawFooter(batch);
+        if (_help) DrawHelp(batch);
+        batch.End();
+        _device.SetRenderTarget(null);
+        _device.Clear(Color.Black);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+        batch.Draw(_target, new Rectangle(_offset.X, _offset.Y, LogicalWidth * _scale, LogicalHeight * _scale), Color.White);
+        batch.End();
+    }
+
+    /// <summary>Writes the last drawn editor frame (logical resolution) as a BMP, for smoke evidence.</summary>
+    public void SaveFrame(string path)
+    {
+        var pixels = new Color[LogicalWidth * LogicalHeight];
+        _target.GetData(pixels);
+        RoomViewerGame.WriteBmp(path, pixels, LogicalWidth, LogicalHeight);
+    }
+
+    private void RefreshCanvas()
+    {
+        var level = _editor.Level;
+        if (ReferenceEquals(level, _canvasLevel) && _canvasRoom == _editor.Room) return;
+        _canvas.SetData(Palette(_session.StagePreviewIndices(LevelConverter.ToNative(Drawable(level)), level.TemplatePyramid, _editor.Room)));
+        _canvasLevel = level;
+        _canvasRoom = _editor.Room;
+    }
+
+    /// <summary>The game's assembler refuses broken stairs; draw what it can and let validation explain the rest.</summary>
+    private static CustomLevel Drawable(CustomLevel level)
+    {
+        if (LevelValidator.TryAssemble(level)) return level;
+        var withoutStairs = level with { Objects = [.. level.Objects.Where(o => o.Kind != ObjectKinds.Stair)] };
+        return LevelValidator.TryAssemble(withoutStairs) ? withoutStairs : level with { Objects = [] };
+    }
+
+    private static Color[] Palette(byte[] indices, bool transparent = false) => indices.Select(i =>
+    {
+        if (transparent && i == 0) return Color.Transparent;
+        var c = Tms9918.Palette[i];
+        return new Color(c.R, c.G, c.B);
+    }).ToArray();
+
+    private Texture2D TileTexture(int mapId)
+    {
+        if (_tileTextures.TryGetValue(mapId, out var texture)) return texture;
+        texture = new Texture2D(_device, 8, 8);
+        texture.SetData(Palette(_session.TileIndices(_editor.Level.TemplatePyramid, mapId)));
+        return _tileTextures[mapId] = texture;
+    }
+
+    private void DrawTitle(SpriteBatch batch)
+    {
+        var level = _editor.Level;
+        string title = $"{level.Name}{(_editor.IsDirty ? " - UNSAVED" : "")}";
+        _font.DrawString(batch, Fit(title, 34), 4, 4, Color.White);
+        string room = $"ROOM {_editor.Room + 1}/{level.Rooms}  PYR {level.TemplatePyramid + 1:00}";
+        _font.DrawString(batch, room, LogicalWidth - 4 - PixelFont.MeasureWidth(room), 4, Dim);
+    }
+
+    private void DrawOverlays(SpriteBatch batch)
+    {
+        var level = _editor.Level;
+        if (_grid)
+            for (int i = 1; i < 32; i++)
+            {
+                batch.Draw(_font.Pixel, new Rectangle(Canvas.X + i * 8, Canvas.Y + 8, 1, 176), GridColor);
+                if (i < 23) batch.Draw(_font.Pixel, new Rectangle(Canvas.X, Canvas.Y + i * 8, 256, 1), GridColor);
+            }
+        foreach (var o in level.Objects.Where(o => o.Room == _editor.Room && o.Kind == ObjectKinds.Mummy))
+            if (_mummyTexture(o.Variant) is { } mummy)
+                batch.Draw(mummy, new Rectangle(Canvas.X + o.X, Canvas.Y + o.Y, 16, 16), Color.White);
+        foreach (var door in level.Doors.Where(d => d.Room == _editor.Room))
+        {
+            var area = CellRect(door.Left, door.Top, LevelDoor.Width, LevelDoor.Height);
+            Outline(batch, area, new Color(120, 200, 255));
+            _font.DrawString(batch, door.Slot == EntrySlot ? "IN" : $"{door.Slot + 1}", area.X + 2, area.Y + 2, new Color(120, 200, 255));
+            _font.DrawString(batch, $">{door.Destination:00}", area.X + 2, area.Y + 12, new Color(120, 200, 255));
+        }
+        foreach (var issue in _issues.Where(i => i.Room == _editor.Room && (i.CellX, i.CellY) != (0, 0)))
+            Outline(batch, CellRect(issue.CellX, issue.CellY, 1, 1), issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
+        if (_editor.SelectedObject is { } index && index < level.Objects.Length)
+            foreach (var (x, y) in LevelEditor.Footprint(level.Objects[index])) Outline(batch, CellRect(x, y, 1, 1), Accent);
+        if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } selected)
+            Outline(batch, CellRect(selected.Left, selected.Top, LevelDoor.Width, LevelDoor.Height), Accent);
+        if (_flash is { } flash) Outline(batch, CellRect(flash.X - 1, flash.Y - 1, 3, 3), ErrorColor);
+        if (_hover is { } hover) Outline(batch, CellRect(hover.X, hover.Y, 1, 1), Color.White);
+        Outline(batch, new Rectangle(Canvas.X - 1, Canvas.Y - 1, Canvas.Width + 2, Canvas.Height + 2), PanelBorder);
+    }
+
+    private void DrawPanel(SpriteBatch batch)
+    {
+        int x = PanelOrigin.X, y = PanelOrigin.Y;
+        Box(batch, new Rectangle(x, y - 1, LogicalWidth - x - 4, Canvas.Height + 2));
+        x += 3; y += 3;
+        _font.DrawString(batch, "TOOLS", x, y, Dim); y += 10;
+        foreach (var (tool, label) in new[] { (EditorTool.Paint, "1 PAINT"), (EditorTool.Erase, "2 ERASE"), (EditorTool.Place, "3 PLACE"), (EditorTool.Select, "4 SELECT") })
+        {
+            var t = tool;
+            Row(batch, x, y, label, _editor.Tool == tool, () => SetTool(t));
+            y += 10;
+        }
+        y += 4;
+        if (_editor.Tool == EditorTool.Place)
+        {
+            _font.DrawString(batch, "OBJECTS", x, y, Dim); y += 10;
+            foreach (string kind in _editor.PlaceableKinds)
+            {
+                string k = kind;
+                Row(batch, x, y, KindLabel(kind), _editor.PlaceKind == kind, () => _editor.PlaceKind = k);
+                y += 10;
+            }
+        }
+        else
+        {
+            _font.DrawString(batch, "TILES", x, y, Dim); y += 10;
+            for (int i = 0; i < _palette.Count; i++)
+            {
+                int id = _palette[i];
+                var area = new Rectangle(x + i % 6 * 11, y + i / 6 * 11, 10, 10);
+                batch.Draw(TileTexture(id), new Rectangle(area.X + 1, area.Y + 1, 8, 8), Color.White);
+                if (_editor.PaintTile == id) Outline(batch, area, Accent);
+                _panelHits.Add((area, () => { _editor.PaintTile = (byte)id; _editor.Tool = EditorTool.Paint; }));
+            }
+            y += (_palette.Count + 5) / 6 * 11 + 2;
+            _font.DrawString(batch, $"TILE {_editor.PaintTile:X2}", x, y, Dim); y += 10;
+        }
+        y = Math.Max(y + 4, PanelOrigin.Y + 150);
+        DrawSelection(batch, x, y);
+    }
+
+    private void DrawSelection(SpriteBatch batch, int x, int y)
+    {
+        var level = _editor.Level;
+        if (_editor.SelectedObject is { } index && index < level.Objects.Length)
+        {
+            var o = level.Objects[index];
+            _font.DrawString(batch, KindLabel(o.Kind), x, y, Accent);
+            _font.DrawString(batch, LevelEditor.DescribeVariant(o.Kind, o.Variant), x, y + 10, Color.White);
+            _font.DrawString(batch, ", . CHANGE", x, y + 20, Dim);
+        }
+        else if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } door)
+        {
+            _font.DrawString(batch, slot == EntrySlot ? "ENTRY DOOR" : $"EXIT DOOR {slot + 1}", x, y, Accent);
+            _font.DrawString(batch, $"TO PYRAMID {door.Destination:00}", x, y + 10, Color.White);
+            _font.DrawString(batch, ", . CHANGE", x, y + 20, Dim);
+        }
+    }
+
+    private void DrawFooter(SpriteBatch batch)
+    {
+        int y = Canvas.Bottom + 4;
+        _font.DrawString(batch, Fit(_message, 56), 4, y, Color.White);
+        y += 10;
+        int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
+        string summary = _issues.Count == 0 ? "READY TO TEST: F5" : $"{errors} ERROR(S)  {warnings} WARNING(S)  N: NEXT";
+        _font.DrawString(batch, summary, 4, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
+        y += 10;
+        foreach (var issue in _issues.Take(4))
+        {
+            _font.DrawString(batch, Fit($"R{issue.Room + 1} {issue.Message}", 56), 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
+            y += 9;
+        }
+        _font.DrawString(batch, "F1 KEYS  F5 TEST  CTRL+S SAVE  CTRL+Z UNDO  ESC MENU", 4, LogicalHeight - 9, Dim);
+    }
+
+    private void DrawHelp(SpriteBatch batch)
+    {
+        string[] lines =
+        [
+            "LEVEL EDITOR KEYS", "",
+            "1-4        PAINT ERASE PLACE SELECT",
+            "MOUSE      LEFT USES TOOL, RIGHT ERASES",
+            "TAB/WHEEL  NEXT TILE OR OBJECT",
+            ", .        CHANGE SELECTED OBJECT/DOOR",
+            "DEL        DELETE SELECTION",
+            "Q E / ARROWS  PREVIOUS / NEXT ROOM",
+            "PGUP PGDN  OPEN ANOTHER PYRAMID",
+            "CTRL+Z/Y   UNDO / REDO",
+            "CTRL+S     SAVE   CTRL+O  OPEN SAVED",
+            "N          NEXT PROBLEM   G  GRID",
+            "F5         TEST-PLAY (ESC RETURNS)",
+            "ESC        BACK TO MENU"
+        ];
+        var area = new Rectangle(30, 40, 284, lines.Length * 10 + 12);
+        batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 230));
+        Outline(batch, area, Accent);
+        for (int i = 0; i < lines.Length; i++) _font.DrawString(batch, lines[i], area.X + 8, area.Y + 7 + i * 10, i == 0 ? Accent : Color.White);
+    }
+
+    private void Row(SpriteBatch batch, int x, int y, string label, bool selected, Action click)
+    {
+        var area = new Rectangle(x - 1, y - 1, 70, 9);
+        if (selected) batch.Draw(_font.Pixel, area, new Color(60, 60, 120));
+        _font.DrawString(batch, label, x + 1, y, selected ? Accent : Color.White);
+        _panelHits.Add((area, click));
+    }
+
+    private void Box(SpriteBatch batch, Rectangle area)
+    {
+        batch.Draw(_font.Pixel, area, PanelFill);
+        Outline(batch, area, PanelBorder);
+    }
+
+    private void Outline(SpriteBatch batch, Rectangle r, Color color)
+    {
+        batch.Draw(_font.Pixel, new Rectangle(r.X, r.Y, r.Width, 1), color);
+        batch.Draw(_font.Pixel, new Rectangle(r.X, r.Bottom - 1, r.Width, 1), color);
+        batch.Draw(_font.Pixel, new Rectangle(r.X, r.Y, 1, r.Height), color);
+        batch.Draw(_font.Pixel, new Rectangle(r.Right - 1, r.Y, 1, r.Height), color);
+    }
+
+    private static Rectangle CellRect(int x, int y, int width, int height) =>
+        new(Canvas.X + x * 8, Canvas.Y + y * 8, width * 8, height * 8);
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        ObjectKinds.RotatingDoor => "TURN DOOR",
+        ObjectKinds.TrapWall => "TRAP WALL",
+        LevelEditor.DoorKind => "EXIT DOOR",
+        _ => kind.ToUpperInvariant()
+    };
+
+    private static string Fit(string text, int chars) => text.Length <= chars ? text : text[..(chars - 1)] + ".";
+}

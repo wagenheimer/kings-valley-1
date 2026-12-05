@@ -1,0 +1,62 @@
+namespace KingsValley1.Editor;
+
+public sealed record StoredLevel(string Path, string Name, DateTime ModifiedUtc);
+
+/// <summary>Custom levels in the user-data folder, separate from saves and extraction generations.</summary>
+public sealed class CustomLevelStore(string root)
+{
+    public string Directory { get; } = System.IO.Path.Combine(System.IO.Path.GetFullPath(root), "Levels");
+
+    public IReadOnlyList<StoredLevel> List()
+    {
+        if (!System.IO.Directory.Exists(Directory)) return [];
+        var result = new List<StoredLevel>();
+        foreach (string path in System.IO.Directory.EnumerateFiles(Directory, "*" + CustomLevelFormat.Extension))
+        {
+            try { result.Add(new(path, Load(path).Name, File.GetLastWriteTimeUtc(path))); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        }
+        return [.. result.OrderByDescending(l => l.ModifiedUtc)];
+    }
+
+    public CustomLevel Load(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.Length > CustomLevelFormat.MaxBytes) throw new InvalidDataException("The level file is larger than 1 MiB.");
+        return CustomLevelFormat.Read(File.ReadAllBytes(path));
+    }
+
+    /// <summary>Saves atomically under a file name derived from the level name; returns the path.</summary>
+    public string Save(CustomLevel level, string? existingPath = null)
+    {
+        System.IO.Directory.CreateDirectory(Directory);
+        string path = existingPath != null && IsInside(existingPath) ? System.IO.Path.GetFullPath(existingPath) : UniquePath(level.Name);
+        byte[] bytes = CustomLevelFormat.Write(level);
+        string temp = path + ".tmp." + Guid.NewGuid().ToString("N");
+        File.WriteAllBytes(temp, bytes);
+        File.Move(temp, path, overwrite: true);
+        return path;
+    }
+
+    public static string SafeFileName(string name)
+    {
+        var chars = name.Trim().ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray();
+        string stem = string.Join('-', new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        return stem.Length == 0 ? "level" : stem[..Math.Min(stem.Length, 48)];
+    }
+
+    private string UniquePath(string name)
+    {
+        string stem = SafeFileName(name);
+        string path = System.IO.Path.Combine(Directory, stem + CustomLevelFormat.Extension);
+        for (int n = 2; File.Exists(path); n++) path = System.IO.Path.Combine(Directory, $"{stem}-{n}{CustomLevelFormat.Extension}");
+        return path;
+    }
+
+    private bool IsInside(string path)
+    {
+        string full = System.IO.Path.GetFullPath(path);
+        return string.Equals(System.IO.Path.GetDirectoryName(full), Directory, StringComparison.OrdinalIgnoreCase)
+            && full.EndsWith(CustomLevelFormat.Extension, StringComparison.OrdinalIgnoreCase);
+    }
+}

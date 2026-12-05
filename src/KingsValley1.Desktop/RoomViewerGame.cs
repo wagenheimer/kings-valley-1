@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using KingsValley1.Bootstrap;
+using KingsValley1.Editor;
 using KingsValley1.Extraction.Presentation;
 using KingsValley1.Extraction.Gameplay;
 using Microsoft.Xna.Framework;
@@ -10,7 +11,7 @@ using Wagenheimer.MsxGraphics.Video;
 
 namespace KingsValley1.Desktop;
 
-internal sealed class RoomViewerGame : Game
+internal sealed partial class RoomViewerGame : Game
 {
     private string? _audioPath;
     private GameAudio? _audio;
@@ -60,6 +61,9 @@ internal sealed class RoomViewerGame : Game
     private string? _extractStatus, _lastReportPath;
     private readonly bool _openReport;
     private readonly object _statusLock = new();
+    private bool _startEditor, _testPlaying;
+    private int _testPyramid;
+    private LevelEditorScreen? _editorScreen;
 
     public RoomViewerGame(
         RoomViewerSession? session,
@@ -73,9 +77,13 @@ internal sealed class RoomViewerGame : Game
         string? cacheRoot = null,
         bool showStartupMenu = false,
         byte[]? autoExtractSource = null,
-        bool openReport = true)
+        bool openReport = true,
+        bool startEditor = false,
+        string? editorSmoke = null)
     {
+        _editorSmoke = editorSmoke;
         _openReport = openReport;
+        _startEditor = startEditor;
         _session = session;
         _audioPath = audioPath;
         _cache = cache;
@@ -193,6 +201,7 @@ internal sealed class RoomViewerGame : Game
         RefreshEditions();
         RefreshSaveSlots();
         Refresh();
+        if (_startEditor) { _startEditor = false; OpenEditor(); }
     }
 
     private EditionEntry? OtherEdition => _session == null || _editions.Length != 2 ? null : (_session.IsExpanded ? _editions[0] : _editions[1]);
@@ -408,6 +417,11 @@ internal sealed class RoomViewerGame : Game
                 _systemMenu.Close();
                 StartTitleSequence();
                 break;
+            case MenuAction.OpenLevelEditor when _session != null:
+                _inStartup = false;
+                _systemMenu.Close();
+                OpenEditor();
+                break;
             case MenuAction.ActivateEdition1 when _editions.Length >= 1:
                 ActivateEdition(_editions[0]);
                 break;
@@ -572,7 +586,23 @@ internal sealed class RoomViewerGame : Game
         var viewport = NativeViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
         bool Pressed(Keys key) => keys.IsKeyDown(key) && !_previous.IsKeyDown(key);
         bool dirty = false;
-        if (!IsActive && _evidence == null) { _audio?.Update(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
+        if (_editorSmoke != null) StepEditorSmoke();
+        if (!IsActive && _evidence == null && _editorSmoke == null) { _audio?.Update(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
+        if (_editorScreen != null && !_testPlaying && !_inStartup)
+        {
+            _editorScreen.Update(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
+            _audio?.Update();
+            _previous = keys; _prevPad = pad; _prevMouse = mouse;
+            base.Update(gameTime);
+            return;
+        }
+        if (_testPlaying && (Pressed(Keys.Escape) || Pressed(Keys.F5)))
+        {
+            EndTest("Back from test-play.");
+            _previous = keys; _prevPad = pad; _prevMouse = mouse;
+            base.Update(gameTime);
+            return;
+        }
 
         if (_inStartup)
         {
@@ -706,6 +736,10 @@ internal sealed class RoomViewerGame : Game
                 }
             }
             if (_session.StepPlayer(input)) dirty = true;
+            if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.CampaignComplete))
+            { EndTest("Level cleared! Back in the editor."); _previous = keys; base.Update(gameTime); return; }
+            if (_testPlaying && _session.LifeState == PlayerLifeState.GameOver)
+            { EndTest("Game over in test-play. Back in the editor."); _previous = keys; base.Update(gameTime); return; }
             if (_motionSmoke && _session.Player is { } player)
                 _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, WorldTick = _session.WorldTick, MapPhase = _session.MapSequence?.Phase, MapCalls = _session.MapSequence?.Calls, MapOutline = _session.MapOutline, MapArrow = _session.MapArrow, Pyramid = _session.Pyramid + 1, Room = _session.Room, _session.DoorTransitionActive, Exits = _session.Exits.Select(d => new { d.Status, d.Frame, d.Door.Slot }).ToArray(), _session.LifeState, _session.Reserves, _session.WipeColumns, Mummies = _session.Mummies.Select(m => new { m.Status, m.X, m.Y, m.Frame, m.Timer, m.Visible, m.Type }).ToArray(), Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
         }
@@ -754,6 +788,14 @@ internal sealed class RoomViewerGame : Game
             _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
         }
 
+        if (_editorScreen != null && !_testPlaying && !_inStartup)
+        {
+            _editorScreen.Draw(_batch);
+            CaptureEditorSmoke(editorView: true);
+            _frame++;
+            base.Draw(gameTime);
+            return;
+        }
         if (_inStartup && _startupMenu != null)
         {
             GraphicsDevice.SetRenderTarget(_uiTarget);
@@ -821,7 +863,71 @@ internal sealed class RoomViewerGame : Game
                 _captures.Add(new { RoomActorsVisible = _session.RoomActorsVisible, PlayerVisible = _session.PlayerVisible, MapPhase = _session.MapSequence?.Phase, MapOutline = _session.MapOutline, MapArrow = _session.MapArrow, _session.LifeState, _session.Reserves, _session.WipeColumns, TrapWalls = _session.TrapWalls.Select(w => new { w.State, w.Y }).ToArray(), File = name, Frame = _frame, Pyramid = _session.Pyramid + 1, _session.Room, _session.HiddenCount, _session.ShowActorEvidence, GuidePage = _guide, PlayerX = _session.Player?.X, PlayerY = _session.Player?.Y, _session.Score, _session.Held, _session.GemsCollected, viewport.Scale });
             }
         }
+        CaptureEditorSmoke(editorView: false);
         base.Draw(gameTime);
+    }
+
+    private void OpenEditor()
+    {
+        var session = _session!;
+        session.EndPlayerLab();
+        _lab = false;
+        _titlePhase = TitlePhase.None;
+        _guide = -1;
+        DispatchAudio();
+        if (_editorScreen == null)
+        {
+            _editorScreen = new LevelEditorScreen(GraphicsDevice, _font, session, _cacheRoot, type =>
+                _mummyPoses.TryGetValue(session.MummyEditorPose(type), out var texture) ? texture : null);
+            _editorScreen.TestRequested += StartTest;
+            _editorScreen.ExitRequested += CloseEditor;
+        }
+        _editorScreen.ResyncInput();
+        Window.Title = $"King's Valley I - LEVEL EDITOR | {session.EditionName}";
+    }
+
+    private void CloseEditor()
+    {
+        _editorScreen?.Dispose();
+        _editorScreen = null;
+        if (_startupMenu == null) { Exit(); return; }
+        _inStartup = true;
+        Window.Title = "King's Valley I";
+    }
+
+    private void StartTest(CustomLevel level)
+    {
+        var session = _session!;
+        try
+        {
+            session.UseCustomStage(level.TemplatePyramid, LevelConverter.ToNative(level));
+            _testPyramid = level.TemplatePyramid;
+            session.StartPlayerLab(_testPyramid, enterThroughDoor: true);
+            _lab = true;
+            _testPlaying = true;
+            DispatchAudio();
+            Refresh();
+            Window.Title = "King's Valley I - TEST-PLAY | ESC or F5: back to the editor";
+        }
+        catch (InvalidDataException error)
+        {
+            session.EndPlayerLab();
+            session.RestoreOriginalStages();
+            _editorScreen?.ShowMessage("Cannot test: " + error.Message);
+        }
+    }
+
+    private void EndTest(string message)
+    {
+        var session = _session!;
+        session.EndPlayerLab();
+        session.RestoreOriginalStages();
+        DispatchAudio();
+        _lab = false;
+        _testPlaying = false;
+        _editorScreen?.ShowMessage(message);
+        _editorScreen?.ResyncInput();
+        Window.Title = $"King's Valley I - LEVEL EDITOR | {session.EditionName}";
     }
 
     private static void DrawPointingHand(SpriteBatch batch, Texture2D pixel, int x, int y, Color color)

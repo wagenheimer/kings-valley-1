@@ -1,0 +1,169 @@
+# Editor de fases: design
+
+🇺🇸 [Read in English](LEVEL_EDITOR.md)
+
+Situação: **fase 1 implementada; fases 2 a 4 aguardam aprovação do dono do projeto.**
+
+O King's Valley I ganha um editor de fases moderno, que edita pirâmides num formato portátil definido pelo
+projeto e testa a fase no laboratório de gameplay medido que já existe. Ele nunca grava no cartucho, na
+imagem de disco nem no cache de extração, e o repositório não contém dados de fases: toda sala parte do
+conteúdo extraído do cartucho do próprio jogador, ou de uma sala vazia.
+
+Este **não** é o modo Edit nativo do disco de 1988. Aquele editor e o formato dele são outra pesquisa;
+compatibilidade com ele precisa de evidência própria.
+
+## O que o editor do King's Valley II ensina
+
+O remake do KV2 (`KingsValley2-OpenSource`) tem um editor funcional: uma cena Nez com uma área de trabalho
+Gum montada em código. Ele foi estudado como referência de design. **Nenhum código é copiado**: os dois
+projetos são MIT e do mesmo autor, mas o `AGENTS.md` exige auditoria de procedência antes de importar
+código, e os tipos do KV2 estão presos aos dados da sequência (`TerrainKind`, sarcófagos, pedras da alma,
+grade de 8×8 salas).
+
+| Manter (comprovado no KV2) | Melhorar (fraco no KV2) |
+| --- | --- |
+| Envelope JSON versionado (`format`, `version`), limites de tamanho e profundidade | O KV2 embrulha o JSON bruto do extrator e relê um modelo da ROM a cada gravação, então metadados vazam da última fase carregada. O KV1 usa um documento tipado e autossuficiente. |
+| Gravação atômica (arquivo temporário + mover), recusa de gravar nos dados do jogo | O KV2 mantém tudo numa cena de 2.427 linhas, com ~1.200 linhas de editor legado morto. O KV1 separa uma biblioteca central sem interface de uma camada fina no desktop. |
+| Um traço = um passo de desfazer, histórico limitado | As ferramentas do KV2 são índices inteiros em `switch`. O KV1 tem tipos explícitos de ferramenta e comando, com testes unitários. |
+| Testar e voltar com o estado do editor intacto | O KV2 volta por estáticos verificados em seis pontos do `GameScene`. O KV1 tem um único dono do teste e um único ponto de saída. |
+| Zoom inteiro, tela com pixel exato, atalhos de teclado | A validação do KV2 é só estrutural. O KV1 também valida jogabilidade: porta de entrada, gemas, escadas que chegam ao chão, destinos de portas, objetos sobrepostos. |
+| Autosave de recuperação, aviso de alterações não salvas | O KV2 não move nem edita um objeto depois de colocado. O KV1 seleciona, move e troca a variante dos objetos. |
+| — | O comportamento das ferramentas do KV2 não tem teste unitário. O KV1 testa cada ferramenta com bytes sintéticos. |
+
+## Peças compartilhadas
+
+- **`Wagenheimer.MsxGraphics`** (submódulo): decodificação SCREEN 2 para a tela, sem alteração.
+- **Montagem e renderização das salas** (`NativeRoomAssembler`, `NativeRoomRenderer`): o editor desenha
+  exatamente o que o jogo desenha, com a mesma tabela de tiles e os mesmos bancos de padrões.
+- **Laboratório de gameplay** (`RoomViewerSession`): o teste usa a sessão real com a fase customizada no
+  lugar da original.
+- **Ainda não compartilhado:** o `EditorHistory`, a câmera de mundo e os diálogos de arquivo do KV2 são bons
+  candidatos a uma biblioteca comum `Wagenheimer.MsxEditor` no futuro. Isso exige a auditoria de procedência
+  e uma mudança no repositório do KV2, por isso fica para a fase 4.
+
+## Arquitetura
+
+```
+KingsValley1.Editor (net10.0, sem MonoGame)     KingsValley1.Desktop
+  CustomLevel, LevelObject, LevelDoor             LevelEditorScreen  (só desenho + entrada)
+  CustomLevelFormat  (leitura/gravação JSON)      RoomViewerGame     (hospeda a tela,
+  LevelConverter     (NativeStage <-> fase)                           é dono do teste)
+  LevelValidator
+  LevelEditor        (ferramentas, seleção, histórico)
+  EditHistory        (desfazer/refazer)
+  CustomLevelStore   (pasta de dados do usuário)
+```
+
+A biblioteca central não depende de gráficos, então toda ferramenta, comando, conversão e regra de
+validação é testada com fases sintéticas. A tela do desktop traduz mouse e teclas em chamadas ao
+`LevelEditor` e desenha o resultado.
+
+## Modelo de dados
+
+Uma pirâmide do KV1 tem de 1 a 3 salas de 32×22 células (8×8 pixels). Ela contém:
+
+- **terreno**: um ID de tile por célula (o cartucho só usa vazio `00` e tijolo `12`; o disco usa mais);
+- **até quatro portas** (saídas): posição, pirâmide de destino, direção;
+- **objetos**: múmia, gema, faca, picareta, escada; o disco acrescenta porta giratória e parede-armadilha.
+
+Cada objeto tem tipo, sala, posição de célula e um **byte de variante** que preserva o significado nativo
+sem perdas: cor da gema (nibble alto), tipo de múmia (0–4), direção da escada (bit 0 = direita), altura e
+orientação da porta giratória. O editor mostra o significado decodificado; o arquivo guarda o byte.
+
+## Formato de arquivo: `.kv1level`
+
+JSON UTF-8, no máximo 1 MiB, profundidade no máximo 16, gravado de forma atômica.
+
+```json
+{
+  "format": "kingsvalley1.level",
+  "version": 1,
+  "name": "Minha primeira pirâmide",
+  "author": "",
+  "edition": "cartridge",
+  "sourceSha1": "<sha1 do cartucho cujos gráficos são usados>",
+  "templatePyramid": 1,
+  "derivedFrom": "cartridge pyramid 01",
+  "rooms": 2,
+  "terrain": ["0000121212...", "..."],
+  "doors": [ { "slot": 0, "room": 0, "x": 32, "y": 152, "destination": 2, "direction": 1 } ],
+  "objects": [ { "kind": "gem", "room": 0, "x": 64, "y": 96, "variant": 80 } ]
+}
+```
+
+- `edition` é `cartridge` (1985, 15 pirâmides) ou `disk` (disco expandido de 1988).
+- `terrain` tem 22 linhas; cada linha tem `rooms × 32` células, com dois dígitos hexadecimais por célula.
+- `edition` + `sourceSha1` dizem quais gráficos extraídos desenham a fase. `templatePyramid` escolhe os
+  gráficos de sala (bancos de padrões e cores) daquela pirâmide. São referências à extração do próprio
+  jogador, nunca conteúdo embutido.
+- Posições são pixels dentro da sala, como o jogo as guarda.
+- Campos desconhecidos são rejeitados, para um erro de digitação nunca sumir em silêncio.
+
+**Compartilhamento.** Uma fase copiada de uma pirâmide original contém o layout daquela pirâmide, que é
+design da Konami. O editor marca esses arquivos com `"derivedFrom"` e a documentação pede que só se
+compartilhem designs próprios. Uma **fase em branco** começa com uma sala vazia e parede na borda.
+
+Os arquivos ficam em `%LOCALAPPDATA%/KingsValley1/Levels/` (ou `--cache-root`), separados dos saves e do
+cache de extração.
+
+## Validação
+
+| Gravidade | Regra |
+| --- | --- |
+| Erro | Nenhuma porta, então o jogador não tem por onde entrar |
+| Erro | Uma escada não chega ao chão, ou um objeto sai do mapa (a mesma verificação do montador do jogo) |
+| Erro | O destino de uma porta está fora do número de pirâmides da edição |
+| Erro | O terreno usa um ID de tile que a tabela da edição não sabe desenhar |
+| Aviso | Nenhuma gema: a saída abre na hora |
+| Aviso | Dois objetos na mesma célula |
+| Aviso | Mais múmias do que qualquer pirâmide original usa |
+
+Erros bloqueiam o teste; avisos não. Gravar é sempre permitido, para nunca perder trabalho inacabado. Cada
+problema traz sala e célula, e o editor pula até ele.
+
+## Plano por fases
+
+1. **Fase 1 — editor básico (esta mudança).** Abrir qualquer pirâmide da edição ativa como fase nova,
+   pintar e apagar terreno, colocar, selecionar, mover, excluir e alterar objetos, desfazer/refazer,
+   gravar/abrir `.kv1level`, painel de validação, testar no laboratório de gameplay e voltar com o
+   documento intacto. Entrada: `--editor` e **LEVEL EDITOR** no menu inicial.
+2. **Fase 2 — fluxo de trabalho.** Navegador de fases com miniaturas, modelo de fase em branco, autosave de
+   recuperação, aviso de alterações não salvas, seleção retangular com copiar/colar, balde de tinta, edição
+   de portas (destino, direção), adicionar ou remover salas, minimapa.
+3. **Fase 3 — campanha e jogo.** Campanhas customizadas (lista ordenada de fases ligadas por portas), jogar
+   fases customizadas pelo menu principal, dicas de alcance (dá para chegar a toda gema andando, subindo
+   escadas e pulando), paridade de mouse e controle.
+4. **Fase 4 — biblioteca de editor compartilhada.** Depois de uma auditoria de procedência, levar as peças
+   comuns (histórico, câmera de mundo, diálogos de arquivo, envelope de documento) para um pacote
+   `Wagenheimer.MsxEditor` usado pelo KV1 e pelo KV2. Pesquisar o formato do editor nativo do disco de 1988
+   como caminho de importação separado.
+
+## Usando a fase 1
+
+Abra com **LEVEL EDITOR** no menu inicial ou `--editor`. Ele começa numa cópia da pirâmide 01.
+
+| Teclas | Ação |
+| --- | --- |
+| **1–4** | Pintar, apagar, colocar, selecionar |
+| Botão esquerdo / direito | Usar a ferramenta / apagar |
+| **Tab**, roda | Próximo tile ou tipo de objeto |
+| **,** **.** | Trocar a variante do objeto selecionado ou o destino da porta selecionada |
+| **Del** | Excluir a seleção |
+| **Q E**, setas | Sala anterior / próxima |
+| **PgUp PgDn** | Abrir outra pirâmide original como fase nova |
+| **Ctrl+Z / Ctrl+Y** | Desfazer / refazer |
+| **Ctrl+S / Ctrl+O** | Gravar / abrir a próxima fase gravada |
+| **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
+| **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
+
+O teste entra pela porta de menor slot em uso, marcada **IN** na tela. A fase 1 mantém o número de salas da
+pirâmide-modelo; adicionar e remover salas é fase 2.
+
+`--editor-smoke <pasta nova>` roda uma sessão roteirizada na sua própria extração (editar, desfazer/refazer,
+testar, voltar) e grava capturas BMP e um resumo lá. Ele nunca grava fase.
+
+## Testes
+
+Todos os testes do editor usam fases sintéticas criadas em código. Nenhuma ROM, disco ou extração é
+necessária: ida e volta do formato e rejeição de arquivos malformados, conversão de e para `NativeStage`,
+cada ferramenta, agrupamento de desfazer/refazer, regras de validação e gravação atômica do armazenamento.

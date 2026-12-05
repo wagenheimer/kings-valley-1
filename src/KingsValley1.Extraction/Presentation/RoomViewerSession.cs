@@ -31,7 +31,8 @@ public sealed record SessionSaveState(
 
 public sealed class RoomViewerSession
 {
-    private readonly NativeStageInventory _inventory;
+    private NativeStageInventory _inventory;
+    private readonly NativeStageInventory _originalInventory;
     private readonly MotionProfile _motion;
     private readonly PickupRules _pickupRules;
     private readonly PickaxeProfile _pickaxe;
@@ -116,7 +117,7 @@ public sealed class RoomViewerSession
     {
         IsExpanded=ExpandedDisk.Matches(cartridge);
         var disk=IsExpanded?new ExpandedProfiles(ExpandedDisk.Open(cartridge)):null;
-        _inventory = disk?.Inventory??NativeStageExtractor.Extract(cartridge);
+        _inventory = _originalInventory = disk?.Inventory??NativeStageExtractor.Extract(cartridge);
         if(IsExpanded)_rotationPatterns=ExpandedDisk.Open(cartridge).Program[0xB13D..0xB16D];
         _motion = disk?.Motion??MotionProfile.FromCartridge(cartridge);
         _pickupRules = disk?.Pickup??PickupRules.FromCartridge(cartridge);
@@ -137,6 +138,52 @@ public sealed class RoomViewerSession
         _tiles = disk?.Tiles??NativeRoomRenderer.ReadTileTable(cartridge);
         _capture = VerifiedCaptureFiles.Open(captures, _inventory.SourceSha1);
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[0], initializeKnives: true);
+    }
+    public NativeStage OriginalStage(int pyramid) => _originalInventory.Stages[pyramid];
+    public bool UsesCustomStage => !ReferenceEquals(_inventory, _originalInventory);
+    /// <summary>Tile IDs the edition's terrain uses, for the editor palette.</summary>
+    public IReadOnlyList<int> TerrainTiles => _originalInventory.Stages.SelectMany(s => s.Terrain.SelectMany(row => row)).Distinct().Order().ToArray();
+    public IReadOnlySet<int> DrawableTiles => _tiles.Keys.ToHashSet();
+    public int MaxMummies => _originalInventory.Stages.Max(s => s.Objects.Count(o => o.Kind == "mummy"));
+    public (int Pattern, int Color) MummyEditorPose(int type) => (_mummy.Frames[0], _mummy.Types[Math.Clamp(type, 0, _mummy.Types.Length - 1)] & 15);
+
+    /// <summary>Plays a custom stage in place of one pyramid until <see cref="RestoreOriginalStages"/>.</summary>
+    public void UseCustomStage(int pyramid, NativeStage stage)
+    {
+        if (pyramid < 0 || pyramid >= PyramidCount) throw new ArgumentOutOfRangeException(nameof(pyramid));
+        if (stage.Width != _originalInventory.Stages[pyramid].Width) throw new InvalidDataException("A custom stage must keep its template's room count.");
+        NativeRoomAssembler.Assemble(stage, initializeKnives: true);
+        var stages = _originalInventory.Stages.ToArray();
+        stages[pyramid] = stage;
+        _inventory = _originalInventory with { Stages = stages };
+        if (Pyramid == pyramid) _assembly = NativeRoomAssembler.Assemble(stage, initializeKnives: true);
+    }
+
+    public void RestoreOriginalStages()
+    {
+        _inventory = _originalInventory;
+        _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
+    }
+
+    /// <summary>Renders any stage with a template pyramid's native room graphics, without HUD or actors.</summary>
+    public byte[] StagePreviewIndices(NativeStage stage, int templatePyramid, int room)
+    {
+        string stem = $"pyramid-{templatePyramid+1:D2}-room-{room:D2}";
+        byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
+        var map = NativeRoomAssembler.Assemble(stage, initializeKnives: true).Compose();
+        return Tms9918.DecodeScreen2(NativeRoomRenderer.BuildVram(vram, regs, map, room, _tiles), regs, true);
+    }
+
+    /// <summary>One 8x8 map tile drawn with a template pyramid's patterns and colours.</summary>
+    public byte[] TileIndices(int templatePyramid, int mapId)
+    {
+        string stem = $"pyramid-{templatePyramid+1:D2}-room-00";
+        byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
+        var map = Enumerable.Range(0, NativeRoomAssembler.NativeRows).Select(_ => Enumerable.Repeat(mapId, NativeRoomAssembler.NativeStride).ToArray()).ToArray();
+        byte[] screen = Tms9918.DecodeScreen2(NativeRoomRenderer.BuildVram(vram, regs, map, 0, _tiles), regs, true);
+        var tile = new byte[64];
+        for (int y = 0; y < 8; y++) Array.Copy(screen, (8 + y) * 256 + 8, tile, y * 8, 8);
+        return tile;
     }
     public void ChangePyramid(int delta)
     {

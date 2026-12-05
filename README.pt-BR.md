@@ -71,6 +71,11 @@ relatório, e o menu inicial oferece **EXTRACTION REPORT**. Ele fica em
 [MsxGraphics](https://github.com/wagenheimer/MsxGraphics) e nunca sai do seu computador. Use `--no-report` para
 não abri-lo.
 
+**Editor de fases (fase 1):** escolha **LEVEL EDITOR** no menu ou rode com `--editor`. Ele abre uma cópia de
+qualquer pirâmide, pinta terreno, coloca e move objetos, desfaz/refaz, grava arquivos `.kv1level` e testa a fase
+no laboratório de jogo (F5; ESC volta ao editor). O design e as próximas fases estão em
+[LEVEL_EDITOR.pt-BR.md](docs/LEVEL_EDITOR.pt-BR.md).
+
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em
 [Releases](https://github.com/wagenheimer/kings-valley-1/releases), marcados como prévia.
 

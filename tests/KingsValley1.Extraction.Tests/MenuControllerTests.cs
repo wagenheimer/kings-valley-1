@@ -32,6 +32,8 @@ public sealed class MenuControllerTests : IDisposable
         menu.CompleteExtraction("Expanded disk / 60 pyramids");
         Assert.Equal(StartupPhase.Ready, menu.Phase);
         Assert.Equal(MenuAction.Play, menu.Activate());
+        menu.Move(1);
+        Assert.Equal(MenuAction.OpenLevelEditor, menu.Activate());
     }
 
     [Fact]
