@@ -86,6 +86,13 @@ internal sealed partial class RoomViewerGame
                 Log($"Blank level: rooms={editor.Level.Rooms}, objects={editor.Level.Objects.Length}, can add={editor.CanAddRoom}");
                 break;
             case 270: _smokeCapture = "editor-06-blank-two-rooms"; break;
+            case 271: _editorScreen.SmokeCommand("whole"); break;
+            case 272: _smokeCapture = "editor-06b-whole-view"; break;
+            case 273: ResizeForSmoke(1920, 1080); break;
+            case 275: _smokeCapture = "editor-06c-wide-whole-view"; break;
+            case 276: _editorScreen.SmokeCommand("whole"); break;
+            case 277: _smokeCapture = "editor-06d-wide-room-view"; break;
+            case 278: ResizeForSmoke(1024, 848); break;
             case 280:
                 _editorScreen.SmokeCommand("save");
                 _editorScreen.SmokeCommand("browser");
@@ -142,6 +149,15 @@ internal sealed partial class RoomViewerGame
         }
     }
 
+    /// <summary>Changes the window size mid-script, to capture the editor on a wide screen.</summary>
+    private void ResizeForSmoke(int width, int height)
+    {
+        _graphics.PreferredBackBufferWidth = width;
+        _graphics.PreferredBackBufferHeight = height;
+        _graphics.ApplyChanges();
+        Log($"Window resized to {width}x{height}");
+    }
+
     private void CaptureEditorSmoke(bool editorView)
     {
         if (_editorSmoke == null || _smokeCapture == null) return;
@@ -150,7 +166,7 @@ internal sealed partial class RoomViewerGame
         if (editorView && _editorScreen != null)
         {
             _editorScreen.SaveFrame(path);
-            if (_smokeCapture.Contains("browser")) SaveWindowFrame(Path.Combine(_editorSmoke, _smokeCapture + "-window.bmp"));
+            if (_smokeCapture.Contains("browser") || _smokeCapture.Contains("view")) SaveWindowFrame(Path.Combine(_editorSmoke, _smokeCapture + "-window.bmp"));
         }
         else if (!editorView && _sceneTarget != null) WriteGpuFrame(path);
         else return;

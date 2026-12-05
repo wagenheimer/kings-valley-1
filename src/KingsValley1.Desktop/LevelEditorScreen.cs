@@ -14,8 +14,11 @@ internal sealed partial class LevelEditorScreen : IDisposable
 {
     // A desktop workspace in the King's Valley II editor's arrangement: toolbar on top, toolbox on the left,
     // inspector and rooms on the right, the room in the middle at native size, a status line at the bottom.
-    public const int LogicalWidth = 480, LogicalHeight = 300;
-    private static readonly Rectangle Canvas = new(112, 54, 256, 192);
+    // The layout is 300 logical pixels tall; its width follows the window's shape, so on a wide screen the docks
+    // move to the edges and the level view between them grows.
+    public const int LogicalHeight = 300, MinLogicalWidth = 480, MaxLogicalWidth = 800;
+    private int _logicalWidth = MinLogicalWidth;
+    private int LogicalWidth => _logicalWidth;
 
     private readonly RoomViewerSession _session;
     private readonly CustomLevelStore _store;
@@ -31,7 +34,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
     private Point? _hover;
     private KeyboardState _previousKeys;
     private MouseState _previousMouse;
-    private Rectangle _screen = new(0, 0, LogicalWidth, LogicalHeight);
+    private Rectangle _screen = new(0, 0, MinLogicalWidth, LogicalHeight);
 
     /// <summary>Raised with a valid native stage when the user asks to test-play.</summary>
     public event Action<CustomLevel>? TestRequested;
@@ -49,7 +52,6 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _palette = session.TerrainTiles;
         _editor = new LevelEditor(FromPyramid(0));
         _target = new RenderTarget2D(device, LogicalWidth, LogicalHeight);
-        _canvas = new Texture2D(device, 256, 192);
         RestoredRecovery = TryRestoreRecovery();
         if (!RestoredRecovery) Say("Opened pyramid 01 as a new level. F1 shows the keys, CTRL+O the levels.");
     }
@@ -78,7 +80,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
     {
         var keys = Keyboard.GetState();
         var mouse = Mouse.GetState();
-        _screen = ScreenArea(backBufferWidth, backBufferHeight);
+        Resize(backBufferWidth, backBufferHeight);
         if (_modal != Modal.None) HandleModalKeys(keys);
         else HandleKeys(keys);
         HandleMouse(mouse);
@@ -97,13 +99,29 @@ internal sealed partial class LevelEditorScreen : IDisposable
     /// Where the logical frame is shown: as large as the window allows with the aspect ratio kept. A whole-number
     /// scale keeps pixels even, so it is used unless it would leave more than a tenth of the possible size unused.
     /// </summary>
-    internal static Rectangle ScreenArea(int width, int height)
+    internal static Rectangle ScreenArea(int width, int height, int logicalWidth)
     {
-        float fit = Math.Min(width / (float)LogicalWidth, height / (float)LogicalHeight);
+        float fit = Math.Min(width / (float)logicalWidth, height / (float)LogicalHeight);
         float whole = MathF.Floor(fit);
         float scale = whole >= 1 && whole >= fit * 0.9f ? whole : Math.Max(fit, 0.25f);
-        int w = (int)(LogicalWidth * scale), h = (int)(LogicalHeight * scale);
+        int w = (int)(logicalWidth * scale), h = (int)(LogicalHeight * scale);
         return new Rectangle((width - w) / 2, (height - h) / 2, w, h);
+    }
+
+    /// <summary>The logical width that matches the window's shape at 300 logical pixels tall, within the supported range.</summary>
+    internal static int LogicalWidthFor(int width, int height) =>
+        height <= 0 ? MinLogicalWidth : Math.Clamp((int)MathF.Round(LogicalHeight * width / (float)height), MinLogicalWidth, MaxLogicalWidth);
+
+    private void Resize(int backBufferWidth, int backBufferHeight)
+    {
+        int logicalWidth = LogicalWidthFor(backBufferWidth, backBufferHeight);
+        if (logicalWidth != _logicalWidth)
+        {
+            _logicalWidth = logicalWidth;
+            _target.Dispose();
+            _target = new RenderTarget2D(_device, logicalWidth, LogicalHeight);
+        }
+        _screen = ScreenArea(backBufferWidth, backBufferHeight, logicalWidth);
     }
 
     private Point ToLogical(int x, int y) => new(
@@ -142,6 +160,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
         if (Pressed(keys, Keys.OemComma)) StepSelection(-1);
         if (Pressed(keys, Keys.OemPeriod)) StepSelection(1);
         if (Pressed(keys, Keys.G)) _grid = !_grid;
+        if (Pressed(keys, Keys.Z)) ToggleWholeLevel();
         if (Pressed(keys, Keys.N)) JumpToNextIssue();
         if (Pressed(keys, Keys.H)) RunReachabilityHints();
         if (Pressed(keys, Keys.M)) OpenMap();
@@ -164,7 +183,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
         MouseTookOver(mouse);
         var logical = ToLogical(mouse.X, mouse.Y);
         _pointer = logical;
-        _hover = Canvas.Contains(logical) ? new Point((logical.X - Canvas.X) / 8, (logical.Y - Canvas.Y) / 8) : null;
+        _pointerCell = _modal == Modal.None ? CellAt(mouse.X, mouse.Y) : null;
+        _hover = _pointerCell is { } under && under.Room == _editor.Room ? under.Cell : null;
         bool left = mouse.LeftButton == ButtonState.Pressed, right = mouse.RightButton == ButtonState.Pressed;
         bool leftDown = left && _previousMouse.LeftButton != ButtonState.Pressed;
         bool rightDown = right && _previousMouse.RightButton != ButtonState.Pressed;
@@ -183,12 +203,18 @@ internal sealed partial class LevelEditorScreen : IDisposable
 
         if (_editor.StrokeActive)
         {
-            if (_hover is { } cell) _editor.PointerMove(cell.X, cell.Y);
+            // A stroke stays in the room it started in; past its edge it follows along the nearest column.
+            if (_pointerCell is { } at)
+                _editor.PointerMove(at.Room == _editor.Room ? at.Cell.X : at.Room > _editor.Room ? 31 : 0, at.Cell.Y);
             if (!left && !right) { _editor.PointerUp(); Say(_editor.Status); }
             return;
         }
         if (!leftDown && !rightDown) return;
-        if (_hover is { } target) _editor.PointerDown(target.X, target.Y, alternate: rightDown);
+        if (_pointerCell is { } target)
+        {
+            if (target.Room != _editor.Room) { _editor.SetRoom(target.Room); _hover = target.Cell; }
+            _editor.PointerDown(target.Cell.X, target.Cell.Y, alternate: rightDown);
+        }
         else if (leftDown) ClickPanel(logical);
     }
 
@@ -302,7 +328,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
     public void Dispose()
     {
         _target.Dispose();
-        _canvas.Dispose();
+        ReleaseRoomTextures();
         foreach (var texture in _tileTextures.Values) texture.Dispose();
         foreach (var entry in _entries.Values) DisposeEntry(entry);
         foreach (var picture in _pictures.Values) picture?.Dispose();

@@ -13,7 +13,7 @@ internal sealed partial class LevelEditorScreen
 {
     private const int DockWidth = 106, DockTop = 40, DockBottom = 287, StatusY = 289;
     private static readonly Rectangle LeftDock = new(2, DockTop, DockWidth, DockBottom - DockTop);
-    private static readonly Rectangle RightDock = new(LogicalWidth - 2 - DockWidth, DockTop, DockWidth, DockBottom - DockTop);
+    private Rectangle RightDock => new(LogicalWidth - 2 - DockWidth, DockTop, DockWidth, DockBottom - DockTop);
     private static readonly Color ButtonFill = new(26, 30, 62), ButtonHot = new(46, 52, 100), ButtonOff = new(18, 20, 36),
         SelectedFill = new(72, 60, 18), TestFill = new(25, 111, 57), SectionFill = new(34, 40, 82), SectionText = new(197, 215, 239),
         DoorColor = new(120, 200, 255);
@@ -153,27 +153,34 @@ internal sealed partial class LevelEditorScreen
     private void DrawCanvasHeader(SpriteBatch batch)
     {
         var level = _editor.Level;
-        _font.DrawString(batch, $"ROOM {_editor.Room + 1} OF {level.Rooms}   PYRAMID {level.TemplatePyramid + 1:00}", Canvas.X, 44, Dim);
-        var map = new Rectangle(Canvas.Right - 30, 42, 30, 11);
+        var view = ViewArea;
+        var map = new Rectangle(view.Right - 30, 42, 30, 11);
         Button(batch, map, "MAP", OpenMap);
-        var grid = new Rectangle(map.X - 3 - 30, 42, 30, 11);
+        var whole = new Rectangle(map.X - 3 - 40, 42, 40, 11);
+        Button(batch, whole, "WHOLE", ToggleWholeLevel, selected: _wholeLevel);
+        var grid = new Rectangle(whole.X - 3 - 30, 42, 30, 11);
         Button(batch, grid, "GRID", () => _grid = !_grid, selected: _grid);
+        string where = _wholeLevel
+            ? $"ALL {level.Rooms} ROOMS  PYRAMID {level.TemplatePyramid + 1:00}"
+            : $"ROOM {_editor.Room + 1} OF {level.Rooms}  PYRAMID {level.TemplatePyramid + 1:00}";
+        _font.DrawString(batch, Fit(where, CharsFor(grid.X - 4 - view.X)), view.X, 44, Dim);
     }
 
     private void DrawIssues(SpriteBatch batch)
     {
-        int y = Canvas.Bottom + 4, chars = CharsFor(Canvas.Width);
+        var view = ViewArea;
+        int y = view.Bottom + 3, chars = CharsFor(view.Width);
         int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
         string summary = _issues.Count == 0 ? "NO PROBLEMS: READY TO TEST" : $"{errors} ERROR(S)  {warnings} WARNING(S)  CHECK SHOWS THEM";
-        _font.DrawString(batch, Fit(summary, chars), Canvas.X, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
+        _font.DrawString(batch, Fit(summary, chars), view.X, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
         y += 11;
         foreach (var issue in _issues)
         {
             var lines = Wrap($"R{issue.Room + 1} {issue.Message}", chars, 2);
-            if (y + lines.Count * 9 > DockBottom) break;
+            if (y + lines.Count * 9 > DockBottom + 1) break;
             foreach (string line in lines)
             {
-                _font.DrawString(batch, line, Canvas.X, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
+                _font.DrawString(batch, line, view.X, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
                 y += 9;
             }
         }

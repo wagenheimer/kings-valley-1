@@ -102,6 +102,7 @@ internal sealed partial class LevelEditorScreen
         if (PadPressed(pad, Buttons.Start)) RequestTest();
         if (PadPressed(pad, Buttons.Back)) OpenBrowser();
         if (PadPressed(pad, Buttons.LeftStick)) OpenMap();
+        if (PadPressed(pad, Buttons.RightStick)) ToggleWholeLevel();
     }
 
     /// <summary>Moving the mouse hands the cursor back to it.</summary>

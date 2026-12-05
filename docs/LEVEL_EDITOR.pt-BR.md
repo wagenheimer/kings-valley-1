@@ -152,7 +152,10 @@ ampliado para a janela:
   ou *SAVED*, e KEYS e BACK.
 - **Caixa de ferramentas (esquerda):** TERRAIN ou OBJECTS, a paleta de tiles em tamanho dobrado ou a lista de
   objetos, e o modo: SELECT, BRUSH (PLACE para objetos), FILL e ERASE.
-- **Sala (centro):** a sala em tamanho nativo com GRID e MAP, e os problemas da fase abaixo dela.
+- **Área da fase (centro):** a sala em edição, do maior tamanho que o espaço permite, com GRID, WHOLE e MAP, e os
+  problemas da fase abaixo dela. **WHOLE** (ou **Z**) afasta o zoom e mostra todas as salas lado a lado; clique em
+  qualquer sala para editá-la ali mesmo. A área é desenhada na resolução da própria janela, nítida em qualquer
+  tamanho.
 - **Inspetor (direita):** o objeto ou a porta selecionada com PREV/NEXT (variante ou destino), DIR e DELETE, ou
   as contagens da fase; ROOMS com uma imagem clicável de cada sala, ADD e REMOVE; CLIPBOARD com COPY e PASTE;
   CHECK com NEXT PROBLEM e REACH HINTS.
@@ -179,12 +182,14 @@ Todo comando é um botão; as teclas abaixo continuam como atalhos.
 | **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
 | **H** | Dicas de alcance: lista gemas que andar, pular e escadas talvez não alcancem |
 | **M** | Mapa da fase: todas as salas lado a lado; **PgUp/PgDn** passam pelas pirâmides do próprio jogo e **Enter** abre uma como cópia |
+| **Z** | Fase inteira: todas as salas lado a lado na área da fase, editáveis; **Z** de novo mostra uma sala |
 | **Esc** | Limpa a seleção; depois volta ao menu principal (nunca fecha o jogo) |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
 
 Com controle (gamepad), o analógico ou o direcional move um cursor de célula, **A** usa a ferramenta, **B**
 apaga, **X** troca a ferramenta, **LB/RB** trocam tile ou objeto, **LT/RT** trocam de sala, **Y** desfaz,
-**START** testa e **BACK** abre as fases. Nos diálogos, cima/baixo movem, **A** confirma e **B** cancela; no
+**START** testa e **BACK** abre as fases; clicar o analógico esquerdo abre o mapa da fase e o direito
+alterna a fase inteira. Nos diálogos, cima/baixo movem, **A** confirma e **B** cancela; no
 aviso de não salvo, **X** descarta. Jogando, o analógico ou o direcional move e **A** pula, como as setas e o
 espaço.
 

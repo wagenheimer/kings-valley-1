@@ -13,12 +13,9 @@ internal sealed partial class LevelEditorScreen
     private readonly GraphicsDevice _device;
     private readonly PixelFont _font;
     private readonly Func<int, Texture2D?> _mummyTexture;
-    private readonly RenderTarget2D _target;
-    private readonly Texture2D _canvas;
+    private RenderTarget2D _target;
     private readonly Dictionary<int, Texture2D> _tileTextures = [];
     private readonly List<(Rectangle Area, Action Click)> _panelHits = [];
-    private CustomLevel? _canvasLevel;
-    private int _canvasRoom = -1;
     private bool _help;
     private Point? _flash;
 
@@ -33,27 +30,40 @@ internal sealed partial class LevelEditorScreen
 
     public void Draw(SpriteBatch batch)
     {
-        RefreshCanvas();
+        RefreshRoomTextures();
         _device.SetRenderTarget(_target);
         _device.Clear(Color.Black);
         _panelHits.Clear();
         _sharpQueue.Clear();
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-        batch.Draw(_canvas, Canvas, Color.White);
-        DrawOverlays(batch);
         DrawWorkspace(batch);
-        if (_help) DrawHelp(batch);
-        if (_modal != Modal.None)
-        {
-            _panelHits.Clear(); // only the dialog answers clicks
-            DrawModal(batch);
-        }
         batch.End();
+        // The level in the layout's own pixels: what the smoke captures show, and what is seen under a dialog.
+        var (logicalOrigin, logicalScale) = LogicalView();
+        DrawLevelView(batch, logicalOrigin, logicalScale);
+        bool covered = _help || _modal != Modal.None;
+        if (covered)
+        {
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            if (_help) DrawHelp(batch);
+            if (_modal != Modal.None)
+            {
+                _panelHits.Clear(); // only the dialog answers clicks
+                DrawModal(batch);
+            }
+            batch.End();
+        }
         _device.SetRenderTarget(null);
         _device.Clear(Color.Black);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
         batch.Draw(_target, _screen, Color.White);
         batch.End();
+        // The level again at the window's own resolution, sharp at any size, unless a dialog covers it.
+        if (!covered)
+        {
+            var (screenOrigin, screenScale) = ScreenView();
+            DrawLevelView(batch, screenOrigin, screenScale);
+        }
         DrawSharpPictures(batch);
     }
 
@@ -63,15 +73,6 @@ internal sealed partial class LevelEditorScreen
         var pixels = new Color[LogicalWidth * LogicalHeight];
         _target.GetData(pixels);
         RoomViewerGame.WriteBmp(path, pixels, LogicalWidth, LogicalHeight);
-    }
-
-    private void RefreshCanvas()
-    {
-        var level = _editor.Level;
-        if (ReferenceEquals(level, _canvasLevel) && _canvasRoom == _editor.Room) return;
-        _canvas.SetData(Palette(_session.StagePreviewIndices(LevelConverter.ToNative(Drawable(level)), level.TemplatePyramid, _editor.Room)));
-        _canvasLevel = level;
-        _canvasRoom = _editor.Room;
     }
 
     /// <summary>The game's assembler refuses broken stairs; draw what it can and let validation explain the rest.</summary>
@@ -97,41 +98,6 @@ internal sealed partial class LevelEditorScreen
         return _tileTextures[mapId] = texture;
     }
 
-    private void DrawOverlays(SpriteBatch batch)
-    {
-        var level = _editor.Level;
-        if (_grid)
-            for (int i = 1; i < 32; i++)
-            {
-                // Faint lines, a little stronger every four cells, so the tiles stay readable.
-                batch.Draw(_font.Pixel, new Rectangle(Canvas.X + i * 8, Canvas.Y + 8, 1, 176), i % 4 == 0 ? GridMajorColor : GridColor);
-                if (i < 23) batch.Draw(_font.Pixel, new Rectangle(Canvas.X, Canvas.Y + i * 8, 256, 1), (i - 1) % 4 == 0 ? GridMajorColor : GridColor);
-            }
-        foreach (var o in level.Objects.Where(o => o.Room == _editor.Room && o.Kind == ObjectKinds.Mummy))
-            if (_mummyTexture(o.Variant) is { } mummy)
-                batch.Draw(mummy, new Rectangle(Canvas.X + o.X, Canvas.Y + o.Y, 16, 16), Color.White);
-        foreach (var door in level.Doors.Where(d => d.Room == _editor.Room))
-        {
-            var area = CellRect(door.Left, door.Top, LevelDoor.Width, LevelDoor.Height);
-            Outline(batch, area, new Color(120, 200, 255));
-            _font.DrawString(batch, door.Slot == EntrySlot ? "IN" : $"{door.Slot + 1}", area.X + 2, area.Y + 2, new Color(120, 200, 255));
-            _font.DrawString(batch, $">{door.Destination:00}", area.X + 2, area.Y + 12, new Color(120, 200, 255));
-        }
-        foreach (var issue in _issues.Where(i => i.Room == _editor.Room && (i.CellX, i.CellY) != (0, 0)))
-            Outline(batch, CellRect(issue.CellX, issue.CellY, 1, 1), issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
-        if (_editor.SelectedObject is { } index && index < level.Objects.Length)
-            foreach (var (x, y) in LevelEditor.Footprint(level.Objects[index])) Outline(batch, CellRect(x, y, 1, 1), Accent);
-        if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } selected)
-            Outline(batch, CellRect(selected.Left, selected.Top, LevelDoor.Width, LevelDoor.Height), Accent);
-        if (_editor.SelectionArea is { } selection)
-            Outline(batch, CellRect(selection.X, selection.Y, selection.Width, selection.Height), Accent);
-        if (_editor.Clipboard is { } clip && _hover is { } at && _editor.Tool == EditorTool.Select && !_editor.StrokeActive)
-            Outline(batch, CellRect(at.X, at.Y, Math.Min(clip.Width, 32 - at.X), Math.Min(clip.Height, 22 - at.Y)), new Color(120, 230, 120) * 0.65f);
-        if (_flash is { } flash) Outline(batch, CellRect(flash.X - 1, flash.Y - 1, 3, 3), ErrorColor);
-        if (_hover is { } hover) Outline(batch, CellRect(hover.X, hover.Y, 1, 1), Color.White);
-        Outline(batch, new Rectangle(Canvas.X - 1, Canvas.Y - 1, Canvas.Width + 2, Canvas.Height + 2), PanelBorder);
-    }
-
     private void DrawHelp(SpriteBatch batch)
     {
         string[] lines =
@@ -152,11 +118,12 @@ internal sealed partial class LevelEditorScreen
             "H          REACH HINTS",
             "M          LEVEL MAP: ALL ROOMS, GAME PYRAMIDS",
             "N          NEXT PROBLEM   G  GRID",
+            "Z          WHOLE LEVEL: EVERY ROOM SIDE BY SIDE",
             "F5         TEST-PLAY (ESC RETURNS)",
             "ESC        BACK TO MENU",
             "PAD  STICK MOVES, A TOOL, B ERASE, X TOOL",
             "     LB RB TILE, Y UNDO, START TEST, BACK LEVELS",
-            "     L-STICK CLICK LEVEL MAP"
+            "     L-STICK CLICK LEVEL MAP, R-STICK CLICK WHOLE LEVEL"
         ];
         var area = new Rectangle(6, 6, LogicalWidth - 12, lines.Length * 10 + 12);
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 230));
@@ -185,9 +152,6 @@ internal sealed partial class LevelEditorScreen
         batch.Draw(_font.Pixel, new Rectangle(r.X, r.Y, 1, r.Height), color);
         batch.Draw(_font.Pixel, new Rectangle(r.Right - 1, r.Y, 1, r.Height), color);
     }
-
-    private static Rectangle CellRect(int x, int y, int width, int height) =>
-        new(Canvas.X + x * 8, Canvas.Y + y * 8, width * 8, height * 8);
 
     private static string KindLabel(string kind) => kind switch
     {

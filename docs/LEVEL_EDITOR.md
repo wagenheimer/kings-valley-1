@@ -141,14 +141,17 @@ during play, or with `--editor`. It starts on the level browser, so opening a sa
 pyramids is the first choice; **ESC** there edits a copy of pyramid 01. If the last session left unsaved work,
 the editor reopens that work instead.
 
-The screen is a workspace arranged like the King's Valley II editor, in a 480 × 300 frame scaled to the window:
+The screen is a workspace arranged like the King's Valley II editor, in a frame 300 pixels high scaled to the window. A wide window widens the frame (up to 800 × 300), so the
+docks move to the sides and the level view in the middle grows:
 
 - **Toolbar:** NEW, OPEN, SAVE, FROM GAME (the browser at the game's pyramids), UNDO and REDO on the
   left; CHECK (next problem) and TEST on the right. Below it, the level name with *UNSAVED CHANGES* or *SAVED*,
   and KEYS and BACK.
 - **Toolbox (left):** TERRAIN or OBJECTS, the tile palette at double size or the object list, and the paint mode:
   SELECT, BRUSH (PLACE for objects), FILL and ERASE.
-- **Room (middle):** the room at native size with GRID and MAP, and the level's problems under it.
+- **Level view (middle):** the room being edited, as large as the space allows, with GRID, WHOLE and MAP, and the
+  level's problems under it. **WHOLE** (or **Z**) zooms out to every room side by side; click in any room to edit it
+  there. The view is drawn at the window's own resolution, so it stays sharp at any size.
 - **Inspector (right):** the selected object or door with PREV/NEXT (variant or destination), DIR and DELETE, or
   the level's counts; ROOMS with a clickable picture of each room, ADD and REMOVE; CLIPBOARD with COPY and PASTE;
   CHECK with NEXT PROBLEM and REACH HINTS.
@@ -175,12 +178,13 @@ Every command is a button; the keys below remain shortcuts.
 | **N**, **G** | Jump to the next problem, toggle the grid |
 | **H** | Reachability hints: list gems that walking, jumps and stairs may not reach |
 | **M** | Level map: every room side by side; **PgUp/PgDn** page through the game's own pyramids and **Enter** opens one as a copy |
+| **Z** | Whole level: every room side by side in the level view, editable; **Z** again shows one room |
 | **Esc** | Clear the selection, then go back to the main menu (it never quits the game) |
 | **F5** | Test-play; **Esc** or **F5** returns, and clearing the pyramid or a Game Over also returns |
 
 With a gamepad, the stick or D-pad moves a cell cursor, **A** uses the tool, **B** erases, **X** changes
 tool, **LB/RB** change tile or object, **LT/RT** change room, **Y** undoes, **START** test-plays and **BACK**
-opens the levels. In dialogs, up/down move, **A** confirms and **B** cancels; in the unsaved-changes prompt
+opens the levels; clicking the left stick opens the level map and the right stick toggles the whole level. In dialogs, up/down move, **A** confirms and **B** cancels; in the unsaved-changes prompt
 **X** discards. During play the stick or D-pad moves and **A** jumps, like the arrows and space.
 
 ### Level browser

@@ -14,6 +14,7 @@ internal sealed partial class LevelEditorScreen
             case "browser-view": ToggleBrowserView(); break;
             case "hints": RunReachabilityHints(); break;
             case "help": _help = !_help; break;
+            case "whole": ToggleWholeLevel(); break;
             case "map": OpenMap(); break;
             case "map-next": PageMap(1); break;
             case "map-close": CloseMap(); break;
