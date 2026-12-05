@@ -111,20 +111,15 @@ internal sealed partial class RoomViewerGame
             case 309: _smokeCapture = "editor-08c-map-game-pyramid"; break;
             case 310:
                 _editorScreen.SmokeCommand("map-close");
-                _editorScreen.SmokeCommand("campaign");
-                _editorScreen.SmokeCommand("campaign-add");
-                Log("Campaign panel opened, level added");
                 break;
-            case 315: _smokeCapture = "editor-09-campaign"; break;
             case 320:
-                _editorScreen.SmokeCommand("campaign-play");
-                Log($"Campaign play active={_customPlaying}, length={_session!.CampaignLength}, pyramid={_session.Pyramid + 1}");
+                _editorScreen.SmokeCommand("play-level");
+                Log($"Custom play active={_customPlaying}, pyramid={_session!.Pyramid + 1}");
                 break;
-            case 460: _smokeCapture = "editor-10-campaign-play"; break;
+            case 460: _smokeCapture = "editor-10-custom-play"; break;
             case 470:
-                EndTest("Back from the campaign.");
-                _editorScreen.SmokeCommand("campaign-close");
-                Log($"Returned from campaign: active={_customPlaying}, custom={_session!.UsesCustomStage}");
+                EndTest("Back from the custom level.");
+                Log($"Returned from custom play: active={_customPlaying}, custom={_session!.UsesCustomStage}");
                 editor.Tool = EditorTool.Fill;
                 editor.PaintTile = LevelTemplates.Brick;
                 editor.PointerDown(5, 3); editor.PointerUp();
@@ -137,7 +132,7 @@ internal sealed partial class RoomViewerGame
                 _editorScreen.SmokeCommand("cancel");
                 _editorScreen.SmokeCommand("play-browser");
                 Log($"Recovery copy written={File.Exists(Path.Combine(EditorDataRoot, "Levels", "Recovery", "recovery.kv1level"))}");
-                Log($"Saved levels={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1level").Length}, campaigns={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1campaign").Length}");
+                Log($"Saved levels={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1level").Length}");
                 break;
             case 500: _smokeCapture = "editor-12-play-browser"; break;
             case 510:

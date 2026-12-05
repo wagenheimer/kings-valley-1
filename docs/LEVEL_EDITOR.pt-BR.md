@@ -130,8 +130,7 @@ problema traz sala e célula, e o editor pula até ele.
 2. **Fase 2 — fluxo de trabalho (pronta).** Navegador de fases com miniaturas, modelo de fase em branco, autosave de
    recuperação, aviso de alterações não salvas, seleção retangular com copiar/colar, balde de tinta, edição
    de portas (destino, direção), adicionar ou remover salas, minimapa.
-3. **Fase 3 — campanha e jogo (pronta).** Campanhas customizadas (lista ordenada de fases ligadas por portas), jogar
-   fases customizadas pelo menu principal, dicas de alcance (dá para chegar a toda gema andando, subindo
+3. **Fase 3 — jogo (pronta).** Jogar fases customizadas pelo menu principal, dicas de alcance (dá para chegar a toda gema andando, subindo
    escadas e pulando), paridade de mouse e controle.
 4. **Fase 4 — biblioteca de editor compartilhada.** Depois de uma auditoria de procedência, levar as peças
    comuns (histórico, câmera de mundo, diálogos de arquivo, envelope de documento) para um pacote
@@ -148,8 +147,8 @@ trabalho não salvo, o editor reabre esse trabalho.
 A tela é uma área de trabalho organizada como a do editor do King's Valley II, num quadro de 480 × 300
 ampliado para a janela:
 
-- **Barra de ferramentas:** NEW, OPEN, SAVE, FROM GAME (o navegador já nas pirâmides do jogo), CAMPAIGN, UNDO
-  e REDO à esquerda; CHECK (próximo problema) e TEST à direita. Embaixo, o nome da fase com *UNSAVED CHANGES*
+- **Barra de ferramentas:** NEW, OPEN, SAVE, FROM GAME (o navegador já nas pirâmides do jogo), UNDO e
+  REDO à esquerda; CHECK (próximo problema) e TEST à direita. Embaixo, o nome da fase com *UNSAVED CHANGES*
   ou *SAVED*, e KEYS e BACK.
 - **Caixa de ferramentas (esquerda):** TERRAIN ou OBJECTS, a paleta de tiles em tamanho dobrado ou a lista de
   objetos, e o modo: SELECT, BRUSH (PLACE para objetos), FILL e ERASE.
@@ -180,7 +179,6 @@ Todo comando é um botão; as teclas abaixo continuam como atalhos.
 | **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
 | **H** | Dicas de alcance: lista gemas que andar, pular e escadas talvez não alcancem |
 | **M** | Mapa da fase: todas as salas lado a lado; **PgUp/PgDn** passam pelas pirâmides do próprio jogo e **Enter** abre uma como cópia |
-| **Ctrl+K** | Painel de campanha |
 | **Esc** | Limpa a seleção; depois volta ao menu principal (nunca fecha o jogo) |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
 
@@ -190,21 +188,7 @@ apaga, **X** troca a ferramenta, **LB/RB** trocam tile ou objeto, **LT/RT** troc
 aviso de não salvo, **X** descarta. Jogando, o analógico ou o direcional move e **A** pula, como as setas e o
 espaço.
 
-### Campanhas
-
-Uma campanha é a sua versão das quinze pirâmides do jogo: fases gravadas jogadas uma depois da outra, como um jogo
-só. O cabeçalho do navegador e o painel de campanha dizem isso na tela. É uma lista ordenada de fases gravadas (`.kv1campaign` na mesma pasta
-`Levels`). A fase N é jogada como pirâmide N, então o destino de uma porta é uma posição na campanha, e toda
-porta da última fase encerra a campanha com a sequência final do jogo. Cada fase mantém os gráficos da sua
-pirâmide-modelo; a linha de baixo mostra a posição na campanha como número da pirâmide.
-
-No painel de campanha (**Ctrl+K**): **A** adiciona a fase que você está editando depois da destacada (gravando
-antes), **Del** remove, **Shift+Cima/Baixo** muda a posição, **Enter** abre a fase para edição e **F5** joga a
-campanha. Cada mudança é gravada na hora. O painel aponta fases que faltam, fases com erro, portas que levam
-além da campanha e fases às quais nenhuma porta leva.
-
-A campanha aponta para as fases pelo nome do arquivo, então editar uma fase muda todas as campanhas que a usam.
-Para compartilhar uma campanha, mande o `.kv1campaign` junto com os arquivos `.kv1level`.
+### Navegador de fases
 
 O navegador de fases (**Ctrl+O**) também lista as pirâmides do próprio jogo (**GAME PYRAMID 01** em diante);
 abrir uma cria uma cópia para editar.
@@ -220,8 +204,8 @@ desenhada com a arte desta edição, usa o esquema `LevelThumbnail`: um pixel po
 e objetos em cores próprias. A ideia das miniaturas vem do editor do King's Valley II (`StageThumbnail`, do mesmo
 autor); nenhum código foi copiado.
 
-**CUSTOM LEVELS** no menu inicial abre o mesmo navegador no modo de jogo: **Enter** joga a campanha destacada,
-ou uma fase sozinha como jogo de uma fase, e **Esc** volta ao menu. Sair do jogo com **Esc**, terminar ou um
+**CUSTOM LEVELS** no menu inicial abre o mesmo navegador no modo de jogo: **Enter** joga a fase destacada como
+um jogo próprio (sair por uma porta encerra o jogo), e **Esc** volta ao menu. Sair do jogo com **Esc**, terminar ou um
 Game Over voltam ao navegador.
 
 ### Dicas de alcance
@@ -244,8 +228,8 @@ Salas além das que a pirâmide-modelo tem usam os gráficos da última sala del
 menor slot em uso, marcada **IN** na tela.
 
 `--editor-smoke <pasta nova>` roda uma sessão roteirizada na sua própria extração (editar, desfazer/refazer,
-testar, voltar, colar área, fase em branco com duas salas, navegador, dicas de alcance, campanha e jogar a
-campanha, aviso de não salvo e navegador de jogo) e grava capturas BMP e um resumo lá. As fases, campanhas e a
+testar, voltar, colar área, fase em branco com duas salas, navegador, dicas de alcance, jogar uma fase gravada,
+aviso de não salvo e navegador de jogo) e grava capturas BMP e um resumo lá. As fases e a
 cópia de recuperação ficam em `user-data` dentro dessa pasta.
 
 ## Testes

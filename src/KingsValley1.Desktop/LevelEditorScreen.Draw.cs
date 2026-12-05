@@ -149,7 +149,7 @@ internal sealed partial class LevelEditorScreen
             "PGUP PGDN  COPY ANOTHER PYRAMID",
             "CTRL+Z/Y   UNDO / REDO",
             "CTRL+S SAVE  CTRL+O LEVELS  CTRL+N NEW",
-            "CTRL+K     CAMPAIGN   H  REACH HINTS",
+            "H          REACH HINTS",
             "M          LEVEL MAP: ALL ROOMS, GAME PYRAMIDS",
             "N          NEXT PROBLEM   G  GRID",
             "F5         TEST-PLAY (ESC RETURNS)",

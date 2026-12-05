@@ -122,7 +122,6 @@ internal sealed partial class LevelEditorScreen : IDisposable
             if (Pressed(keys, Keys.Y) && _editor.Redo()) Say(_editor.Status);
             if (Pressed(keys, Keys.S)) Save();
             if (Pressed(keys, Keys.O)) OpenBrowser();
-            if (Pressed(keys, Keys.K)) OpenCampaignPanel();
             if (Pressed(keys, Keys.N)) Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); });
             if (Pressed(keys, Keys.C)) { _editor.Copy(); Say(_editor.Status); }
             if (Pressed(keys, Keys.V)) PasteHere();

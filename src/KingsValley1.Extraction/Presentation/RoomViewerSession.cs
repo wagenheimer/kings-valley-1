@@ -55,7 +55,7 @@ public sealed class RoomViewerSession
     public bool MapAvailable=>_mapPresentation!=null;
     public bool HasKonamiLogo=>_konamiVram!=null && _konamiRegs!=null;
     public bool HasTitleScreen=>_titleVram!=null && _titleRegs!=null;
-    public bool CampaignComplete {get;private set;}
+    public bool GameComplete {get;private set;}
     public IEnumerable<int> MapPatterns=>_worldMapProfile==null?Enumerable.Empty<int>():_worldMapProfile.OutgoingPatterns.Concat(_worldMapProfile.IncomingPatterns).Append(_worldMapProfile.OutlinePattern).Concat(_worldMapProfile.PageMarkers?.Select(m=>m.Pattern)??[]).Select(b=>(int)b).Distinct();
     public IEnumerable<int> MapColors=>_worldMapProfile==null?Enumerable.Empty<int>():_worldMapProfile.Colors.Concat(_worldMapProfile.PageMarkers?.Select(m=>m.Color)??[]).Select(b=>(int)b).Distinct();
     public MapMarker? MapOutline=>_worldMap?.MapVisible==true && _worldMap.ActorsVisible?_worldMap.Outline:null;
@@ -170,36 +170,30 @@ public sealed class RoomViewerSession
     }
 
     private int[]? _captureTemplates;
-    private int? _campaignLength;
+    private bool _customLevel;
     public MotionProfile Motion => _motion;
     public PickupRules Pickup => _pickupRules;
-    public int? CampaignLength => _campaignLength;
 
     /// <summary>
-    /// Plays custom levels as pyramids 1..N, each drawn with its own template pyramid's graphics, until
-    /// <see cref="RestoreOriginalStages"/>. Leaving level N through any door shows the ending.
+    /// Plays a custom level as pyramid 1, drawn with its template pyramid's graphics, until
+    /// <see cref="RestoreOriginalStages"/>. Leaving it through any door shows the ending.
     /// </summary>
-    public void UseCustomCampaign(IReadOnlyList<(NativeStage Stage, int TemplatePyramid)> levels)
+    public void UseCustomLevel(NativeStage stage, int templatePyramid)
     {
-        if (levels.Count == 0 || levels.Count > PyramidCount) throw new ArgumentOutOfRangeException(nameof(levels), $"A campaign has 1 to {PyramidCount} levels.");
+        if (templatePyramid < 0 || templatePyramid >= PyramidCount) throw new InvalidDataException("The level uses a missing template pyramid.");
+        if (stage.Width is not (32 or 64 or 96)) throw new InvalidDataException("A level holds one to three rooms.");
+        NativeRoomAssembler.Assemble(stage, initializeKnives: true);
         var stages = _originalInventory.Stages.ToArray();
         var templates = Enumerable.Range(0, PyramidCount).ToArray();
-        for (int i = 0; i < levels.Count; i++)
-        {
-            var (stage, template) = levels[i];
-            if (template < 0 || template >= PyramidCount) throw new InvalidDataException($"Level {i + 1} uses a missing template pyramid.");
-            if (stage.Width is not (32 or 64 or 96)) throw new InvalidDataException($"Level {i + 1} holds one to three rooms.");
-            NativeRoomAssembler.Assemble(stage, initializeKnives: true);
-            stages[i] = stage;
-            templates[i] = template;
-        }
+        stages[0] = stage;
+        templates[0] = templatePyramid;
         _inventory = _originalInventory with { Stages = stages };
         _captureTemplates = templates;
-        _campaignLength = levels.Count;
+        _customLevel = true;
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
 
-    /// <summary>The bottom line shows the template's pyramid number; a campaign level shows its own.</summary>
+    /// <summary>The bottom line shows the template's pyramid number; a custom level shows its own.</summary>
     private static void PatchPyramidNumber(byte[] vram, byte[] regs, int shown, int actual)
     {
         int row = ((regs[2] & 15) << 10) + 23 * 32;
@@ -218,7 +212,7 @@ public sealed class RoomViewerSession
     {
         _inventory = _originalInventory;
         _captureTemplates = null;
-        _campaignLength = null;
+        _customLevel = false;
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
 
@@ -367,7 +361,7 @@ public sealed class RoomViewerSession
     {
         if(pyramid<0 || pyramid>=PyramidCount)throw new ArgumentOutOfRangeException(nameof(pyramid));
         ChangePyramid(pyramid-Pyramid);
-        _completedPyramids.Clear(); CampaignComplete=false;
+        _completedPyramids.Clear(); GameComplete=false;
         _life=new PlayerLifeCycle(_death); _extraLife.Reset();
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
@@ -386,7 +380,7 @@ public sealed class RoomViewerSession
         Room=_attemptX/256;
         Player = CreatePlayer(_attemptX, _attemptY);
     }
-    public void EndPlayerLab() { _worldMap=null; CampaignComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { _worldMap=null; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -399,7 +393,7 @@ public sealed class RoomViewerSession
             if (LifeState == PlayerLifeState.GameOver && lifeVersion != _life.Version) _sounds.Enqueue(26);
             return lifeVersion!=_life.Version;
         }
-        if(CampaignComplete) return false;
+        if(GameComplete) return false;
         if(_worldMap!=null) return StepWorldMap();
         if(_doorTransit!=null) return StepDoorTransit();
         int previousPhase = NativeRoomAnimation.PhaseAt(_animationTick);
@@ -501,9 +495,9 @@ public sealed class RoomViewerSession
         }
         else if(action==TransitAction.Depart)
         {
-            // In a custom campaign every door of the last level leads to the ending.
-            var door=_campaignLength==Pyramid+1?exit.Door with {DestinationPyramid=1}:exit.Door;
-            _worldMap=new WorldMapSequence(_worldMapProfile!,_worldTick,Pyramid+1,door,_mapPresentation?.GoalMusicGateCall??0,_campaignLength);
+            // Every door of a custom level leads to the ending.
+            var door=_customLevel?exit.Door with {DestinationPyramid=1}:exit.Door;
+            _worldMap=new WorldMapSequence(_worldMapProfile!,_worldTick,Pyramid+1,door,_mapPresentation?.GoalMusicGateCall??0,_customLevel?1:null);
         }
         else if(action==TransitAction.Arrived)
         {
@@ -521,7 +515,7 @@ public sealed class RoomViewerSession
         if(map.Sound is int sound)_sounds.Enqueue(sound);
         if(map.Complete)
         {
-            if(map.IsGoal){CampaignComplete=true;_doorTransit=null;_activeExit=null;_sounds.Enqueue(0);}
+            if(map.IsGoal){GameComplete=true;_doorTransit=null;_activeExit=null;_sounds.Enqueue(0);}
             else StartDestination(map.Door);
         }
         return true;
@@ -583,7 +577,7 @@ public sealed class RoomViewerSession
     public void StartTrapLab()
     {
         int stage=Array.FindIndex(_inventory.Stages,s=>s.Objects.Any(o=>o.Kind=="trapWall"));
-        if(!IsExpanded || stage<0)throw new InvalidDataException("The trap-wall diagnostic requires the expanded disk campaign.");
+        if(!IsExpanded || stage<0)throw new InvalidDataException("The trap-wall diagnostic requires the expanded disk.");
         StartPlayerLab(stage);
         var p=_inventory.Stages[stage].Objects.First(o=>o.Kind=="trapWall").Position;
         Room=p.Room;Player=CreatePlayer(p.Room*256+p.X,p.Y);
@@ -694,7 +688,7 @@ public sealed class RoomViewerSession
         Room = Math.Clamp(state.Room, 0, RoomCount - 1);
         Player = CreatePlayer(state.PlayerX, state.PlayerY);
         Player.RestorePose(state.PlayerX, state.PlayerY, state.PlayerFraction, state.PlayerStatus, state.PlayerFacing, state.PlayerFrame);
-        CampaignComplete = false;
+        GameComplete = false;
         _sounds.Clear();
         _sounds.Enqueue(11);
     }

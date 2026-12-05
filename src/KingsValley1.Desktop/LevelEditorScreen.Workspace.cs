@@ -57,7 +57,6 @@ internal sealed partial class LevelEditorScreen
         Button(batch, Next("OPEN"), "OPEN", OpenEditBrowser);
         Button(batch, Next("SAVE", 9), "SAVE", Save);
         Button(batch, Next("FROM GAME"), "FROM GAME", OpenGameBrowser);
-        Button(batch, Next("CAMPAIGN", 9), "CAMPAIGN", OpenCampaignPanel);
         Button(batch, Next("UNDO"), "UNDO", () => { if (_editor.Undo()) Say(_editor.Status); }, enabled: _editor.History.CanUndo);
         Button(batch, Next("REDO"), "REDO", () => { if (_editor.Redo()) Say(_editor.Status); }, enabled: _editor.History.CanRedo);
 

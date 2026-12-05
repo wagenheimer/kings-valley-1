@@ -295,7 +295,7 @@ internal sealed partial class RoomViewerGame : Game
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
         if (_titlePhase == TitlePhase.KonamiLogo) { Window.Title = "King's Valley I | KONAMI"; return; }
         if (_titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) { Window.Title = $"King's Valley I - {_session.EditionName}"; return; }
-        if (_session.CampaignComplete) { Window.Title = "King's Valley I - GOAL | R: new run | Native ending presentation pending"; return; }
+        if (_session.GameComplete) { Window.Title = "King's Valley I - GOAL | R: new run | Native ending presentation pending"; return; }
         if (_session.MapSequence is { } map) { Window.Title = $"King's Valley I - PYRAMID MAP | {map.SourcePyramid:00} to {map.Door.DestinationPyramid:00} | R: new run"; return; }
         if (_lab) { Window.Title = $"King's Valley I - {_session.EditionName} | Pyramid {_session.Pyramid + 1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Lives: {_session.Reserves} spare | {_session.LifeState} | Space: jump/use tool | R: new run | ESC: menu"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid + 1:00} / Room {_session.Room + 1} | Left/Right: room | PgUp/PgDn: pyramid | P: player lab | ESC: menu";
@@ -789,9 +789,9 @@ internal sealed partial class RoomViewerGame : Game
                 }
             }
             if (_session.StepPlayer(input)) dirty = true;
-            if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.CampaignComplete))
+            if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.GameComplete))
             { EndTest("Level cleared! Back in the editor."); _previous = keys; base.Update(gameTime); return; }
-            if (_customPlaying && _session.CampaignComplete)
+            if (_customPlaying && _session.GameComplete)
             { EndTest($"{_customTitle} complete! Score {_session.Score}."); _previous = keys; base.Update(gameTime); return; }
             if (_customPlaying && _session.LifeState == PlayerLifeState.GameOver)
             { EndTest($"Game over in {_customTitle}. Score {_session.Score}."); _previous = keys; base.Update(gameTime); return; }
@@ -977,13 +977,14 @@ internal sealed partial class RoomViewerGame : Game
         }
     }
 
-    /// <summary>Plays saved custom levels as a game: level N is pyramid N, and leaving the last one ends it.</summary>
-    private void StartCustomPlay(IReadOnlyList<CustomLevel> levels, string title)
+    /// <summary>Plays a saved custom level as a game of its own: leaving it through a door ends the game.</summary>
+    private void StartCustomPlay(CustomLevel level)
     {
         var session = _session!;
+        string title = level.Name;
         try
         {
-            session.UseCustomCampaign([.. levels.Select(l => (LevelConverter.ToNative(l), l.TemplatePyramid))]);
+            session.UseCustomLevel(LevelConverter.ToNative(level), level.TemplatePyramid);
             session.StartPlayerLab(0, enterThroughDoor: true);
             _lab = true;
             _customPlaying = true;

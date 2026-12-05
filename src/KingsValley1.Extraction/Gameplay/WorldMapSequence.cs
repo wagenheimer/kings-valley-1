@@ -2,7 +2,7 @@ using KingsValley1.Extraction.Stages;
 namespace KingsValley1.Extraction.Gameplay;
 public enum WorldMapPhase { Begin,WipeDeparture,Setup,Showing,BeginArrival,WipeMap,Complete }
 public readonly record struct MapMarker(byte Y,byte X,byte Pattern,byte Color);
-/// <param name="goalPyramid">The pyramid whose door to pyramid 1 ends the game; the profile's last node unless a custom campaign is shorter.</param>
+/// <param name="goalPyramid">The pyramid whose door to pyramid 1 ends the game; the profile's last node unless a custom level ends the game sooner.</param>
 public sealed class WorldMapSequence(WorldMapProfile profile,int timer,int sourcePyramid,NativeDoor door,int goalMusicGateCall=0,int? goalPyramid=null)
 {
     public WorldMapPhase Phase {get;private set;}

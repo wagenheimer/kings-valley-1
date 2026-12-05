@@ -55,12 +55,6 @@ internal sealed partial class LevelEditorScreen
                 if (PadPressed(pad, Buttons.A) || PadPressed(pad, Buttons.Start)) ActivateHighlighted();
                 else if (PadPressed(pad, Buttons.B) || PadPressed(pad, Buttons.Back)) CloseBrowser();
                 break;
-            case Modal.Campaign:
-                if (move.Y != 0) MoveCampaignCursor(move.Y, pad.IsButtonDown(Buttons.RightShoulder));
-                if (PadPressed(pad, Buttons.X)) AddCurrentLevelToCampaign();
-                if (PadPressed(pad, Buttons.Start)) PlayCampaign(_campaign!);
-                else if (PadPressed(pad, Buttons.B)) { _modal = Modal.None; Say("Campaign saved."); }
-                break;
             case Modal.Map:
                 if (PadPressed(pad, Buttons.LeftShoulder) || move.X < 0) PageMap(-1);
                 if (PadPressed(pad, Buttons.RightShoulder) || move.X > 0) PageMap(1);

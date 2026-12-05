@@ -8,7 +8,7 @@ namespace KingsValley1.Desktop;
 /// <summary>Level browser, the unsaved-changes prompt and recovery autosave.</summary>
 internal sealed partial class LevelEditorScreen
 {
-    private enum Modal { None, Browser, UnsavedPrompt, Campaign, Map }
+    private enum Modal { None, Browser, UnsavedPrompt, Map }
 
     /// <summary>About fifteen seconds at the game's fixed 60 updates per second.</summary>
     private const int RecoveryIntervalFrames = 15 * 60;
@@ -31,7 +31,6 @@ internal sealed partial class LevelEditorScreen
     private void HandleModalKeys(KeyboardState keys)
     {
         if (_modal == Modal.UnsavedPrompt) HandlePromptKeys(keys);
-        else if (_modal == Modal.Campaign) HandleCampaignKeys(keys);
         else if (_modal == Modal.Map) HandleMapKeys(keys);
         else HandleBrowserKeys(keys);
     }
@@ -113,7 +112,6 @@ internal sealed partial class LevelEditorScreen
     {
         if (_modal == Modal.Browser) DrawBrowser(batch);
         else if (_modal == Modal.UnsavedPrompt) DrawPrompt(batch);
-        else if (_modal == Modal.Campaign) DrawCampaign(batch);
         else if (_modal == Modal.Map) DrawMap(batch);
     }
 
