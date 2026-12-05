@@ -140,6 +140,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
         if (Pressed(keys, Keys.G)) _grid = !_grid;
         if (Pressed(keys, Keys.N)) JumpToNextIssue();
         if (Pressed(keys, Keys.H)) RunReachabilityHints();
+        if (Pressed(keys, Keys.M)) OpenMap();
         if (Pressed(keys, Keys.F1)) _help = !_help;
         if (Pressed(keys, Keys.PageUp)) OpenPyramid(_editor.Level.TemplatePyramid - 1);
         if (Pressed(keys, Keys.PageDown)) OpenPyramid(_editor.Level.TemplatePyramid + 1);
@@ -290,5 +291,6 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _canvas.Dispose();
         foreach (var texture in _tileTextures.Values) texture.Dispose();
         foreach (var entry in _entries.Values) entry.Thumbnail?.Dispose();
+        ReleaseMapRooms();
     }
 }

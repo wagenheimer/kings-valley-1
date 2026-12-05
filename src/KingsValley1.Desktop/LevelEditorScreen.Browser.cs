@@ -11,7 +11,7 @@ namespace KingsValley1.Desktop;
 /// </summary>
 internal sealed partial class LevelEditorScreen
 {
-    private enum RowKind { NewLevel, NewCampaign, Campaign, Level }
+    private enum RowKind { NewLevel, NewCampaign, Campaign, Level, Pyramid }
     private sealed record BrowserRow(RowKind Kind, string Label, string Path);
     private sealed record BrowserEntry(CustomLevel? Level, Texture2D? Thumbnail, CustomCampaign? Campaign, string Detail);
 
@@ -43,6 +43,8 @@ internal sealed partial class LevelEditorScreen
         }
         rows.AddRange(_store.ListCampaigns().Select(c => new BrowserRow(RowKind.Campaign, "CAMPAIGN " + c.Campaign.Name, c.Path)));
         rows.AddRange(_store.List().Select(l => new BrowserRow(RowKind.Level, l.Name, l.Path)));
+        if (!_playMode) // the game's own levels, opened as a copy
+            rows.AddRange(Enumerable.Range(0, _session.PyramidCount).Select(p => new BrowserRow(RowKind.Pyramid, $"GAME PYRAMID {p + 1:00}", p.ToString(System.Globalization.CultureInfo.InvariantCulture))));
         _rows = rows;
         _browserCursor = Math.Clamp(_browserCursor, 0, Math.Max(0, rows.Count - 1));
         _confirmDelete = false;
@@ -102,6 +104,10 @@ internal sealed partial class LevelEditorScreen
                 CloseBrowser();
                 OpenCampaign(NewCampaign(), null);
                 break;
+            case RowKind.Pyramid:
+                CloseBrowser();
+                OpenPyramid(PyramidOf(row));
+                break;
             case RowKind.Campaign:
                 var campaign = Entry(row).Campaign;
                 if (campaign == null) { Say($"{row.Label} cannot be read."); return; }
@@ -150,6 +156,8 @@ internal sealed partial class LevelEditorScreen
         PlayRequested?.Invoke(levels, title);
     }
 
+    private static int PyramidOf(BrowserRow row) => int.Parse(row.Path, System.Globalization.CultureInfo.InvariantCulture);
+
     private CustomLevel BlankLevel() =>
         LevelTemplates.Blank(Edition, _session.SourceSha1, _editor.Level.TemplatePyramid, _session.PyramidCount);
 
@@ -171,6 +179,7 @@ internal sealed partial class LevelEditorScreen
             {
                 case RowKind.NewLevel: level = BlankLevel(); break;
                 case RowKind.NewCampaign: detail = "AN ORDERED LIST OF LEVELS"; break;
+                case RowKind.Pyramid: level = FromPyramid(PyramidOf(row)); detail = "THE GAME'S OWN LEVEL. ENTER OPENS A COPY"; break;
                 case RowKind.Campaign:
                     campaign = _store.LoadCampaign(row.Path);
                     var levels = _store.LoadCampaignLevels(campaign);
@@ -213,6 +222,7 @@ internal sealed partial class LevelEditorScreen
             var color = r == _browserCursor ? Accent : row.Kind switch
             {
                 RowKind.NewLevel or RowKind.NewCampaign => new Color(120, 230, 120),
+                RowKind.Pyramid => new Color(230, 190, 120),
                 RowKind.Campaign => new Color(120, 200, 255),
                 _ => Color.White
             };
@@ -222,7 +232,7 @@ internal sealed partial class LevelEditorScreen
         }
         if (_rows.Count == 0) _font.DrawString(batch, "NOTHING SAVED YET", x, y + 4, Dim);
         if (Highlighted is { } highlighted) DrawBrowserDetails(batch, highlighted, area.X + 176, area.Y + 18);
-        string keys = _playMode ? "ENTER PLAY  ESC MENU  CLICK TWICE PLAYS" : "ENTER OPEN  DEL DELETE  ESC CLOSE  CLICK TWICE OPENS";
+        string keys = _playMode ? "ENTER PLAY  ESC MENU  2 CLICKS PLAY" : "ENTER OPEN  DEL DELETE  ESC CLOSE  2 CLICKS OPEN";
         _font.DrawString(batch, keys, area.X + 6, area.Bottom - 11, Dim);
     }
 
@@ -244,7 +254,7 @@ internal sealed partial class LevelEditorScreen
             _font.DrawString(batch, $"{level.Rooms} ROOM(S)  PYR {level.TemplatePyramid + 1:00}", x, y, Dim); y += 10;
             _font.DrawString(batch, $"{level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES", x, y, Dim); y += 10;
         }
-        for (int i = 0; i < 3 && entry.Detail.Length > i * 21; i++)
-            _font.DrawString(batch, entry.Detail.Substring(i * 21, Math.Min(21, entry.Detail.Length - i * 21)), x, y + i * 10, Dim);
+        var detail = Wrap(entry.Detail, 21, 3);
+        for (int i = 0; i < detail.Count; i++) _font.DrawString(batch, detail[i], x, y + i * 10, Dim);
     }
 }

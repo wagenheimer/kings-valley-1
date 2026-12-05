@@ -161,6 +161,7 @@ não salvo que a última sessão deixou.
 | **Ctrl+N** | Fase em branco: uma sala murada com porta de entrada |
 | **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
 | **H** | Dicas de alcance: lista gemas que andar, pular e escadas talvez não alcancem |
+| **M** | Mapa da fase: todas as salas lado a lado; **PgUp/PgDn** passam pelas pirâmides do próprio jogo e **Enter** abre uma como cópia |
 | **Ctrl+K** | Painel de campanha |
 | **Esc** | Limpa a seleção; depois sai do editor |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
@@ -185,6 +186,9 @@ além da campanha e fases às quais nenhuma porta leva.
 
 A campanha aponta para as fases pelo nome do arquivo, então editar uma fase muda todas as campanhas que a usam.
 Para compartilhar uma campanha, mande o `.kv1campaign` junto com os arquivos `.kv1level`.
+
+O navegador de fases (**Ctrl+O**) também lista as pirâmides do próprio jogo (**GAME PYRAMID 01** em diante);
+abrir uma cria uma cópia para editar.
 
 **CUSTOM LEVELS** no menu inicial abre o mesmo navegador no modo de jogo: **Enter** joga a campanha destacada,
 ou uma fase sozinha como jogo de uma fase, e **Esc** volta ao menu. Sair do jogo com **Esc**, terminar ou um

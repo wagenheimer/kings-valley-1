@@ -89,7 +89,7 @@ internal sealed partial class RoomViewerGame
             case 280:
                 _editorScreen.SmokeCommand("save");
                 _editorScreen.SmokeCommand("browser");
-                _editorScreen.SmokeCommand("browser-down");
+                for (int i = 0; i < 4; i++) _editorScreen.SmokeCommand("browser-down"); // onto GAME PYRAMID 01
                 Log("Browser opened");
                 break;
             case 290: _smokeCapture = "editor-07-browser"; break;
@@ -98,8 +98,16 @@ internal sealed partial class RoomViewerGame
                 _editorScreen.SmokeCommand("hints");
                 Log("Reachability hints ran");
                 break;
+            case 302: _editorScreen.SmokeCommand("help"); break;
+            case 303: _smokeCapture = "editor-07b-help"; break;
+            case 304: _editorScreen.SmokeCommand("help"); break;
             case 305: _smokeCapture = "editor-08-hints"; break;
+            case 306: _editorScreen.SmokeCommand("map"); break;
+            case 307: _smokeCapture = "editor-08b-map"; break;
+            case 308: _editorScreen.SmokeCommand("map-next"); _editorScreen.SmokeCommand("map-next"); break;
+            case 309: _smokeCapture = "editor-08c-map-game-pyramid"; break;
             case 310:
+                _editorScreen.SmokeCommand("map-close");
                 _editorScreen.SmokeCommand("campaign");
                 _editorScreen.SmokeCommand("campaign-add");
                 Log("Campaign panel opened, level added");

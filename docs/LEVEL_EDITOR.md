@@ -158,6 +158,7 @@ unsaved work that the last session left behind.
 | **Ctrl+N** | New blank level: one walled room with an entry door |
 | **N**, **G** | Jump to the next problem, toggle the grid |
 | **H** | Reachability hints: list gems that walking, jumps and stairs may not reach |
+| **M** | Level map: every room side by side; **PgUp/PgDn** page through the game's own pyramids and **Enter** opens one as a copy |
 | **Ctrl+K** | Campaign panel |
 | **Esc** | Clear the selection, then leave the editor |
 | **F5** | Test-play; **Esc** or **F5** returns, and clearing the pyramid or a Game Over also returns |
@@ -181,6 +182,9 @@ doors that lead past the campaign and levels no door leads to.
 
 A campaign refers to its levels by file name, so editing a level changes every campaign that uses it. To share
 a campaign, share its `.kv1campaign` file together with its `.kv1level` files.
+
+The level browser (**Ctrl+O**) also lists the game's own pyramids (**GAME PYRAMID 01** onwards); opening one
+makes a copy to edit.
 
 **CUSTOM LEVELS** in the startup menu opens the same browser in play mode: **Enter** plays the highlighted
 campaign, or a single level as a one-level game, and **Esc** returns to the menu. Leaving a game with **Esc**,

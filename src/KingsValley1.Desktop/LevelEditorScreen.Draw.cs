@@ -8,7 +8,7 @@ namespace KingsValley1.Desktop;
 internal sealed partial class LevelEditorScreen
 {
     private static readonly Color PanelFill = new(16, 16, 40), PanelBorder = new(70, 70, 140), Accent = new(255, 220, 80),
-        Dim = new(150, 150, 170), ErrorColor = new(255, 80, 80), WarningColor = new(255, 170, 60), GridColor = new(255, 255, 255, 28);
+        Dim = new(150, 150, 170), ErrorColor = new(255, 80, 80), WarningColor = new(255, 170, 60), GridColor = Color.White * 0.09f, GridMajorColor = Color.White * 0.16f;
 
     private readonly GraphicsDevice _device;
     private readonly PixelFont _font;
@@ -113,8 +113,9 @@ internal sealed partial class LevelEditorScreen
         if (_grid)
             for (int i = 1; i < 32; i++)
             {
-                batch.Draw(_font.Pixel, new Rectangle(Canvas.X + i * 8, Canvas.Y + 8, 1, 176), GridColor);
-                if (i < 23) batch.Draw(_font.Pixel, new Rectangle(Canvas.X, Canvas.Y + i * 8, 256, 1), GridColor);
+                // Faint lines, a little stronger every four cells, so the tiles stay readable.
+                batch.Draw(_font.Pixel, new Rectangle(Canvas.X + i * 8, Canvas.Y + 8, 1, 176), i % 4 == 0 ? GridMajorColor : GridColor);
+                if (i < 23) batch.Draw(_font.Pixel, new Rectangle(Canvas.X, Canvas.Y + i * 8, 256, 1), (i - 1) % 4 == 0 ? GridMajorColor : GridColor);
             }
         foreach (var o in level.Objects.Where(o => o.Room == _editor.Room && o.Kind == ObjectKinds.Mummy))
             if (_mummyTexture(o.Variant) is { } mummy)
@@ -135,7 +136,7 @@ internal sealed partial class LevelEditorScreen
         if (_editor.SelectionArea is { } selection)
             Outline(batch, CellRect(selection.X, selection.Y, selection.Width, selection.Height), Accent);
         if (_editor.Clipboard is { } clip && _hover is { } at && _editor.Tool == EditorTool.Select && !_editor.StrokeActive)
-            Outline(batch, CellRect(at.X, at.Y, Math.Min(clip.Width, 32 - at.X), Math.Min(clip.Height, 22 - at.Y)), new Color(120, 230, 120, 160));
+            Outline(batch, CellRect(at.X, at.Y, Math.Min(clip.Width, 32 - at.X), Math.Min(clip.Height, 22 - at.Y)), new Color(120, 230, 120) * 0.65f);
         if (_flash is { } flash) Outline(batch, CellRect(flash.X - 1, flash.Y - 1, 3, 3), ErrorColor);
         if (_hover is { } hover) Outline(batch, CellRect(hover.X, hover.Y, 1, 1), Color.White);
         Outline(batch, new Rectangle(Canvas.X - 1, Canvas.Y - 1, Canvas.Width + 2, Canvas.Height + 2), PanelBorder);
@@ -195,9 +196,9 @@ internal sealed partial class LevelEditorScreen
         else if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } door)
         {
             _font.DrawString(batch, slot == EntrySlot ? "ENTRY DOOR" : $"EXIT DOOR {slot + 1}", x, y, Accent);
-            _font.DrawString(batch, $"TO PYRAMID {door.Destination:00}", x, y + 10, Color.White);
+            _font.DrawString(batch, $"GOES TO {door.Destination:00}", x, y + 10, Color.White);
             _font.DrawString(batch, $"DIRECTION {door.Direction}", x, y + 20, Color.White);
-            _font.DrawString(batch, ", . D CHANGE", x, y + 30, Dim);
+            _font.DrawString(batch, ",. D CHANGE", x, y + 30, Dim);
         }
         else if (_editor.SelectionArea is { } area)
         {
@@ -210,16 +211,18 @@ internal sealed partial class LevelEditorScreen
     private void DrawFooter(SpriteBatch batch)
     {
         int y = Canvas.Bottom + 4;
-        _font.DrawString(batch, Fit(_message, 43), 4, y, Color.White);
-        y += 10;
+        foreach (string line in Wrap(_message, FooterChars, 2)) { _font.DrawString(batch, line, 4, y, Color.White); y += 9; }
+        y += 1;
         int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
         string summary = _issues.Count == 0 ? "READY TO TEST: F5" : $"{errors} ERROR(S)  {warnings} WARNING(S)  N: NEXT";
         _font.DrawString(batch, summary, 4, y, errors > 0 ? ErrorColor : _issues.Count > 0 ? WarningColor : new Color(120, 230, 120));
         y += 10;
-        foreach (var issue in _issues.Take(4))
+        int bottom = LogicalHeight - 11; // the key line
+        foreach (var issue in _issues)
         {
-            _font.DrawString(batch, Fit($"R{issue.Room + 1} {issue.Message}", 43), 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
-            y += 9;
+            var lines = Wrap($"R{issue.Room + 1} {issue.Message}", FooterChars, 2);
+            if (y + lines.Count * 9 > bottom) break;
+            foreach (string line in lines) { _font.DrawString(batch, line, 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor); y += 9; }
         }
         _font.DrawString(batch, "F1 KEYS  F5 TEST  CTRL+S SAVE  CTRL+Z UNDO  ESC MENU", 4, LogicalHeight - 9, Dim);
     }
@@ -242,13 +245,15 @@ internal sealed partial class LevelEditorScreen
             "CTRL+Z/Y   UNDO / REDO",
             "CTRL+S SAVE  CTRL+O LEVELS  CTRL+N NEW",
             "CTRL+K     CAMPAIGN   H  REACH HINTS",
+            "M          LEVEL MAP: ALL ROOMS, GAME PYRAMIDS",
             "N          NEXT PROBLEM   G  GRID",
             "F5         TEST-PLAY (ESC RETURNS)",
             "ESC        BACK TO MENU",
             "PAD  STICK MOVES, A TOOL, B ERASE, X TOOL",
-            "     LB RB TILE, Y UNDO, START TEST, BACK LEVELS"
+            "     LB RB TILE, Y UNDO, START TEST, BACK LEVELS",
+            "     L-STICK CLICK LEVEL MAP"
         ];
-        var area = new Rectangle(30, 6, 284, lines.Length * 10 + 12);
+        var area = new Rectangle(6, 6, LogicalWidth - 12, lines.Length * 10 + 12);
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 230));
         Outline(batch, area, Accent);
         for (int i = 0; i < lines.Length; i++) _font.DrawString(batch, lines[i], area.X + 8, area.Y + 7 + i * 10, i == 0 ? Accent : Color.White);
@@ -288,4 +293,30 @@ internal sealed partial class LevelEditorScreen
     };
 
     private static string Fit(string text, int chars) => text.Length <= chars ? text : text[..(chars - 1)] + ".";
+
+    /// <summary>The footer text fits left of the rooms box.</summary>
+    private const int FooterChars = 43;
+
+    /// <summary>How many characters fit in <paramref name="pixels"/> of width.</summary>
+    private static int CharsFor(int pixels) => (pixels + 1) / PixelFont.AdvanceX;
+
+    /// <summary>
+    /// Breaks text at spaces into lines of at most <paramref name="chars"/> characters; a word longer than a line is
+    /// split. Past <paramref name="maxLines"/> the last line ends with a dot, as <see cref="Fit"/> does.
+    /// </summary>
+    internal static IReadOnlyList<string> Wrap(string text, int chars, int maxLines = int.MaxValue)
+    {
+        var lines = new List<string>();
+        string rest = text.Trim();
+        while (rest.Length > 0)
+        {
+            if (lines.Count == maxLines - 1) { lines.Add(Fit(rest, chars)); break; }
+            if (rest.Length <= chars) { lines.Add(rest); break; }
+            int cut = rest.LastIndexOf(' ', chars);
+            if (cut <= 0) cut = chars;
+            lines.Add(rest[..cut].TrimEnd());
+            rest = rest[cut..].TrimStart();
+        }
+        return lines;
+    }
 }

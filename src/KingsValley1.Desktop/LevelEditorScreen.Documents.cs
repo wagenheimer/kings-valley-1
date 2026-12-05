@@ -8,7 +8,7 @@ namespace KingsValley1.Desktop;
 /// <summary>Level browser, the unsaved-changes prompt and recovery autosave.</summary>
 internal sealed partial class LevelEditorScreen
 {
-    private enum Modal { None, Browser, UnsavedPrompt, Campaign }
+    private enum Modal { None, Browser, UnsavedPrompt, Campaign, Map }
 
     /// <summary>About fifteen seconds at the game's fixed 60 updates per second.</summary>
     private const int RecoveryIntervalFrames = 15 * 60;
@@ -32,6 +32,7 @@ internal sealed partial class LevelEditorScreen
     {
         if (_modal == Modal.UnsavedPrompt) HandlePromptKeys(keys);
         else if (_modal == Modal.Campaign) HandleCampaignKeys(keys);
+        else if (_modal == Modal.Map) HandleMapKeys(keys);
         else HandleBrowserKeys(keys);
     }
 
@@ -113,16 +114,20 @@ internal sealed partial class LevelEditorScreen
         if (_modal == Modal.Browser) DrawBrowser(batch);
         else if (_modal == Modal.UnsavedPrompt) DrawPrompt(batch);
         else if (_modal == Modal.Campaign) DrawCampaign(batch);
+        else if (_modal == Modal.Map) DrawMap(batch);
     }
 
     private void DrawPrompt(SpriteBatch batch)
     {
-        var area = new Rectangle(52, 84, 240, 64);
+        const int width = 280;
+        var question = Wrap($"Save them before you {_pendingWhat}?", CharsFor(width - 16), 3);
+        var area = new Rectangle((LogicalWidth - width) / 2, 84, width, 54 + question.Count * 10);
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 240));
         Outline(batch, area, Accent);
         _font.DrawCentered(batch, "UNSAVED CHANGES", area.Center.X, area.Y + 8, Accent);
-        _font.DrawCentered(batch, Fit($"Save them before you {_pendingWhat}?", 38), area.Center.X, area.Y + 22, Color.White);
-        int x = area.X + 18, y = area.Y + 42;
+        for (int i = 0; i < question.Count; i++)
+            _font.DrawCentered(batch, question[i], area.Center.X, area.Y + 22 + i * 10, Color.White);
+        int x = area.X + 48, y = area.Bottom - 22; // the three buttons span 183 pixels
         foreach (var (label, action) in new (string, Action)[] { ("S SAVE", PromptSave), ("D DISCARD", PromptDiscard), ("ESC CANCEL", PromptCancel) })
         {
             var hit = new Rectangle(x - 3, y - 2, PixelFont.MeasureWidth(label) + 6, 11);

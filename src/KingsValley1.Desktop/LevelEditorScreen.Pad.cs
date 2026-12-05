@@ -59,6 +59,12 @@ internal sealed partial class LevelEditorScreen
                 if (PadPressed(pad, Buttons.Start)) PlayCampaign(_campaign!);
                 else if (PadPressed(pad, Buttons.B)) { _modal = Modal.None; Say("Campaign saved."); }
                 break;
+            case Modal.Map:
+                if (PadPressed(pad, Buttons.LeftShoulder) || move.X < 0) PageMap(-1);
+                if (PadPressed(pad, Buttons.RightShoulder) || move.X > 0) PageMap(1);
+                if (PadPressed(pad, Buttons.A)) OpenMapPyramid();
+                else if (PadPressed(pad, Buttons.B) || PadPressed(pad, Buttons.LeftStick)) CloseMap();
+                break;
             case Modal.UnsavedPrompt:
                 if (PadPressed(pad, Buttons.A)) PromptSave();
                 else if (PadPressed(pad, Buttons.X)) PromptDiscard();
@@ -99,6 +105,7 @@ internal sealed partial class LevelEditorScreen
         if (PadPressed(pad, Buttons.Y) && _editor.Undo()) Say(_editor.Status);
         if (PadPressed(pad, Buttons.Start)) RequestTest();
         if (PadPressed(pad, Buttons.Back)) OpenBrowser();
+        if (PadPressed(pad, Buttons.LeftStick)) OpenMap();
     }
 
     /// <summary>Moving the mouse hands the cursor back to it.</summary>

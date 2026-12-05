@@ -136,7 +136,8 @@ internal sealed partial class LevelEditorScreen
             _panelHits.Add((hit, () => _campaignCursor = index));
             y += 11;
         }
-        if (levels.Length == 0) _font.DrawString(batch, "EMPTY: A ADDS THE LEVEL YOU ARE EDITING", x, y, Dim);
+        if (levels.Length == 0)
+            foreach (string line in Wrap("Empty. A adds the level you are editing.", 31)) { _font.DrawString(batch, line, x, y, Dim); y += 10; }
         int infoX = area.X + 206, infoY = area.Y + 18;
         _font.DrawString(batch, $"{levels.Length} LEVEL(S)", infoX, infoY, Color.White); infoY += 12;
         _font.DrawString(batch, "LAST LEVEL DOORS", infoX, infoY, new Color(120, 230, 120)); infoY += 10;
@@ -145,9 +146,10 @@ internal sealed partial class LevelEditorScreen
         {
             string text = issue.Message;
             var color = issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor;
-            for (int line = 0; line < 2 && text.Length > line * 19; line++)
-                _font.DrawString(batch, text.Substring(line * 19, Math.Min(19, text.Length - line * 19)), infoX, infoY + line * 9, color);
-            infoY += text.Length > 19 ? 20 : 11;
+            var lines = Wrap(text, 19, 3);
+            if (infoY + lines.Count * 9 > area.Bottom - 24) break;
+            for (int line = 0; line < lines.Count; line++) _font.DrawString(batch, lines[line], infoX, infoY + line * 9, color);
+            infoY += lines.Count * 9 + 2;
         }
         if (_campaignIssues.Count == 0) _font.DrawString(batch, "READY TO PLAY: F5", infoX, infoY, new Color(120, 230, 120));
         _font.DrawString(batch, "A ADD THIS LEVEL  DEL REMOVE  SHIFT+UP/DOWN MOVE", area.X + 6, area.Bottom - 21, Dim);
