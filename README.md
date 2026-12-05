@@ -244,3 +244,37 @@ distributed here — see [NOTICE.md](NOTICE.md).
 **King's Valley** and its content belong to **Konami**. This is an independent preservation and research
 project, not an official release and not affiliated with Konami. Use it only with material you are
 allowed to use.
+
+## Trailers
+
+Two trailers are ready and will be published on YouTube soon. The links will be added here. Each comes as a
+16:9 1080p60 cut and a vertical 1080x1920 cut for Shorts, Reels and Stories. All footage was captured from
+the game running on content extracted from a cartridge or disk on the author's machine; nothing in them is
+redrawn.
+
+### King's Valley remake (44 s)
+
+| Scene | What it shows |
+| --- | --- |
+| **King's Valley, rebuilt** | The 1985 MSX cartridge running in the remake. Rooms, sprites and rules are read from the cartridge you supply. |
+| **Take every gem** | Pyramid 1: mummies chase the explorer using the cartridge's own decision tables. |
+| **Throw, hit, move on** | Knives in flight, bouncing and hitting mummies, with room scrolling as the explorer moves on. |
+| **Dig your way down** | The pickaxe breaking bricks, with every crack frame taken from the original tables. |
+| **Open the way out** | The exit gate opening, the completion bonus and the extra life at 10,000 points. |
+| **60 more pyramids** | The 1988 disk edition: the expanded Konami Game Collection levels and their pyramid map, playable too. |
+| **Free, open source, in progress** | Where to get it. You supply your own ROM or disk; King's Valley is (c) Konami. |
+
+### Level editor (45 s)
+
+| Scene | What it shows |
+| --- | --- |
+| **Start from any pyramid** | The level browser with thumbnails of the 15 cartridge and 60 disk pyramids. Opening one makes a copy; the originals stay untouched. |
+| **Every room at once** | The whole view: paint across all rooms of a pyramid side by side. |
+| **The pyramid at a glance** | The level map with its rooms, gems, mummies and doors. |
+| **Can the explorer get there?** | Reachability hints flag gems that walking, jumps and stairs may not reach. The pickaxe is not taken into account. |
+| **Paint your rooms** | A blank level painted by dragging; the right button erases. |
+| **Place everything** | Gems, mummies, knives, pickaxes, rotating doors and trap walls. |
+| **Ready to test** | The check panel finds problems before you play. |
+| **Play it instantly** | F5 test-plays with the game's measured rules; Esc returns to the editor. |
+| **Grow your pyramid** | Add rooms, then save the level. |
+| **Build. Test. Share.** | Free and open source. The music comes from the cartridge's own songs. |

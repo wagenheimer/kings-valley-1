@@ -108,3 +108,37 @@ nem hardware de MSX.
 O código, a documentação e as ferramentas originais têm licença **MIT** ([LICENSE](LICENSE)). O jogo, a arte e a
 música da Konami **não** são cobertos por essa licença e **não** são distribuídos aqui; veja
 [NOTICE.md](NOTICE.md). Este é um projeto independente, sem relação com a Konami.
+
+## Trailers
+
+Dois trailers estão prontos e vão ser publicados no YouTube em breve. Os links entram aqui. Cada um tem uma
+versão 16:9 em 1080p60 e uma vertical em 1080x1920 para Shorts, Reels e Stories. Todas as imagens foram
+capturadas do jogo rodando com conteúdo extraído de um cartucho ou disquete na máquina do autor; nada foi
+redesenhado.
+
+### Remake do King's Valley (44 s)
+
+| Cena | O que mostra |
+| --- | --- |
+| **King's Valley, reconstruído** | O cartucho de MSX de 1985 rodando no remake. Salas, sprites e regras vêm do cartucho que você fornece. |
+| **Pegue todas as gemas** | Pirâmide 1: as múmias perseguem o explorador com as tabelas de decisão do próprio cartucho. |
+| **Jogue, acerte, siga em frente** | Facas em voo, quicando e acertando múmias, com a troca de sala quando o explorador segue em frente. |
+| **Cave seu caminho** | A picareta quebrando tijolos, com cada quadro de rachadura tirado das tabelas originais. |
+| **Abra a saída** | O portão de saída abrindo, o bônus de conclusão e a vida extra aos 10.000 pontos. |
+| **Mais 60 pirâmides** | A edição em disquete de 1988: as fases expandidas da Konami Game Collection e o mapa das pirâmides, também jogáveis. |
+| **Livre, código aberto, em andamento** | Onde baixar. Você fornece a sua ROM ou disquete; King's Valley é (c) Konami. |
+
+### Editor de fases (45 s)
+
+| Cena | O que mostra |
+| --- | --- |
+| **Comece de qualquer pirâmide** | O navegador de fases com miniaturas das 15 pirâmides do cartucho e das 60 do disquete. Abrir uma cria uma cópia; as originais ficam intactas. |
+| **Todas as salas de uma vez** | A visão inteira: pinte em todas as salas da pirâmide, lado a lado. |
+| **A pirâmide num relance** | O mapa da fase com salas, gemas, múmias e portas. |
+| **O explorador chega lá?** | As dicas de alcance apontam gemas que andar, pular e subir escadas talvez não alcancem. A picareta não entra na conta. |
+| **Pinte suas salas** | Uma fase em branco pintada arrastando o mouse; o botão direito apaga. |
+| **Coloque tudo** | Gemas, múmias, facas, picaretas, portas giratórias e paredes armadilha. |
+| **Pronta para testar** | O painel de verificação encontra problemas antes de jogar. |
+| **Jogue na hora** | F5 testa com as regras medidas do jogo; Esc volta ao editor. |
+| **Aumente sua pirâmide** | Adicione salas e salve a fase. |
+| **Crie. Teste. Compartilhe.** | Livre e de código aberto. A música vem das próprias músicas do cartucho. |
