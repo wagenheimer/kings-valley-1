@@ -58,6 +58,7 @@ internal sealed partial class RoomViewerGame : Game
     private int _titleFrames, _titleSelection;
     private byte[]? _pendingBytes, _autoExtractSource;
     private Task<(byte[] Bytes, CachedGame Prepared)>? _extractTask;
+    private Task<string?>? _browseTask;
     private string? _extractStatus, _lastReportPath;
     private readonly bool _openReport;
     private readonly object _statusLock = new();
@@ -104,15 +105,38 @@ internal sealed partial class RoomViewerGame : Game
             _startupMenu = new StartupMenuController(session != null && !showStartupMenu, session?.EditionName ?? "", _editions);
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = 1024,
-            PreferredBackBufferHeight = 848,
+            PreferredBackBufferWidth = WindowSizing.DefaultWidth,
+            PreferredBackBufferHeight = WindowSizing.DefaultHeight,
             SynchronizeWithVerticalRetrace = true,
             IsFullScreen = evidence == null && _preferences.Fullscreen
         };
+        // Evidence and editor smoke runs keep the fixed 1024x848 window they were measured with.
+        if (evidence == null && editorSmoke == null && !_graphics.IsFullScreen) FitWindowToScreen();
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
         IsFixedTimeStep = true;
         TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 60);
+    }
+
+    /// <summary>
+    /// The 4x window (1024x848) is taller than many notebook screens, so the game starts at most 80% of the
+    /// screen. The display is read here, after the base constructor has started SDL; the device is created later
+    /// with this back buffer size.
+    /// </summary>
+    private void FitWindowToScreen()
+    {
+        try
+        {
+            var display = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            var (width, height) = WindowSizing.InitialSize(display.Width, display.Height);
+            _graphics.PreferredBackBufferWidth = width;
+            _graphics.PreferredBackBufferHeight = height;
+            Console.WriteLine($"[Video] screen {display.Width}x{display.Height} -> starting window {width}x{height}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Video] cannot read the screen size; keeping the default window: {ex.Message}");
+        }
     }
 
     protected override void LoadContent()
@@ -408,6 +432,44 @@ internal sealed partial class RoomViewerGame : Game
 
     private void UpdateStartup(KeyboardState keys, GamePadState pad, MouseState mouse, NativeViewport viewport)
     {
+        // A failing setup action (an unreadable folder or file, a broken earlier extraction) must not close the
+        // game: log it and show it on the setup screen instead.
+        try { UpdateStartupCore(keys, pad, mouse, viewport); }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Startup] action failed: {ex}");
+            _browseTask = null;
+            _startupMenu?.FailExtraction(ex.Message + " The details are in the log (" + LogFileName + ").");
+        }
+    }
+
+    /// <summary>Name of the log file written by Program.cs, quoted in setup error messages.</summary>
+    internal const string LogFileName = "kingsvalley1.log";
+
+    /// <summary>Waits for the cartridge dialog, which runs beside the game, then extracts what was chosen.</summary>
+    private void FinishBrowse()
+    {
+        if (_browseTask == null || !_browseTask.IsCompleted) return;
+        var task = _browseTask;
+        _browseTask = null;
+        if (task.IsFaulted)
+        {
+            Exception error = task.Exception!.GetBaseException();
+            Console.WriteLine($"[Startup] the cartridge dialog failed: {error}");
+            _startupMenu?.FailExtraction(error.Message);
+            return;
+        }
+        string? path = task.IsCompletedSuccessfully ? task.Result : null;
+        if (string.IsNullOrWhiteSpace(path)) { Console.WriteLine("[Startup] cartridge selection cancelled"); return; }
+        Console.WriteLine($"[Startup] cartridge chosen: {path}");
+        try { StartExtraction(RomSelection.Read(path)); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        { _startupMenu?.FailExtraction(ex.Message); }
+    }
+
+    private void UpdateStartupCore(KeyboardState keys, GamePadState pad, MouseState mouse, NativeViewport viewport)
+    {
+        if (_browseTask != null) { FinishBrowse(); return; }
         PollExtraction();
         var menu = _startupMenu!;
         bool Pressed(Keys k) => keys.IsKeyDown(k) && !_previous.IsKeyDown(k);
@@ -443,6 +505,7 @@ internal sealed partial class RoomViewerGame : Game
 
     private void HandleStartupAction(MenuAction action)
     {
+        if (action != MenuAction.None) Console.WriteLine($"[Startup] button: {action}");
         switch (action)
         {
             case MenuAction.Play when _session != null:
@@ -468,11 +531,10 @@ internal sealed partial class RoomViewerGame : Game
                 ActivateEdition(_editions[1]);
                 break;
             case MenuAction.SelectRom:
-                string? path = CartridgePicker.Select();
-                if (path == null) return;
-                try { StartExtraction(RomSelection.Read(path)); }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-                { _startupMenu?.FailExtraction(ex.Message); }
+                // The dialog runs on its own thread while the game keeps drawing; FinishBrowse picks up the result.
+                if (_browseTask != null) return;
+                Console.WriteLine("[Startup] opening the cartridge dialog");
+                _browseTask = CartridgePicker.SelectAsync();
                 break;
             case MenuAction.RetryExtraction when _pendingBytes != null:
                 StartExtraction(_pendingBytes);

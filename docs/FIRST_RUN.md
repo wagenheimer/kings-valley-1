@@ -39,3 +39,9 @@ To audit a publish directory:
 ```powershell
 powershell -NoProfile -File tools/audit-distribution.ps1 -Directory artifacts/release-first-run
 ```
+
+## Setup robustness on other PCs
+
+The extraction report opens through `explorer.exe` / `open` / `xdg-open` in a separate process (`ShellLauncher`), never through in-process `ShellExecute`: on the game's non-STA main thread that loaded the PC's Explorer shell extensions and could close the game natively. The cartridge dialog runs on its own STA thread, owned by the game window, while the game keeps drawing; `.bin` files are listed too. A failing setup action is logged and shown on the setup screen instead of closing the game, and every menu action is logged. The log `kingsvalley1.log` is written next to the executable, or to `%LOCALAPPDATA%\KingsValley1` when that folder is read-only, and records unhandled background exceptions, the OS, .NET version and culture. The starting window takes at most 80% of the screen, at the largest whole multiple of the 256 x 212 frame that fits (`WindowSizing`).
+
+Provenance: these fixes port King's Valley II commit `aca4d9a` (v1.2.1, `KingsValley2-OpenSource`), by the same author under the same MIT license. `ShellLauncher` and `WindowSizing` follow that project's implementation; the rest is adapted to this codebase.

@@ -2,6 +2,41 @@ using KingsValley1.Extraction.Presentation;
 using KingsValley1.Desktop;
 using KingsValley1.Bootstrap;
 
+// A double-clicked game closes its console with it: mirror the output to a log file a player can send.
+// Next to the executable first; when that folder is read-only (Program Files, a protected download folder),
+// %LOCALAPPDATA%\KingsValley1 instead.
+TextWriter? logFile = null;
+foreach (string folder in new[] { AppContext.BaseDirectory, FirstRunCache.DefaultRoot })
+{
+    try
+    {
+        Directory.CreateDirectory(folder);
+        string logPath = Path.Combine(folder, RoomViewerGame.LogFileName);
+        var stream = new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+        logFile = TextWriter.Synchronized(new StreamWriter(stream, new System.Text.UTF8Encoding(false)) { AutoFlush = true });
+        Console.SetOut(new TeeWriter(Console.Out, logFile));
+        Console.SetError(new TeeWriter(Console.Error, logFile));
+        Console.WriteLine($"[Program] Log of this run: {logPath}");
+        break;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+    {
+        // Read-only folder, or another instance has the log open: try the next folder.
+    }
+}
+
+// Errors on background threads (extraction, the cartridge dialog) end the process without reaching the catch
+// blocks below: record them first.
+AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+{
+    Console.WriteLine($"[Program] FATAL UNHANDLED EXCEPTION: {e.ExceptionObject}");
+    logFile?.Flush();
+};
+TaskScheduler.UnobservedTaskException += (_, e) => Console.WriteLine($"[Program] Unobserved task exception: {e.Exception}");
+Console.WriteLine($"[Program] {Environment.OSVersion}, .NET {Environment.Version}, " +
+                  $"{(Environment.Is64BitProcess ? "64" : "32")}-bit, culture {System.Globalization.CultureInfo.CurrentCulture.Name}");
+Console.WriteLine($"[Program] Start: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+
 System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
 
@@ -76,6 +111,7 @@ if (automatic)
     catch (Exception error)
     {
         Console.Error.WriteLine("Unable to prepare cartridge content: " + error.Message);
+        Console.WriteLine("[Program] " + error);
         return 2;
     }
 }
@@ -100,5 +136,6 @@ try
 catch (Exception error)
 {
     Console.Error.WriteLine("Unable to start room viewer: " + error.Message);
+    Console.WriteLine("[Program] " + error);
     return 2;
 }

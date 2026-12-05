@@ -63,18 +63,26 @@ public static class EditionCatalog
         {
             if (readyOriginal != null && readyExpanded != null) break;
             if (foundOriginalPath != null && foundExpandedPath != null) break;
-            IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(dir); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+            // Listed eagerly: a lazy listing throws while it is walked, outside this try.
+            string[] files;
+            try { files = Directory.GetFiles(dir); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.WriteLine($"[EditionCatalog] skipped unreadable folder '{dir}': {ex.Message}");
+                continue;
+            }
             foreach (string file in files)
             {
                 string ext = Path.GetExtension(file);
+                bool isBin = ext.Equals(".bin", StringComparison.OrdinalIgnoreCase);
                 if (!ext.Equals(".rom", StringComparison.OrdinalIgnoreCase) &&
                     !ext.Equals(".dsk", StringComparison.OrdinalIgnoreCase) &&
-                    !ext.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                    !ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) && !isBin)
                     continue;
                 try
                 {
+                    // .bin is a generic extension: only files with a supported source size are read.
+                    if (isBin && new FileInfo(file).Length is not (16384 or 737280)) continue;
                     byte[] bytes = RomSelection.Read(file);
                     if (ExpandedDisk.Matches(bytes))
                         foundExpandedPath ??= file;
