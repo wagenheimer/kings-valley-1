@@ -2,6 +2,8 @@ namespace KingsValley1.Editor;
 
 public sealed record StoredLevel(string Path, string Name, DateTime ModifiedUtc);
 
+public sealed record StoredCampaign(string Path, CustomCampaign Campaign, DateTime ModifiedUtc);
+
 /// <summary>Custom levels in the user-data folder, separate from saves and extraction generations.</summary>
 public sealed class CustomLevelStore(string root)
 {
@@ -30,7 +32,7 @@ public sealed class CustomLevelStore(string root)
     public string Save(CustomLevel level, string? existingPath = null)
     {
         System.IO.Directory.CreateDirectory(Directory);
-        string path = existingPath != null && IsInside(existingPath) ? System.IO.Path.GetFullPath(existingPath) : UniquePath(level.Name);
+        string path = existingPath != null && IsInside(existingPath) ? System.IO.Path.GetFullPath(existingPath) : UniquePath(level.Name, CustomLevelFormat.Extension);
         WriteAtomic(path, CustomLevelFormat.Write(level));
         return path;
     }
@@ -89,18 +91,64 @@ public sealed class CustomLevelStore(string root)
         return stem.Length == 0 ? "level" : stem[..Math.Min(stem.Length, 48)];
     }
 
-    private string UniquePath(string name)
+    private string UniquePath(string name, string extension)
     {
         string stem = SafeFileName(name);
-        string path = System.IO.Path.Combine(Directory, stem + CustomLevelFormat.Extension);
-        for (int n = 2; File.Exists(path); n++) path = System.IO.Path.Combine(Directory, $"{stem}-{n}{CustomLevelFormat.Extension}");
+        string path = System.IO.Path.Combine(Directory, stem + extension);
+        for (int n = 2; File.Exists(path); n++) path = System.IO.Path.Combine(Directory, $"{stem}-{n}{extension}");
         return path;
     }
 
-    private bool IsInside(string path)
+    private bool IsInside(string path, string extension = CustomLevelFormat.Extension)
     {
         string full = System.IO.Path.GetFullPath(path);
         return string.Equals(System.IO.Path.GetDirectoryName(full), Directory, StringComparison.OrdinalIgnoreCase)
-            && full.EndsWith(CustomLevelFormat.Extension, StringComparison.OrdinalIgnoreCase);
+            && full.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
     }
+
+    // ---- Campaigns: same folder, own extension ----
+
+    public IReadOnlyList<StoredCampaign> ListCampaigns()
+    {
+        if (!System.IO.Directory.Exists(Directory)) return [];
+        var result = new List<StoredCampaign>();
+        foreach (string path in System.IO.Directory.EnumerateFiles(Directory, "*" + CustomCampaignFormat.Extension))
+        {
+            try { result.Add(new(path, LoadCampaign(path), File.GetLastWriteTimeUtc(path))); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+        }
+        return [.. result.OrderBy(c => c.Campaign.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    public CustomCampaign LoadCampaign(string path)
+    {
+        if (new FileInfo(path).Length > CustomLevelFormat.MaxBytes) throw new InvalidDataException("The campaign file is larger than 1 MiB.");
+        return CustomCampaignFormat.Read(File.ReadAllBytes(path));
+    }
+
+    public string SaveCampaign(CustomCampaign campaign, string? existingPath = null)
+    {
+        System.IO.Directory.CreateDirectory(Directory);
+        string path = existingPath != null && IsInside(existingPath, CustomCampaignFormat.Extension)
+            ? System.IO.Path.GetFullPath(existingPath)
+            : UniquePath(campaign.Name, CustomCampaignFormat.Extension);
+        WriteAtomic(path, CustomCampaignFormat.Write(campaign));
+        return path;
+    }
+
+    public void DeleteCampaign(string path)
+    {
+        if (!IsInside(path, CustomCampaignFormat.Extension)) throw new InvalidDataException("Only campaigns in the level folder can be deleted.");
+        File.Delete(path);
+    }
+
+    /// <summary>Loads each campaign entry; a missing, damaged or out-of-folder entry is null.</summary>
+    public IReadOnlyList<CustomLevel?> LoadCampaignLevels(CustomCampaign campaign) =>
+        [.. campaign.Levels.Select(file =>
+        {
+            if (!CustomCampaignFormat.IsLevelFileName(file)) return null;
+            string path = System.IO.Path.Combine(Directory, file);
+            try { return File.Exists(path) ? Load(path) : null; }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return (CustomLevel?)null; }
+        })];
 }

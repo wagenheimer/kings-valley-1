@@ -1,6 +1,7 @@
 using KingsValley1.Editor;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 
 namespace KingsValley1.Desktop;
 
@@ -94,18 +95,41 @@ internal sealed partial class RoomViewerGame
             case 290: _smokeCapture = "editor-07-browser"; break;
             case 300:
                 _editorScreen.SmokeCommand("close-browser");
+                _editorScreen.SmokeCommand("hints");
+                Log("Reachability hints ran");
+                break;
+            case 305: _smokeCapture = "editor-08-hints"; break;
+            case 310:
+                _editorScreen.SmokeCommand("campaign");
+                _editorScreen.SmokeCommand("campaign-add");
+                Log("Campaign panel opened, level added");
+                break;
+            case 315: _smokeCapture = "editor-09-campaign"; break;
+            case 320:
+                _editorScreen.SmokeCommand("campaign-play");
+                Log($"Campaign play active={_customPlaying}, length={_session!.CampaignLength}, pyramid={_session.Pyramid + 1}");
+                break;
+            case 460: _smokeCapture = "editor-10-campaign-play"; break;
+            case 470:
+                EndTest("Back from the campaign.");
+                _editorScreen.SmokeCommand("campaign-close");
+                Log($"Returned from campaign: active={_customPlaying}, custom={_session!.UsesCustomStage}");
                 editor.Tool = EditorTool.Fill;
                 editor.PaintTile = LevelTemplates.Brick;
                 editor.PointerDown(5, 3); editor.PointerUp();
                 _editorScreen.SmokeCommand("leave");
                 Log($"Fill then leave: dirty={editor.IsDirty}");
                 break;
-            case 310: _smokeCapture = "editor-08-unsaved-prompt"; break;
-            case 320:
+            case 480: _smokeCapture = "editor-11-unsaved-prompt"; break;
+            case 490:
                 _editorScreen.SmokeCommand("flush-recovery");
                 _editorScreen.SmokeCommand("cancel");
+                _editorScreen.SmokeCommand("play-browser");
                 Log($"Recovery copy written={File.Exists(Path.Combine(EditorDataRoot, "Levels", "Recovery", "recovery.kv1level"))}");
-                Log($"Saved levels={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1level").Length}");
+                Log($"Saved levels={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1level").Length}, campaigns={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1campaign").Length}");
+                break;
+            case 500: _smokeCapture = "editor-12-play-browser"; break;
+            case 510:
                 File.WriteAllLines(Path.Combine(_editorSmoke!, "summary.txt"), _smokeLog);
                 Exit();
                 break;
@@ -126,6 +150,15 @@ internal sealed partial class RoomViewerGame
 
     /// <summary>The smoke run keeps its levels and recovery copy in its own folder, never the player's.</summary>
     private string EditorDataRoot => _editorSmoke != null ? Path.Combine(_editorSmoke, "user-data") : _cacheRoot;
+
+    /// <summary>D-pad or left stick moves and climbs, A jumps or uses the held tool, as the keyboard's arrows and space do.</summary>
+    private static int PadGameInput(GamePadState pad)
+    {
+        var stick = pad.ThumbSticks.Left;
+        bool up = pad.DPad.Up == ButtonState.Pressed || stick.Y > 0.5f, down = pad.DPad.Down == ButtonState.Pressed || stick.Y < -0.5f;
+        bool left = pad.DPad.Left == ButtonState.Pressed || stick.X < -0.5f, right = pad.DPad.Right == ButtonState.Pressed || stick.X > 0.5f;
+        return (up ? 1 : down ? 2 : 0) | (left ? 4 : right ? 8 : 0) | (pad.IsButtonDown(Buttons.A) ? 16 : 0);
+    }
 
     private void Log(string line) => _smokeLog.Add($"frame {_smokeFrame:000}: {line}");
 

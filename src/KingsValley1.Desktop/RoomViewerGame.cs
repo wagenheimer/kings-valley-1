@@ -61,7 +61,9 @@ internal sealed partial class RoomViewerGame : Game
     private string? _extractStatus, _lastReportPath;
     private readonly bool _openReport;
     private readonly object _statusLock = new();
-    private bool _startEditor, _testPlaying;
+    private bool _startEditor, _testPlaying, _customPlaying;
+    private string _customTitle = "";
+    private bool Playing => _testPlaying || _customPlaying;
     private int _testPyramid;
     private LevelEditorScreen? _editorScreen;
 
@@ -422,6 +424,12 @@ internal sealed partial class RoomViewerGame : Game
                 _systemMenu.Close();
                 OpenEditor();
                 break;
+            case MenuAction.PlayCustomLevels when _session != null:
+                _inStartup = false;
+                _systemMenu.Close();
+                OpenEditor();
+                _editorScreen!.OpenPlayBrowser();
+                break;
             case MenuAction.ActivateEdition1 when _editions.Length >= 1:
                 ActivateEdition(_editions[0]);
                 break;
@@ -589,7 +597,7 @@ internal sealed partial class RoomViewerGame : Game
         bool dirty = false;
         if (_editorSmoke != null) StepEditorSmoke();
         if (!IsActive && _evidence == null && _editorSmoke == null) { _audio?.Update(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
-        if (_editorScreen != null && !_testPlaying && !_inStartup)
+        if (_editorScreen != null && !Playing && !_inStartup)
         {
             _editorScreen.Update(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
             _audio?.Update();
@@ -597,9 +605,9 @@ internal sealed partial class RoomViewerGame : Game
             base.Update(gameTime);
             return;
         }
-        if (_testPlaying && (Pressed(Keys.Escape) || Pressed(Keys.F5)))
+        if (Playing && (Pressed(Keys.Escape) || Pressed(Keys.F5) || (pad.IsButtonDown(Buttons.Back) && !_prevPad.IsButtonDown(Buttons.Back))))
         {
-            EndTest("Back from test-play.");
+            EndTest(_customPlaying ? $"Left {_customTitle}." : "Back from test-play.");
             _previous = keys; _prevPad = pad; _prevMouse = mouse;
             base.Update(gameTime);
             return;
@@ -702,6 +710,7 @@ internal sealed partial class RoomViewerGame : Game
             if (_session.IsExpanded && Pressed(Keys.PageDown)) { _session.StartPlayerLab((_session.Pyramid + 1) % _session.PyramidCount); dirty = true; }
             if (_session.IsExpanded && Pressed(Keys.PageUp)) { _session.StartPlayerLab((_session.Pyramid + _session.PyramidCount - 1) % _session.PyramidCount); dirty = true; }
             int input = (keys.IsKeyDown(Keys.Up) ? 1 : keys.IsKeyDown(Keys.Down) ? 2 : 0) | (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
+            if (input == 0 && pad.IsConnected) input = PadGameInput(pad);
             if (_motionSmoke) input = _itemSmoke != null
                 ? (_itemSmoke is "dig" or "throw" && _frame == 100 ? 24 : _frame >= 60 && _session.Player!.X > _session.ItemSmokeTargetX ? 4 : 0)
                 : _stairSmoke
@@ -739,6 +748,10 @@ internal sealed partial class RoomViewerGame : Game
             if (_session.StepPlayer(input)) dirty = true;
             if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.CampaignComplete))
             { EndTest("Level cleared! Back in the editor."); _previous = keys; base.Update(gameTime); return; }
+            if (_customPlaying && _session.CampaignComplete)
+            { EndTest($"{_customTitle} complete! Score {_session.Score}."); _previous = keys; base.Update(gameTime); return; }
+            if (_customPlaying && _session.LifeState == PlayerLifeState.GameOver)
+            { EndTest($"Game over in {_customTitle}. Score {_session.Score}."); _previous = keys; base.Update(gameTime); return; }
             if (_testPlaying && _session.LifeState == PlayerLifeState.GameOver)
             { EndTest("Game over in test-play. Back in the editor."); _previous = keys; base.Update(gameTime); return; }
             if (_motionSmoke && _session.Player is { } player)
@@ -789,7 +802,7 @@ internal sealed partial class RoomViewerGame : Game
             _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
         }
 
-        if (_editorScreen != null && !_testPlaying && !_inStartup)
+        if (_editorScreen != null && !Playing && !_inStartup)
         {
             _editorScreen.Draw(_batch);
             CaptureEditorSmoke(editorView: true);
@@ -881,6 +894,7 @@ internal sealed partial class RoomViewerGame : Game
             _editorScreen = new LevelEditorScreen(GraphicsDevice, _font, session, EditorDataRoot, type =>
                 _mummyPoses.TryGetValue(session.MummyEditorPose(type), out var texture) ? texture : null);
             _editorScreen.TestRequested += StartTest;
+            _editorScreen.PlayRequested += StartCustomPlay;
             _editorScreen.ExitRequested += CloseEditor;
         }
         _editorScreen.ResyncInput();
@@ -918,6 +932,29 @@ internal sealed partial class RoomViewerGame : Game
         }
     }
 
+    /// <summary>Plays saved custom levels as a game: level N is pyramid N, and leaving the last one ends it.</summary>
+    private void StartCustomPlay(IReadOnlyList<CustomLevel> levels, string title)
+    {
+        var session = _session!;
+        try
+        {
+            session.UseCustomCampaign([.. levels.Select(l => (LevelConverter.ToNative(l), l.TemplatePyramid))]);
+            session.StartPlayerLab(0, enterThroughDoor: true);
+            _lab = true;
+            _customPlaying = true;
+            _customTitle = title;
+            DispatchAudio();
+            Refresh();
+            Window.Title = $"King's Valley I - {title} | ESC: back to the levels";
+        }
+        catch (InvalidDataException error)
+        {
+            session.EndPlayerLab();
+            session.RestoreOriginalStages();
+            _editorScreen?.ShowMessage("Cannot play: " + error.Message);
+        }
+    }
+
     private void EndTest(string message)
     {
         var session = _session!;
@@ -926,6 +963,7 @@ internal sealed partial class RoomViewerGame : Game
         DispatchAudio();
         _lab = false;
         _testPlaying = false;
+        _customPlaying = false;
         _editorScreen?.ShowMessage(message);
         _editorScreen?.ResyncInput();
         Window.Title = $"King's Valley I - LEVEL EDITOR | {session.EditionName}";

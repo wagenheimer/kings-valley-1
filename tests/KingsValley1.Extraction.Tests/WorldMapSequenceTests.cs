@@ -52,6 +52,15 @@ public class WorldMapSequenceTests
         flow.Step();Assert.True(flow.Complete);Assert.Equal(timer,flow.Timer);
     }
     [Fact]
+    public void CustomCampaignMovesTheGoalToItsLastLevel()
+    {
+        var profile=new WorldMapProfile("test",Enumerable.Range(1,60).Select(i=>new MapPoint((byte)(i+10),(byte)(i+20))).ToArray(),[1,2,3,4,5,6,7,8],Enumerable.Range(1,4).Select(i=>new MapArrowOffset((sbyte)i,(sbyte)(i+1))).ToArray(),[10,11,12,13],[20,21,22,23],5,88,224,0);
+        var toFirst=new NativeDoor(0,true,[72,120,20],new(72,120,0),1,1);
+        Assert.True(new WorldMapSequence(profile,0,3,toFirst,0,goalPyramid:3).IsGoal);
+        Assert.False(new WorldMapSequence(profile,0,3,toFirst).IsGoal);
+        Assert.False(new WorldMapSequence(profile,0,60,toFirst,0,goalPyramid:3).IsGoal);
+    }
+    [Fact]
     public void SixtyNodeCampaignSwitchesBackgroundOnUpdateCallAndGoalOnlyAtSixty()
     {
         var profile=new WorldMapProfile("test",Enumerable.Range(1,60).Select(i=>new MapPoint((byte)(i+10),(byte)(i+20))).ToArray(),[1,2,3,4,5,6,7,8],Enumerable.Range(1,4).Select(i=>new MapArrowOffset((sbyte)i,(sbyte)(i+1))).ToArray(),[10,11,12,13],[20,21,22,23],5,88,224,0) with { GoalPoint=new(151,115),GoalHiddenOutlineY=195,GoalPauseCalls=129 };

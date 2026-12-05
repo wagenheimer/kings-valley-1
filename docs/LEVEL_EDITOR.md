@@ -2,7 +2,7 @@
 
 🇧🇷 [Leia em português](LEVEL_EDITOR.pt-BR.md)
 
-Status: **design approved by the owner on 2026-12-05; phases 1 and 2 implemented, phases 3–4 planned.**
+Status: **design approved by the owner on 2026-12-05; phases 1–3 implemented, phase 4 planned.**
 
 King's Valley I gets a modern level editor that edits pyramids in a portable, project-defined format and
 test-plays them in the existing measured gameplay lab. It never writes into the cartridge, the disk image or
@@ -128,7 +128,7 @@ issue carries a room and a cell, and the editor jumps to it.
 2. **Phase 2 — workflow (done).** Level browser with thumbnails, blank-level template, recovery autosave,
    unsaved-change prompt, rectangle select with copy/paste, flood fill, door editing (destination,
    direction), add or remove rooms, room minimap.
-3. **Phase 3 — campaign and play.** Custom campaigns (an ordered list of levels with door links), playing
+3. **Phase 3 — campaign and play (done).** Custom campaigns (an ordered list of levels with door links), playing
    custom levels from the main menu, reachability hints (can every gem be reached by walking, stairs and
    jumps), mouse and gamepad parity.
 4. **Phase 4 — shared editor library.** After a provenance audit, move the common pieces (history,
@@ -157,8 +157,41 @@ unsaved work that the last session left behind.
 | **Ctrl+O** | Level browser: thumbnails, open, delete (**Del**, then **Y**), new blank level |
 | **Ctrl+N** | New blank level: one walled room with an entry door |
 | **N**, **G** | Jump to the next problem, toggle the grid |
+| **H** | Reachability hints: list gems that walking, jumps and stairs may not reach |
+| **Ctrl+K** | Campaign panel |
 | **Esc** | Clear the selection, then leave the editor |
 | **F5** | Test-play; **Esc** or **F5** returns, and clearing the pyramid or a Game Over also returns |
+
+With a gamepad, the stick or D-pad moves a cell cursor, **A** uses the tool, **B** erases, **X** changes
+tool, **LB/RB** change tile or object, **LT/RT** change room, **Y** undoes, **START** test-plays and **BACK**
+opens the levels. In dialogs, up/down move, **A** confirms and **B** cancels; in the unsaved-changes prompt
+**X** discards. During play the stick or D-pad moves and **A** jumps, like the arrows and space.
+
+### Campaigns
+
+A campaign is an ordered list of saved levels played as one game (`.kv1campaign` in the same `Levels`
+folder). Level N is played as pyramid N, so a door's destination is a position in the campaign, and every
+door of the last level ends the campaign with the game's ending sequence. Each level keeps its own template
+graphics; the bottom line shows the campaign position as the pyramid number.
+
+In the campaign panel (**Ctrl+K**): **A** adds the level you are editing after the highlighted one (saving
+it first), **Del** removes an entry, **Shift+Up/Down** moves it, **Enter** opens that level for editing and
+**F5** plays the campaign. Every change is saved at once. The panel lists missing levels, levels with errors,
+doors that lead past the campaign and levels no door leads to.
+
+A campaign refers to its levels by file name, so editing a level changes every campaign that uses it. To share
+a campaign, share its `.kv1campaign` file together with its `.kv1level` files.
+
+**CUSTOM LEVELS** in the startup menu opens the same browser in play mode: **Enter** plays the highlighted
+campaign, or a single level as a one-level game, and **Esc** returns to the menu. Leaving a game with **Esc**,
+finishing it or a Game Over returns to the browser.
+
+### Reachability hints
+
+**H** drives the game's own player physics from every door: walking, falling, jumping and stairs. Gems it
+never touches get a warning marker. Digging, knives, mummies, trap walls and turning doors are not simulated,
+so a gem behind a wall the pickaxe can open is reported too. Hints disappear after the next edit; press
+**H** again.
 
 With the **SELECT** tool, dragging on an object or door moves it; dragging on an empty cell selects an area.
 Pasting replaces what lies under the pasted area, as painting does, and is one undo step.
@@ -173,8 +206,9 @@ number in one bit. Rooms past the template pyramid's own count borrow its last r
 Test-play enters through the lowest used door slot, marked **IN** on the canvas.
 
 `--editor-smoke <new directory>` runs a scripted session on your own extraction (edit, undo/redo, test-play,
-return, area paste, a blank two-room level, the browser and the unsaved-changes prompt) and writes BMP
-captures and a summary there. Its levels and recovery copy stay in `user-data` inside that directory.
+return, area paste, a blank two-room level, the browser, reachability hints, a campaign and playing it, the
+unsaved-changes prompt and the play browser) and writes BMP captures and a summary there. Its levels,
+campaigns and recovery copy stay in `user-data` inside that directory.
 
 ## Tests
 

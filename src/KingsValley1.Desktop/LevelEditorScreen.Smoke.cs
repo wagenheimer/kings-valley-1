@@ -10,7 +10,13 @@ internal sealed partial class LevelEditorScreen
             case "save": Save(); break;
             case "new-blank": Guard("start a new level", () => Replace(BlankLevel(), null)); break;
             case "browser": OpenBrowser(); break;
-            case "browser-down": MoveBrowser(1, _browserLevels.Count + 1); break;
+            case "browser-down": MoveBrowser(1); break;
+            case "campaign": OpenCampaignPanel(); break;
+            case "campaign-add": AddCurrentLevelToCampaign(); break;
+            case "campaign-close": _modal = Modal.None; break;
+            case "hints": RunReachabilityHints(); break;
+            case "campaign-play": PlayCampaign(_campaign!); break;
+            case "play-browser": OpenPlayBrowser(); break;
             case "close-browser": CloseBrowser(); break;
             case "leave": Guard("leave the editor", () => ExitRequested?.Invoke()); break;
             case "flush-recovery": FlushRecovery(); break;

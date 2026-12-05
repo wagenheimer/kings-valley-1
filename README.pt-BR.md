@@ -71,11 +71,13 @@ relatório, e o menu inicial oferece **EXTRACTION REPORT**. Ele fica em
 [MsxGraphics](https://github.com/wagenheimer/MsxGraphics) e nunca sai do seu computador. Use `--no-report` para
 não abri-lo.
 
-**Editor de fases (fases 1 e 2):** escolha **LEVEL EDITOR** no menu ou rode com `--editor`. Ele abre uma cópia
+**Editor de fases (fases 1 a 3):** escolha **LEVEL EDITOR** no menu ou rode com `--editor`. Ele abre uma cópia
 de qualquer pirâmide ou uma fase em branco, pinta terreno (também com balde de tinta), coloca e move objetos,
 copia e cola áreas, adiciona e remove salas, desfaz/refaz, grava arquivos `.kv1level` (Ctrl+O abre o navegador
 com miniaturas), guarda uma cópia de recuperação do trabalho não salvo e testa a fase no laboratório de jogo
-(F5; ESC volta ao editor). O design e as próximas fases estão em
+(F5; ESC volta ao editor). Ctrl+K monta campanhas (várias fases ligadas pelas portas), H aponta gemas que
+talvez não dê para alcançar, e o editor também funciona com controle. **CUSTOM LEVELS** no menu joga fases e
+campanhas gravadas. O design e as próximas fases estão em
 [LEVEL_EDITOR.pt-BR.md](docs/LEVEL_EDITOR.pt-BR.md).
 
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em

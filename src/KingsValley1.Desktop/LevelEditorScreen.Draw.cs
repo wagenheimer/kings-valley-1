@@ -54,7 +54,7 @@ internal sealed partial class LevelEditorScreen
         _device.SetRenderTarget(null);
         _device.Clear(Color.Black);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
-        batch.Draw(_target, new Rectangle(_offset.X, _offset.Y, LogicalWidth * _scale, LogicalHeight * _scale), Color.White);
+        batch.Draw(_target, _screen, Color.White);
         batch.End();
     }
 
@@ -241,11 +241,14 @@ internal sealed partial class LevelEditorScreen
             "PGUP PGDN  COPY ANOTHER PYRAMID",
             "CTRL+Z/Y   UNDO / REDO",
             "CTRL+S SAVE  CTRL+O LEVELS  CTRL+N NEW",
+            "CTRL+K     CAMPAIGN   H  REACH HINTS",
             "N          NEXT PROBLEM   G  GRID",
             "F5         TEST-PLAY (ESC RETURNS)",
-            "ESC        BACK TO MENU"
+            "ESC        BACK TO MENU",
+            "PAD  STICK MOVES, A TOOL, B ERASE, X TOOL",
+            "     LB RB TILE, Y UNDO, START TEST, BACK LEVELS"
         ];
-        var area = new Rectangle(30, 24, 284, lines.Length * 10 + 12);
+        var area = new Rectangle(30, 6, 284, lines.Length * 10 + 12);
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 230));
         Outline(batch, area, Accent);
         for (int i = 0; i < lines.Length; i++) _font.DrawString(batch, lines[i], area.X + 8, area.Y + 7 + i * 10, i == 0 ? Accent : Color.White);

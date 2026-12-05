@@ -2,7 +2,7 @@
 
 🇺🇸 [Read in English](LEVEL_EDITOR.md)
 
-Situação: **design aprovado pelo dono do projeto em 05/12/2026; fases 1 e 2 implementadas, fases 3 e 4 planejadas.**
+Situação: **design aprovado pelo dono do projeto em 05/12/2026; fases 1 a 3 implementadas, fase 4 planejada.**
 
 O King's Valley I ganha um editor de fases moderno, que edita pirâmides num formato portátil definido pelo
 projeto e testa a fase no laboratório de gameplay medido que já existe. Ele nunca grava no cartucho, na
@@ -130,7 +130,7 @@ problema traz sala e célula, e o editor pula até ele.
 2. **Fase 2 — fluxo de trabalho (pronta).** Navegador de fases com miniaturas, modelo de fase em branco, autosave de
    recuperação, aviso de alterações não salvas, seleção retangular com copiar/colar, balde de tinta, edição
    de portas (destino, direção), adicionar ou remover salas, minimapa.
-3. **Fase 3 — campanha e jogo.** Campanhas customizadas (lista ordenada de fases ligadas por portas), jogar
+3. **Fase 3 — campanha e jogo (pronta).** Campanhas customizadas (lista ordenada de fases ligadas por portas), jogar
    fases customizadas pelo menu principal, dicas de alcance (dá para chegar a toda gema andando, subindo
    escadas e pulando), paridade de mouse e controle.
 4. **Fase 4 — biblioteca de editor compartilhada.** Depois de uma auditoria de procedência, levar as peças
@@ -160,8 +160,42 @@ não salvo que a última sessão deixou.
 | **Ctrl+O** | Navegador de fases: miniaturas, abrir, excluir (**Del** e depois **Y**), fase em branco |
 | **Ctrl+N** | Fase em branco: uma sala murada com porta de entrada |
 | **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
+| **H** | Dicas de alcance: lista gemas que andar, pular e escadas talvez não alcancem |
+| **Ctrl+K** | Painel de campanha |
 | **Esc** | Limpa a seleção; depois sai do editor |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
+
+Com controle (gamepad), o analógico ou o direcional move um cursor de célula, **A** usa a ferramenta, **B**
+apaga, **X** troca a ferramenta, **LB/RB** trocam tile ou objeto, **LT/RT** trocam de sala, **Y** desfaz,
+**START** testa e **BACK** abre as fases. Nos diálogos, cima/baixo movem, **A** confirma e **B** cancela; no
+aviso de não salvo, **X** descarta. Jogando, o analógico ou o direcional move e **A** pula, como as setas e o
+espaço.
+
+### Campanhas
+
+Uma campanha é uma lista ordenada de fases gravadas jogadas como um jogo só (`.kv1campaign` na mesma pasta
+`Levels`). A fase N é jogada como pirâmide N, então o destino de uma porta é uma posição na campanha, e toda
+porta da última fase encerra a campanha com a sequência final do jogo. Cada fase mantém os gráficos da sua
+pirâmide-modelo; a linha de baixo mostra a posição na campanha como número da pirâmide.
+
+No painel de campanha (**Ctrl+K**): **A** adiciona a fase que você está editando depois da destacada (gravando
+antes), **Del** remove, **Shift+Cima/Baixo** muda a posição, **Enter** abre a fase para edição e **F5** joga a
+campanha. Cada mudança é gravada na hora. O painel aponta fases que faltam, fases com erro, portas que levam
+além da campanha e fases às quais nenhuma porta leva.
+
+A campanha aponta para as fases pelo nome do arquivo, então editar uma fase muda todas as campanhas que a usam.
+Para compartilhar uma campanha, mande o `.kv1campaign` junto com os arquivos `.kv1level`.
+
+**CUSTOM LEVELS** no menu inicial abre o mesmo navegador no modo de jogo: **Enter** joga a campanha destacada,
+ou uma fase sozinha como jogo de uma fase, e **Esc** volta ao menu. Sair do jogo com **Esc**, terminar ou um
+Game Over voltam ao navegador.
+
+### Dicas de alcance
+
+**H** roda a física do próprio jogo a partir de cada porta: andar, cair, pular e escadas. As gemas que ela
+nunca toca ganham um aviso. Picareta, facas, múmias, paredes-armadilha e portas giratórias não são simuladas,
+então uma gema atrás de uma parede que a picareta abre também aparece. As dicas somem na próxima edição;
+aperte **H** de novo.
 
 Com a ferramenta **SELECT**, arrastar um objeto ou porta move; arrastar numa célula vazia seleciona uma área.
 Colar substitui o que estiver embaixo da área colada, como pintar, e vale um passo de desfazer.
@@ -176,8 +210,9 @@ Salas além das que a pirâmide-modelo tem usam os gráficos da última sala del
 menor slot em uso, marcada **IN** na tela.
 
 `--editor-smoke <pasta nova>` roda uma sessão roteirizada na sua própria extração (editar, desfazer/refazer,
-testar, voltar, colar área, fase em branco com duas salas, navegador e aviso de não salvo) e grava capturas BMP
-e um resumo lá. As fases e a cópia de recuperação ficam em `user-data` dentro dessa pasta.
+testar, voltar, colar área, fase em branco com duas salas, navegador, dicas de alcance, campanha e jogar a
+campanha, aviso de não salvo e navegador de jogo) e grava capturas BMP e um resumo lá. As fases, campanhas e a
+cópia de recuperação ficam em `user-data` dentro dessa pasta.
 
 ## Testes
 

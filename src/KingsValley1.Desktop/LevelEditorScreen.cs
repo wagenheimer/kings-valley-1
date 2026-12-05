@@ -30,8 +30,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
     private Point? _hover;
     private KeyboardState _previousKeys;
     private MouseState _previousMouse;
-    private int _scale = 1;
-    private Point _offset;
+    private Rectangle _screen = new(0, 0, LogicalWidth, LogicalHeight);
 
     /// <summary>Raised with a valid native stage when the user asks to test-play.</summary>
     public event Action<CustomLevel>? TestRequested;
@@ -74,20 +73,37 @@ internal sealed partial class LevelEditorScreen : IDisposable
     {
         var keys = Keyboard.GetState();
         var mouse = Mouse.GetState();
-        _scale = Math.Max(1, Math.Min(backBufferWidth / LogicalWidth, backBufferHeight / LogicalHeight));
-        _offset = new((backBufferWidth - LogicalWidth * _scale) / 2, (backBufferHeight - LogicalHeight * _scale) / 2);
+        _screen = ScreenArea(backBufferWidth, backBufferHeight);
         if (_modal != Modal.None) HandleModalKeys(keys);
         else HandleKeys(keys);
         HandleMouse(mouse);
+        HandlePad();
         _previousKeys = keys;
         _previousMouse = mouse;
         TickRecovery();
         if (!ReferenceEquals(_validated, _editor.Level))
         {
-            _issues = LevelValidator.Validate(_editor.Level, _context);
+            _issues = WithHints(LevelValidator.Validate(_editor.Level, _context));
             _validated = _editor.Level;
         }
     }
+
+    /// <summary>
+    /// Where the logical frame is shown: as large as the window allows with the aspect ratio kept. A whole-number
+    /// scale keeps pixels even, so it is used unless it would leave more than a tenth of the possible size unused.
+    /// </summary>
+    internal static Rectangle ScreenArea(int width, int height)
+    {
+        float fit = Math.Min(width / (float)LogicalWidth, height / (float)LogicalHeight);
+        float whole = MathF.Floor(fit);
+        float scale = whole >= 1 && whole >= fit * 0.9f ? whole : Math.Max(fit, 0.25f);
+        int w = (int)(LogicalWidth * scale), h = (int)(LogicalHeight * scale);
+        return new Rectangle((width - w) / 2, (height - h) / 2, w, h);
+    }
+
+    private Point ToLogical(int x, int y) => new(
+        (int)MathF.Floor((x - _screen.X) * LogicalWidth / (float)_screen.Width),
+        (int)MathF.Floor((y - _screen.Y) * LogicalHeight / (float)_screen.Height));
 
     private bool Pressed(KeyboardState keys, Keys key) => keys.IsKeyDown(key) && !_previousKeys.IsKeyDown(key);
 
@@ -101,6 +117,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
             if (Pressed(keys, Keys.Y) && _editor.Redo()) Say(_editor.Status);
             if (Pressed(keys, Keys.S)) Save();
             if (Pressed(keys, Keys.O)) OpenBrowser();
+            if (Pressed(keys, Keys.K)) OpenCampaignPanel();
             if (Pressed(keys, Keys.N)) Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); });
             if (Pressed(keys, Keys.C)) { _editor.Copy(); Say(_editor.Status); }
             if (Pressed(keys, Keys.V)) PasteHere();
@@ -122,6 +139,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
         if (Pressed(keys, Keys.OemPeriod)) StepSelection(1);
         if (Pressed(keys, Keys.G)) _grid = !_grid;
         if (Pressed(keys, Keys.N)) JumpToNextIssue();
+        if (Pressed(keys, Keys.H)) RunReachabilityHints();
         if (Pressed(keys, Keys.F1)) _help = !_help;
         if (Pressed(keys, Keys.PageUp)) OpenPyramid(_editor.Level.TemplatePyramid - 1);
         if (Pressed(keys, Keys.PageDown)) OpenPyramid(_editor.Level.TemplatePyramid + 1);
@@ -136,7 +154,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
 
     private void HandleMouse(MouseState mouse)
     {
-        var logical = new Point((mouse.X - _offset.X) / _scale, (mouse.Y - _offset.Y) / _scale);
+        MouseTookOver(mouse);
+        var logical = ToLogical(mouse.X, mouse.Y);
         _hover = Canvas.Contains(logical) ? new Point((logical.X - Canvas.X) / 8, (logical.Y - Canvas.Y) / 8) : null;
         bool left = mouse.LeftButton == ButtonState.Pressed, right = mouse.RightButton == ButtonState.Pressed;
         bool leftDown = left && _previousMouse.LeftButton != ButtonState.Pressed;
@@ -270,6 +289,6 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _target.Dispose();
         _canvas.Dispose();
         foreach (var texture in _tileTextures.Values) texture.Dispose();
-        foreach (var entry in _thumbnails.Values) entry.Thumbnail?.Dispose();
+        foreach (var entry in _entries.Values) entry.Thumbnail?.Dispose();
     }
 }

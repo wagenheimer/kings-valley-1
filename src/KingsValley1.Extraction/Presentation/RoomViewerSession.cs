@@ -163,12 +163,62 @@ public sealed class RoomViewerSession
     /// The verified capture that supplies a room's patterns and colours. A custom stage may have more rooms than
     /// its template pyramid; extra rooms reuse the template's last captured room.
     /// </summary>
-    private string CaptureStem(int pyramid, int room) =>
-        $"pyramid-{pyramid+1:D2}-room-{Math.Clamp(room, 0, _originalInventory.Stages[pyramid].Width / 32 - 1):D2}";
+    private string CaptureStem(int pyramid, int room)
+    {
+        int template = _captureTemplates?[pyramid] ?? pyramid;
+        return $"pyramid-{template+1:D2}-room-{Math.Clamp(room, 0, _originalInventory.Stages[template].Width / 32 - 1):D2}";
+    }
+
+    private int[]? _captureTemplates;
+    private int? _campaignLength;
+    public MotionProfile Motion => _motion;
+    public PickupRules Pickup => _pickupRules;
+    public int? CampaignLength => _campaignLength;
+
+    /// <summary>
+    /// Plays custom levels as pyramids 1..N, each drawn with its own template pyramid's graphics, until
+    /// <see cref="RestoreOriginalStages"/>. Leaving level N through any door shows the ending.
+    /// </summary>
+    public void UseCustomCampaign(IReadOnlyList<(NativeStage Stage, int TemplatePyramid)> levels)
+    {
+        if (levels.Count == 0 || levels.Count > PyramidCount) throw new ArgumentOutOfRangeException(nameof(levels), $"A campaign has 1 to {PyramidCount} levels.");
+        var stages = _originalInventory.Stages.ToArray();
+        var templates = Enumerable.Range(0, PyramidCount).ToArray();
+        for (int i = 0; i < levels.Count; i++)
+        {
+            var (stage, template) = levels[i];
+            if (template < 0 || template >= PyramidCount) throw new InvalidDataException($"Level {i + 1} uses a missing template pyramid.");
+            if (stage.Width is not (32 or 64 or 96)) throw new InvalidDataException($"Level {i + 1} holds one to three rooms.");
+            NativeRoomAssembler.Assemble(stage, initializeKnives: true);
+            stages[i] = stage;
+            templates[i] = template;
+        }
+        _inventory = _originalInventory with { Stages = stages };
+        _captureTemplates = templates;
+        _campaignLength = levels.Count;
+        _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
+    }
+
+    /// <summary>The bottom line shows the template's pyramid number; a campaign level shows its own.</summary>
+    private static void PatchPyramidNumber(byte[] vram, byte[] regs, int shown, int actual)
+    {
+        int row = ((regs[2] & 15) << 10) + 23 * 32;
+        byte tens = (byte)(shown / 10 % 10 + 16), ones = (byte)(shown % 10 + 16);
+        for (int x = 31; x > 0; x--)
+            if (vram[row + x - 1] == tens && vram[row + x] == ones)
+            {
+                vram[row + x - 1] = (byte)(actual / 10 % 10 + 16);
+                vram[row + x] = (byte)(actual % 10 + 16);
+                return;
+            }
+    }
+
 
     public void RestoreOriginalStages()
     {
         _inventory = _originalInventory;
+        _captureTemplates = null;
+        _campaignLength = null;
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
 
@@ -252,6 +302,7 @@ public sealed class RoomViewerSession
         byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
         var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
         vram = NativeRoomRenderer.BuildVram(vram, regs, map, Room, _tiles);
+        if (_captureTemplates?[Pyramid] is int template && template != Pyramid) PatchPyramidNumber(vram, regs, template + 1, Pyramid + 1);
         if (Player != null)
         {
             int names = (regs[2] & 15) << 10;
@@ -450,7 +501,9 @@ public sealed class RoomViewerSession
         }
         else if(action==TransitAction.Depart)
         {
-            _worldMap=new WorldMapSequence(_worldMapProfile!,_worldTick,Pyramid+1,exit.Door,_mapPresentation?.GoalMusicGateCall??0);
+            // In a custom campaign every door of the last level leads to the ending.
+            var door=_campaignLength==Pyramid+1?exit.Door with {DestinationPyramid=1}:exit.Door;
+            _worldMap=new WorldMapSequence(_worldMapProfile!,_worldTick,Pyramid+1,door,_mapPresentation?.GoalMusicGateCall??0,_campaignLength);
         }
         else if(action==TransitAction.Arrived)
         {

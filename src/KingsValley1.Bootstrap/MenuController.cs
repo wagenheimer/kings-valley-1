@@ -25,7 +25,8 @@ public enum MenuAction
     CycleAudioProfile,
     ToggleFullscreen,
     OpenReport,
-    OpenLevelEditor
+    OpenLevelEditor,
+    PlayCustomLevels
 }
 
 public sealed record MenuItem(string Label, MenuAction Action);
@@ -76,6 +77,7 @@ public sealed class StartupMenuController
         [
             new("PLAY", MenuAction.Play),
             new("LEVEL EDITOR", MenuAction.OpenLevelEditor),
+            new("CUSTOM LEVELS", MenuAction.PlayCustomLevels),
             new("SELECT ANOTHER ROM / DISK", MenuAction.SelectRom),
             new("ROM GUIDE", MenuAction.None),
             new("QUIT", MenuAction.Quit)
