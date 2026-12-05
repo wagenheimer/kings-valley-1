@@ -151,13 +151,20 @@ public sealed class RoomViewerSession
     public void UseCustomStage(int pyramid, NativeStage stage)
     {
         if (pyramid < 0 || pyramid >= PyramidCount) throw new ArgumentOutOfRangeException(nameof(pyramid));
-        if (stage.Width != _originalInventory.Stages[pyramid].Width) throw new InvalidDataException("A custom stage must keep its template's room count.");
+        if (stage.Width is not (32 or 64 or 96)) throw new InvalidDataException("A custom stage holds one to three rooms.");
         NativeRoomAssembler.Assemble(stage, initializeKnives: true);
         var stages = _originalInventory.Stages.ToArray();
         stages[pyramid] = stage;
         _inventory = _originalInventory with { Stages = stages };
         if (Pyramid == pyramid) _assembly = NativeRoomAssembler.Assemble(stage, initializeKnives: true);
     }
+
+    /// <summary>
+    /// The verified capture that supplies a room's patterns and colours. A custom stage may have more rooms than
+    /// its template pyramid; extra rooms reuse the template's last captured room.
+    /// </summary>
+    private string CaptureStem(int pyramid, int room) =>
+        $"pyramid-{pyramid+1:D2}-room-{Math.Clamp(room, 0, _originalInventory.Stages[pyramid].Width / 32 - 1):D2}";
 
     public void RestoreOriginalStages()
     {
@@ -168,7 +175,7 @@ public sealed class RoomViewerSession
     /// <summary>Renders any stage with a template pyramid's native room graphics, without HUD or actors.</summary>
     public byte[] StagePreviewIndices(NativeStage stage, int templatePyramid, int room)
     {
-        string stem = $"pyramid-{templatePyramid+1:D2}-room-{room:D2}";
+        string stem = CaptureStem(templatePyramid, room);
         byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
         var map = NativeRoomAssembler.Assemble(stage, initializeKnives: true).Compose();
         return Tms9918.DecodeScreen2(NativeRoomRenderer.BuildVram(vram, regs, map, room, _tiles), regs, true);
@@ -241,7 +248,7 @@ public sealed class RoomViewerSession
             }
             return Tms9918.DecodeScreen2(bitmap,registers,true);
         }
-        string stem = $"pyramid-{Pyramid+1:D2}-room-{Room:D2}";
+        string stem = CaptureStem(Pyramid, Room);
         byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
         var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
         vram = NativeRoomRenderer.BuildVram(vram, regs, map, Room, _tiles);

@@ -26,6 +26,8 @@ public static class LevelValidator
 
     private static void CheckDoors(CustomLevel level, ValidationContext context, List<LevelIssue> issues)
     {
+        if (level.Rooms > CustomLevel.MaxRoomsFor(level.Edition))
+            issues.Add(new(IssueSeverity.Error, $"This edition holds at most {CustomLevel.MaxRoomsFor(level.Edition)} rooms.", level.Rooms - 1, 0, 0));
         if (level.Doors.IsEmpty)
             issues.Add(new(IssueSeverity.Error, "No exit door: the player has no entry.", 0, 0, 0));
         foreach (var door in level.Doors)

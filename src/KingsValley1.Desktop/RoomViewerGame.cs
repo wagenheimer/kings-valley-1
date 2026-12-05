@@ -544,7 +544,8 @@ internal sealed partial class RoomViewerGame : Game
                 _preferences.Save(_cacheRoot);
                 if (_audioPath != null && _session != null)
                 {
-                    _audio?.Dispose();
+                    _editorScreen?.Dispose();
+            _audio?.Dispose();
                     _audio = new GameAudio(_audioPath, _session.SourceSha1, _preferences.NormalizedAudioProfile, _preferences.MusicEnabled, _preferences.SoundEffectsEnabled);
                     if (_preferences.MusicEnabled && _lab && !_session.DoorTransitionActive) _audio.Play(11);
                 }
@@ -877,7 +878,7 @@ internal sealed partial class RoomViewerGame : Game
         DispatchAudio();
         if (_editorScreen == null)
         {
-            _editorScreen = new LevelEditorScreen(GraphicsDevice, _font, session, _cacheRoot, type =>
+            _editorScreen = new LevelEditorScreen(GraphicsDevice, _font, session, EditorDataRoot, type =>
                 _mummyPoses.TryGetValue(session.MummyEditorPose(type), out var texture) ? texture : null);
             _editorScreen.TestRequested += StartTest;
             _editorScreen.ExitRequested += CloseEditor;
@@ -1039,6 +1040,13 @@ internal sealed partial class RoomViewerGame : Game
 
     [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
     private static extern void SDL_FreeSurface(nint surface);
+
+    /// <summary>Unsaved editor work survives closing the window: it is reopened the next time the editor starts.</summary>
+    protected override void OnExiting(object sender, ExitingEventArgs args)
+    {
+        _editorScreen?.FlushRecovery();
+        base.OnExiting(sender, args);
+    }
 
     protected override void Dispose(bool disposing)
     {

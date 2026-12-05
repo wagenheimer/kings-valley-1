@@ -2,20 +2,20 @@ using System.Collections.Immutable;
 
 namespace KingsValley1.Editor;
 
-public enum EditorTool { Paint, Erase, Place, Select }
+public enum EditorTool { Paint, Erase, Place, Select, Fill }
 
 /// <summary>
 /// Input-agnostic editing state. The desktop view converts mouse and keys into room-local cell
 /// coordinates (0-31, 0-21) and calls these methods; every change goes through <see cref="EditHistory"/>.
 /// </summary>
-public sealed class LevelEditor
+public sealed partial class LevelEditor
 {
     public const string DoorKind = "door";
     public const int Columns = 32;
     /// <summary>Terrain row 0 sits under the HUD and the last visible row is native filler.</summary>
     public const int FirstEditableRow = 1, LastEditableRow = 21;
 
-    private CustomLevel _saved;
+    private CustomLevel? _saved;
     private CustomLevel? _strokeStart;
     private string _strokeLabel = "";
     private (int X, int Y)? _dragFrom;
@@ -43,6 +43,9 @@ public sealed class LevelEditor
 
     public void MarkSaved() => _saved = Level;
 
+    /// <summary>Marks the document as differing from any saved file, e.g. after recovering unsaved work.</summary>
+    public void MarkUnsaved() => _saved = null;
+
     public void SetRoom(int room)
     {
         if (StrokeActive) return;
@@ -69,6 +72,7 @@ public sealed class LevelEditor
             case EditorTool.Erase: _strokeLabel = "Erase"; EraseCell(cellX, cellY); break;
             case EditorTool.Place: _strokeLabel = "Place " + PlaceKind; Place(cellX, cellY); break;
             case EditorTool.Select: _strokeLabel = "Move"; Select(cellX, cellY); break;
+            case EditorTool.Fill: _strokeLabel = "Fill"; FloodFill(cellX, cellY, PaintTile); break;
         }
     }
 
@@ -114,6 +118,7 @@ public sealed class LevelEditor
     public void DeleteSelection()
     {
         if (StrokeActive) return;
+        if (SelectionArea is { } area) { ClearArea(area); return; }
         if (SelectedObject is { } index)
         {
             string kind = Level.Objects[index].Kind;
@@ -205,9 +210,11 @@ public sealed class LevelEditor
     {
         SelectedObject = null;
         SelectedDoor = null;
+        SelectionArea = null;
+        _areaAnchor = null;
     }
 
-    private static bool InRoom(int cellX, int cellY) =>
+    internal static bool InRoom(int cellX, int cellY) =>
         cellX is >= 0 and < Columns && cellY is >= FirstEditableRow and <= LastEditableRow;
 
     private void PaintCell(int cellX, int cellY, byte tile)
@@ -252,10 +259,12 @@ public sealed class LevelEditor
         SelectedObject = ObjectAt(cellX, cellY);
         if (SelectedObject == null) SelectedDoor = DoorAt(cellX, cellY);
         _dragFrom = SelectedObject != null || SelectedDoor != null ? (cellX, cellY) : null;
+        if (_dragFrom == null) StartArea(cellX, cellY);
     }
 
     private void Drag(int cellX, int cellY)
     {
+        if (_areaAnchor != null) { ExtendArea(cellX, cellY); return; }
         if (_dragFrom is not { } from) return;
         int dx = (cellX - from.X) * 8, dy = (cellY - from.Y) * 8;
         if (dx == 0 && dy == 0) return;
@@ -282,7 +291,7 @@ public sealed class LevelEditor
         _ => 0
     };
 
-    private void Commit(CustomLevel next, string label)
+    internal void Commit(CustomLevel next, string label)
     {
         if (ReferenceEquals(next, Level)) return;
         History.Record(Level, label);
@@ -293,6 +302,7 @@ public sealed class LevelEditor
     private void ClampRoomAndSelection()
     {
         Room = Math.Min(Room, Level.Rooms - 1);
+        SelectionArea = null;
         if (SelectedObject is { } i && i >= Level.Objects.Length) SelectedObject = null;
         if (SelectedDoor is { } s && Level.Doors.All(d => d.Slot != s)) SelectedDoor = null;
     }

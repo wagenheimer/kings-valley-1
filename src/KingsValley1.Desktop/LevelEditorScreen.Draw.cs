@@ -43,7 +43,13 @@ internal sealed partial class LevelEditorScreen
         DrawOverlays(batch);
         DrawPanel(batch);
         DrawFooter(batch);
+        DrawMinimap(batch);
         if (_help) DrawHelp(batch);
+        if (_modal != Modal.None)
+        {
+            _panelHits.Clear(); // only the dialog answers clicks
+            DrawModal(batch);
+        }
         batch.End();
         _device.SetRenderTarget(null);
         _device.Clear(Color.Black);
@@ -126,6 +132,10 @@ internal sealed partial class LevelEditorScreen
             foreach (var (x, y) in LevelEditor.Footprint(level.Objects[index])) Outline(batch, CellRect(x, y, 1, 1), Accent);
         if (_editor.SelectedDoor is { } slot && level.Doors.FirstOrDefault(d => d.Slot == slot) is { } selected)
             Outline(batch, CellRect(selected.Left, selected.Top, LevelDoor.Width, LevelDoor.Height), Accent);
+        if (_editor.SelectionArea is { } selection)
+            Outline(batch, CellRect(selection.X, selection.Y, selection.Width, selection.Height), Accent);
+        if (_editor.Clipboard is { } clip && _hover is { } at && _editor.Tool == EditorTool.Select && !_editor.StrokeActive)
+            Outline(batch, CellRect(at.X, at.Y, Math.Min(clip.Width, 32 - at.X), Math.Min(clip.Height, 22 - at.Y)), new Color(120, 230, 120, 160));
         if (_flash is { } flash) Outline(batch, CellRect(flash.X - 1, flash.Y - 1, 3, 3), ErrorColor);
         if (_hover is { } hover) Outline(batch, CellRect(hover.X, hover.Y, 1, 1), Color.White);
         Outline(batch, new Rectangle(Canvas.X - 1, Canvas.Y - 1, Canvas.Width + 2, Canvas.Height + 2), PanelBorder);
@@ -137,7 +147,7 @@ internal sealed partial class LevelEditorScreen
         Box(batch, new Rectangle(x, y - 1, LogicalWidth - x - 4, Canvas.Height + 2));
         x += 3; y += 3;
         _font.DrawString(batch, "TOOLS", x, y, Dim); y += 10;
-        foreach (var (tool, label) in new[] { (EditorTool.Paint, "1 PAINT"), (EditorTool.Erase, "2 ERASE"), (EditorTool.Place, "3 PLACE"), (EditorTool.Select, "4 SELECT") })
+        foreach (var (tool, label) in new[] { (EditorTool.Paint, "1 PAINT"), (EditorTool.Erase, "2 ERASE"), (EditorTool.Place, "3 PLACE"), (EditorTool.Select, "4 SELECT"), (EditorTool.Fill, "5 FILL") })
         {
             var t = tool;
             Row(batch, x, y, label, _editor.Tool == tool, () => SetTool(t));
@@ -186,14 +196,21 @@ internal sealed partial class LevelEditorScreen
         {
             _font.DrawString(batch, slot == EntrySlot ? "ENTRY DOOR" : $"EXIT DOOR {slot + 1}", x, y, Accent);
             _font.DrawString(batch, $"TO PYRAMID {door.Destination:00}", x, y + 10, Color.White);
-            _font.DrawString(batch, ", . CHANGE", x, y + 20, Dim);
+            _font.DrawString(batch, $"DIRECTION {door.Direction}", x, y + 20, Color.White);
+            _font.DrawString(batch, ", . D CHANGE", x, y + 30, Dim);
+        }
+        else if (_editor.SelectionArea is { } area)
+        {
+            _font.DrawString(batch, $"AREA {area.Width}X{area.Height}", x, y, Accent);
+            _font.DrawString(batch, "CTRL+C COPY", x, y + 10, Dim);
+            _font.DrawString(batch, "DEL CLEAR", x, y + 20, Dim);
         }
     }
 
     private void DrawFooter(SpriteBatch batch)
     {
         int y = Canvas.Bottom + 4;
-        _font.DrawString(batch, Fit(_message, 56), 4, y, Color.White);
+        _font.DrawString(batch, Fit(_message, 43), 4, y, Color.White);
         y += 10;
         int errors = _issues.Count(i => i.Severity == IssueSeverity.Error), warnings = _issues.Count - errors;
         string summary = _issues.Count == 0 ? "READY TO TEST: F5" : $"{errors} ERROR(S)  {warnings} WARNING(S)  N: NEXT";
@@ -201,7 +218,7 @@ internal sealed partial class LevelEditorScreen
         y += 10;
         foreach (var issue in _issues.Take(4))
         {
-            _font.DrawString(batch, Fit($"R{issue.Room + 1} {issue.Message}", 56), 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
+            _font.DrawString(batch, Fit($"R{issue.Room + 1} {issue.Message}", 43), 4, y, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor);
             y += 9;
         }
         _font.DrawString(batch, "F1 KEYS  F5 TEST  CTRL+S SAVE  CTRL+Z UNDO  ESC MENU", 4, LogicalHeight - 9, Dim);
@@ -212,20 +229,23 @@ internal sealed partial class LevelEditorScreen
         string[] lines =
         [
             "LEVEL EDITOR KEYS", "",
-            "1-4        PAINT ERASE PLACE SELECT",
+            "1-5        PAINT ERASE PLACE SELECT FILL",
             "MOUSE      LEFT USES TOOL, RIGHT ERASES",
             "TAB/WHEEL  NEXT TILE OR OBJECT",
             ", .        CHANGE SELECTED OBJECT/DOOR",
-            "DEL        DELETE SELECTION",
+            "D          CHANGE DOOR DIRECTION",
+            "DEL        DELETE SELECTION OR AREA",
+            "CTRL+C/V   COPY AREA / PASTE AT MOUSE",
             "Q E / ARROWS  PREVIOUS / NEXT ROOM",
-            "PGUP PGDN  OPEN ANOTHER PYRAMID",
+            "CTRL+INS/DEL  ADD / REMOVE ROOM",
+            "PGUP PGDN  COPY ANOTHER PYRAMID",
             "CTRL+Z/Y   UNDO / REDO",
-            "CTRL+S     SAVE   CTRL+O  OPEN SAVED",
+            "CTRL+S SAVE  CTRL+O LEVELS  CTRL+N NEW",
             "N          NEXT PROBLEM   G  GRID",
             "F5         TEST-PLAY (ESC RETURNS)",
             "ESC        BACK TO MENU"
         ];
-        var area = new Rectangle(30, 40, 284, lines.Length * 10 + 12);
+        var area = new Rectangle(30, 24, 284, lines.Length * 10 + 12);
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 230));
         Outline(batch, area, Accent);
         for (int i = 0; i < lines.Length; i++) _font.DrawString(batch, lines[i], area.X + 8, area.Y + 7 + i * 10, i == 0 ? Accent : Color.White);

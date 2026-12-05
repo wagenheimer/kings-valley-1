@@ -24,8 +24,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
     private string? _path;
     private IReadOnlyList<LevelIssue> _issues = [];
     private CustomLevel? _validated;
-    private int _issueCursor = -1, _browseCursor = -1;
-    private bool _grid = true, _confirmDiscard;
+    private int _issueCursor = -1;
+    private bool _grid = true;
     private string _message = "";
     private Point? _hover;
     private KeyboardState _previousKeys;
@@ -50,7 +50,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _editor = new LevelEditor(FromPyramid(0));
         _target = new RenderTarget2D(device, LogicalWidth, LogicalHeight);
         _canvas = new Texture2D(device, 256, 192);
-        Say("Opened pyramid 01 as a new level. F1 shows the keys.");
+        if (!TryRestoreRecovery()) Say("Opened pyramid 01 as a new level. F1 shows the keys, CTRL+O the levels.");
     }
 
     public LevelEditor Editor => _editor;
@@ -76,10 +76,12 @@ internal sealed partial class LevelEditorScreen : IDisposable
         var mouse = Mouse.GetState();
         _scale = Math.Max(1, Math.Min(backBufferWidth / LogicalWidth, backBufferHeight / LogicalHeight));
         _offset = new((backBufferWidth - LogicalWidth * _scale) / 2, (backBufferHeight - LogicalHeight * _scale) / 2);
-        HandleKeys(keys);
+        if (_modal != Modal.None) HandleModalKeys(keys);
+        else HandleKeys(keys);
         HandleMouse(mouse);
         _previousKeys = keys;
         _previousMouse = mouse;
+        TickRecovery();
         if (!ReferenceEquals(_validated, _editor.Level))
         {
             _issues = LevelValidator.Validate(_editor.Level, _context);
@@ -98,13 +100,20 @@ internal sealed partial class LevelEditorScreen : IDisposable
             if (Pressed(keys, Keys.Z)) { if (shift ? _editor.Redo() : _editor.Undo()) Say(_editor.Status); }
             if (Pressed(keys, Keys.Y) && _editor.Redo()) Say(_editor.Status);
             if (Pressed(keys, Keys.S)) Save();
-            if (Pressed(keys, Keys.O)) OpenNextStored();
+            if (Pressed(keys, Keys.O)) OpenBrowser();
+            if (Pressed(keys, Keys.N)) Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); });
+            if (Pressed(keys, Keys.C)) { _editor.Copy(); Say(_editor.Status); }
+            if (Pressed(keys, Keys.V)) PasteHere();
+            if (Pressed(keys, Keys.Insert) || Pressed(keys, Keys.OemPlus) || Pressed(keys, Keys.Add)) { _editor.AddRoom(); Say(_editor.Status); }
+            if (Pressed(keys, Keys.Delete) || Pressed(keys, Keys.OemMinus) || Pressed(keys, Keys.Subtract)) { _editor.RemoveRoom(); Say(_editor.Status); }
             return;
         }
         if (Pressed(keys, Keys.D1)) SetTool(EditorTool.Paint);
         if (Pressed(keys, Keys.D2)) SetTool(EditorTool.Erase);
         if (Pressed(keys, Keys.D3)) SetTool(EditorTool.Place);
         if (Pressed(keys, Keys.D4)) SetTool(EditorTool.Select);
+        if (Pressed(keys, Keys.D5)) SetTool(EditorTool.Fill);
+        if (Pressed(keys, Keys.D) && _editor.SelectedDoor != null) { _editor.CycleDirection(shift ? -1 : 1); Say(_editor.Status); }
         if (Pressed(keys, Keys.Tab)) CycleChoice(shift ? -1 : 1);
         if (Pressed(keys, Keys.Left) || Pressed(keys, Keys.Q)) _editor.SetRoom(_editor.Room - 1);
         if (Pressed(keys, Keys.Right) || Pressed(keys, Keys.E)) _editor.SetRoom(_editor.Room + 1);
@@ -120,7 +129,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
         if (Pressed(keys, Keys.Escape))
         {
             if (_help) _help = false;
-            else if (ConfirmDiscard("Unsaved changes: press ESC again to leave")) ExitRequested?.Invoke();
+            else if (_editor.SelectionArea != null || _editor.SelectedObject != null || _editor.SelectedDoor != null) _editor.ClearSelection();
+            else Guard("leave the editor", () => { _store.ClearRecovery(); ExitRequested?.Invoke(); });
         }
     }
 
@@ -131,6 +141,11 @@ internal sealed partial class LevelEditorScreen : IDisposable
         bool left = mouse.LeftButton == ButtonState.Pressed, right = mouse.RightButton == ButtonState.Pressed;
         bool leftDown = left && _previousMouse.LeftButton != ButtonState.Pressed;
         bool rightDown = right && _previousMouse.RightButton != ButtonState.Pressed;
+        if (_modal != Modal.None)
+        {
+            if (leftDown) ClickPanel(logical);
+            return;
+        }
         int wheel = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
         if (wheel != 0) CycleChoice(wheel > 0 ? -1 : 1);
 
@@ -141,7 +156,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
             return;
         }
         if (!leftDown && !rightDown) return;
-        if (_hover is { } target) { _editor.PointerDown(target.X, target.Y, alternate: rightDown); _confirmDiscard = false; }
+        if (_hover is { } target) _editor.PointerDown(target.X, target.Y, alternate: rightDown);
         else if (leftDown) ClickPanel(logical);
     }
 
@@ -153,7 +168,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
             EditorTool.Paint => "Paint: left button paints the chosen tile, right button erases.",
             EditorTool.Erase => "Erase: clears terrain and removes objects.",
             EditorTool.Place => "Place: click to add the chosen object. TAB or the wheel picks another.",
-            _ => "Select: click an object or door, drag to move it, DEL removes it."
+            EditorTool.Fill => "Fill: click to fill a region of equal tiles with the chosen tile.",
+            _ => "Select: drag objects or doors, or drag on empty cells to select an area."
         });
     }
 
@@ -169,7 +185,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
         {
             int index = _palette.ToList().IndexOf(_editor.PaintTile);
             _editor.PaintTile = (byte)_palette[((index + delta) % _palette.Count + _palette.Count) % _palette.Count];
-            if (_editor.Tool != EditorTool.Paint) _editor.Tool = EditorTool.Paint;
+            if (_editor.Tool is not (EditorTool.Paint or EditorTool.Fill)) _editor.Tool = EditorTool.Paint;
         }
     }
 
@@ -208,6 +224,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
         {
             _path = _store.Save(_editor.Level, _path);
             _editor.MarkSaved();
+            _store.ClearRecovery();
+            _recovered = null;
             Say("Saved " + System.IO.Path.GetFileName(_path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -216,54 +234,33 @@ internal sealed partial class LevelEditorScreen : IDisposable
         }
     }
 
-    private void OpenNextStored()
+    /// <summary>Pastes at the cell under the mouse, or over the selected area when the mouse is elsewhere.</summary>
+    private void PasteHere()
     {
-        if (!ConfirmDiscard("Unsaved changes: press CTRL+O again to discard them")) return;
-        var levels = _store.List();
-        if (levels.Count == 0) { Say("No saved levels yet. CTRL+S saves this one."); return; }
-        _browseCursor = (_browseCursor + 1) % levels.Count;
-        var entry = levels[_browseCursor];
-        try
-        {
-            var level = _store.Load(entry.Path);
-            if (level.SourceSha1 != _session.SourceSha1 || level.TemplatePyramid >= _session.PyramidCount
-                || level.Terrain.Width != _session.OriginalStage(level.TemplatePyramid).Width)
-            {
-                Say($"{entry.Name} belongs to another cartridge or disk.");
-                return;
-            }
-            Replace(level, entry.Path);
-            Say($"Opened {entry.Name} ({_browseCursor + 1}/{levels.Count}).");
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            Say("Open failed: " + ex.Message);
-        }
+        var at = _hover ?? (_editor.SelectionArea is { } area ? new Point(area.X, area.Y) : (Point?)null);
+        if (_editor.Clipboard == null) Say("Nothing copied yet. Select an area and press CTRL+C.");
+        else if (at is not { } cell || !_editor.Paste(cell.X, cell.Y)) Say("Point at a cell in the room to paste.");
+        else Say(_editor.Status);
     }
 
     private void OpenPyramid(int pyramid)
     {
         if (pyramid < 0 || pyramid >= _session.PyramidCount) return;
-        if (!ConfirmDiscard("Unsaved changes: press PAGE again to open another pyramid")) return;
-        Replace(FromPyramid(pyramid), null);
-        Say($"Opened pyramid {pyramid + 1:00} as a new level. CTRL+S saves a copy.");
+        Guard("open another pyramid", () =>
+        {
+            Replace(FromPyramid(pyramid), null);
+            Say($"Opened pyramid {pyramid + 1:00} as a new level. CTRL+S saves a copy.");
+        });
     }
 
-    private void Replace(CustomLevel level, string? path)
+    private void Replace(CustomLevel level, string? path, bool keepRecovery = false)
     {
+        if (!keepRecovery) { _store.ClearRecovery(); _recovered = null; }
         var tool = _editor.Tool;
         byte tile = _editor.PaintTile;
         _editor = new LevelEditor(level) { Tool = tool, PaintTile = tile };
         _path = path;
         _issueCursor = -1;
-    }
-
-    private bool ConfirmDiscard(string warning)
-    {
-        if (!_editor.IsDirty || _confirmDiscard) { _confirmDiscard = false; return true; }
-        _confirmDiscard = true;
-        Say(warning);
-        return false;
     }
 
     private void Say(string message) => _message = message;
@@ -273,5 +270,6 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _target.Dispose();
         _canvas.Dispose();
         foreach (var texture in _tileTextures.Values) texture.Dispose();
+        foreach (var entry in _thumbnails.Values) entry.Thumbnail?.Dispose();
     }
 }

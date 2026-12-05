@@ -2,7 +2,7 @@
 
 🇺🇸 [Read in English](LEVEL_EDITOR.md)
 
-Situação: **design aprovado pelo dono do projeto em 05/12/2026; fase 1 implementada, fases 2 a 4 planejadas.**
+Situação: **design aprovado pelo dono do projeto em 05/12/2026; fases 1 e 2 implementadas, fases 3 e 4 planejadas.**
 
 O King's Valley I ganha um editor de fases moderno, que edita pirâmides num formato portátil definido pelo
 projeto e testa a fase no laboratório de gameplay medido que já existe. Ele nunca grava no cartucho, na
@@ -123,11 +123,11 @@ problema traz sala e célula, e o editor pula até ele.
 
 ## Plano por fases
 
-1. **Fase 1 — editor básico (esta mudança).** Abrir qualquer pirâmide da edição ativa como fase nova,
+1. **Fase 1 — editor básico (pronta).** Abrir qualquer pirâmide da edição ativa como fase nova,
    pintar e apagar terreno, colocar, selecionar, mover, excluir e alterar objetos, desfazer/refazer,
    gravar/abrir `.kv1level`, painel de validação, testar no laboratório de gameplay e voltar com o
    documento intacto. Entrada: `--editor` e **LEVEL EDITOR** no menu inicial.
-2. **Fase 2 — fluxo de trabalho.** Navegador de fases com miniaturas, modelo de fase em branco, autosave de
+2. **Fase 2 — fluxo de trabalho (pronta).** Navegador de fases com miniaturas, modelo de fase em branco, autosave de
    recuperação, aviso de alterações não salvas, seleção retangular com copiar/colar, balde de tinta, edição
    de portas (destino, direção), adicionar ou remover salas, minimapa.
 3. **Fase 3 — campanha e jogo.** Campanhas customizadas (lista ordenada de fases ligadas por portas), jogar
@@ -138,32 +138,50 @@ problema traz sala e célula, e o editor pula até ele.
    `Wagenheimer.MsxEditor` usado pelo KV1 e pelo KV2. Pesquisar o formato do editor nativo do disco de 1988
    como caminho de importação separado.
 
-## Usando a fase 1
+## Usando o editor
 
-Abra com **LEVEL EDITOR** no menu inicial ou `--editor`. Ele começa numa cópia da pirâmide 01.
+Abra com **LEVEL EDITOR** no menu inicial ou `--editor`. Ele começa numa cópia da pirâmide 01, ou no trabalho
+não salvo que a última sessão deixou.
 
 | Teclas | Ação |
 | --- | --- |
-| **1–4** | Pintar, apagar, colocar, selecionar |
+| **1–5** | Pintar, apagar, colocar, selecionar, balde de tinta |
 | Botão esquerdo / direito | Usar a ferramenta / apagar |
 | **Tab**, roda | Próximo tile ou tipo de objeto |
 | **,** **.** | Trocar a variante do objeto selecionado ou o destino da porta selecionada |
-| **Del** | Excluir a seleção |
-| **Q E**, setas | Sala anterior / próxima |
-| **PgUp PgDn** | Abrir outra pirâmide original como fase nova |
+| **D**, **Shift+D** | Trocar a direção da porta selecionada |
+| **Del** | Excluir a seleção ou limpar a área selecionada |
+| **Ctrl+C / Ctrl+V** | Copiar a área (ou o objeto) selecionada / colar no ponto do mouse |
+| **Q E**, setas, minimapa | Sala anterior / próxima; clique numa sala em **ROOMS** |
+| **Ctrl+Ins / Ctrl+Del** | Adicionar sala depois desta / remover esta sala (também **Ctrl++ / Ctrl+-**, ou **+** no minimapa) |
+| **PgUp PgDn** | Começar uma fase nova a partir de outra pirâmide original |
 | **Ctrl+Z / Ctrl+Y** | Desfazer / refazer |
-| **Ctrl+S / Ctrl+O** | Gravar / abrir a próxima fase gravada |
+| **Ctrl+S** | Gravar |
+| **Ctrl+O** | Navegador de fases: miniaturas, abrir, excluir (**Del** e depois **Y**), fase em branco |
+| **Ctrl+N** | Fase em branco: uma sala murada com porta de entrada |
 | **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
+| **Esc** | Limpa a seleção; depois sai do editor |
 | **F5** | Testar; **Esc** ou **F5** volta, e terminar a pirâmide ou um Game Over também voltam |
 
-O teste entra pela porta de menor slot em uso, marcada **IN** na tela. A fase 1 mantém o número de salas da
-pirâmide-modelo; adicionar e remover salas é fase 2.
+Com a ferramenta **SELECT**, arrastar um objeto ou porta move; arrastar numa célula vazia seleciona uma área.
+Colar substitui o que estiver embaixo da área colada, como pintar, e vale um passo de desfazer.
+
+Tudo o que jogaria fora trabalho não salvo (abrir outra fase, fase nova, sair) pergunta antes: **S** grava,
+**D** descarta, **Esc** cancela. Enquanto o documento tem alterações não salvas, o editor grava uma cópia de
+recuperação em `Levels/Recovery` na pasta de dados do usuário a cada quinze segundos e ao fechar a janela. Na
+próxima vez que o editor abre, ele reabre esse trabalho. Gravar ou descartar apaga a cópia.
+
+Uma fase tem até duas salas no cartucho e três no disco, porque o cartucho guarda o número da sala em um bit.
+Salas além das que a pirâmide-modelo tem usam os gráficos da última sala dela. O teste entra pela porta de
+menor slot em uso, marcada **IN** na tela.
 
 `--editor-smoke <pasta nova>` roda uma sessão roteirizada na sua própria extração (editar, desfazer/refazer,
-testar, voltar) e grava capturas BMP e um resumo lá. Ele nunca grava fase.
+testar, voltar, colar área, fase em branco com duas salas, navegador e aviso de não salvo) e grava capturas BMP
+e um resumo lá. As fases e a cópia de recuperação ficam em `user-data` dentro dessa pasta.
 
 ## Testes
 
 Todos os testes do editor usam fases sintéticas criadas em código. Nenhuma ROM, disco ou extração é
 necessária: ida e volta do formato e rejeição de arquivos malformados, conversão de e para `NativeStage`,
-cada ferramenta, agrupamento de desfazer/refazer, regras de validação e gravação atômica do armazenamento.
+cada ferramenta, agrupamento de desfazer/refazer, regras de validação, gravação atômica do armazenamento, balde de tinta, copiar/colar área, adicionar e
+remover salas, modelo em branco, exclusão e cópia de recuperação.

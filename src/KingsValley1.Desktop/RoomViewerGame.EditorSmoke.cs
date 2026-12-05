@@ -6,8 +6,9 @@ namespace KingsValley1.Desktop;
 
 /// <summary>
 /// <c>--editor-smoke &lt;new directory&gt;</c>: a scripted editor session on the player's own extraction.
-/// It edits a copy of pyramid 01, test-plays it, returns and writes BMP captures plus a summary.
-/// Nothing is saved to the level folder.
+/// It edits a copy of pyramid 01, test-plays it, pastes an area, builds a blank two-room level, opens the
+/// level browser and the unsaved-changes prompt, and writes BMP captures plus a summary. Levels and the
+/// recovery copy go to a user-data folder inside the smoke directory, never the player's level folder.
 /// </summary>
 internal sealed partial class RoomViewerGame
 {
@@ -57,6 +58,54 @@ internal sealed partial class RoomViewerGame
                 break;
             case 230: _smokeCapture = "editor-04-returned"; break;
             case 240:
+                editor.Tool = EditorTool.Select;
+                editor.ClearSelection();
+                editor.PointerDown(2, 15); editor.PointerMove(9, 19); editor.PointerUp();
+                editor.Copy();
+                editor.Paste(20, 15);
+                Log($"Area paste: {editor.Status}, selection={editor.SelectionArea}");
+                break;
+            case 250: _smokeCapture = "editor-05-area-paste"; break;
+            case 260:
+                _editorScreen.SmokeCommand("save");
+                _editorScreen.SmokeCommand("new-blank");
+                editor = _editorScreen.Editor;
+                editor.Tool = EditorTool.Paint;
+                editor.PaintTile = LevelTemplates.Brick;
+                editor.PointerDown(8, 16);
+                for (int x = 9; x <= 23; x++) editor.PointerMove(x, 16);
+                editor.PointerUp();
+                editor.Tool = EditorTool.Place;
+                editor.PlaceKind = ObjectKinds.Gem;
+                editor.PointerDown(15, 14); editor.PointerUp();
+                editor.AddRoom();
+                editor.PlaceKind = ObjectKinds.Mummy;
+                editor.PointerDown(16, 18); editor.PointerUp();
+                editor.SetRoom(0);
+                Log($"Blank level: rooms={editor.Level.Rooms}, objects={editor.Level.Objects.Length}, can add={editor.CanAddRoom}");
+                break;
+            case 270: _smokeCapture = "editor-06-blank-two-rooms"; break;
+            case 280:
+                _editorScreen.SmokeCommand("save");
+                _editorScreen.SmokeCommand("browser");
+                _editorScreen.SmokeCommand("browser-down");
+                Log("Browser opened");
+                break;
+            case 290: _smokeCapture = "editor-07-browser"; break;
+            case 300:
+                _editorScreen.SmokeCommand("close-browser");
+                editor.Tool = EditorTool.Fill;
+                editor.PaintTile = LevelTemplates.Brick;
+                editor.PointerDown(5, 3); editor.PointerUp();
+                _editorScreen.SmokeCommand("leave");
+                Log($"Fill then leave: dirty={editor.IsDirty}");
+                break;
+            case 310: _smokeCapture = "editor-08-unsaved-prompt"; break;
+            case 320:
+                _editorScreen.SmokeCommand("flush-recovery");
+                _editorScreen.SmokeCommand("cancel");
+                Log($"Recovery copy written={File.Exists(Path.Combine(EditorDataRoot, "Levels", "Recovery", "recovery.kv1level"))}");
+                Log($"Saved levels={Directory.GetFiles(Path.Combine(EditorDataRoot, "Levels"), "*.kv1level").Length}");
                 File.WriteAllLines(Path.Combine(_editorSmoke!, "summary.txt"), _smokeLog);
                 Exit();
                 break;
@@ -74,6 +123,9 @@ internal sealed partial class RoomViewerGame
         Log("Captured " + Path.GetFileName(path));
         _smokeCapture = null;
     }
+
+    /// <summary>The smoke run keeps its levels and recovery copy in its own folder, never the player's.</summary>
+    private string EditorDataRoot => _editorSmoke != null ? Path.Combine(_editorSmoke, "user-data") : _cacheRoot;
 
     private void Log(string line) => _smokeLog.Add($"frame {_smokeFrame:000}: {line}");
 

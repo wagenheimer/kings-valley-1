@@ -2,7 +2,7 @@
 
 🇧🇷 [Leia em português](LEVEL_EDITOR.pt-BR.md)
 
-Status: **design approved by the owner on 2026-12-05; phase 1 implemented, phases 2–4 planned.**
+Status: **design approved by the owner on 2026-12-05; phases 1 and 2 implemented, phases 3–4 planned.**
 
 King's Valley I gets a modern level editor that edits pyramids in a portable, project-defined format and
 test-plays them in the existing measured gameplay lab. It never writes into the cartridge, the disk image or
@@ -121,11 +121,11 @@ issue carries a room and a cell, and the editor jumps to it.
 
 ## Phased plan
 
-1. **Phase 1 — core editor (this change).** Open any pyramid of the active edition as a new level, paint
+1. **Phase 1 — core editor (done).** Open any pyramid of the active edition as a new level, paint
    and erase terrain, place, select, move, delete and change objects, undo/redo, save/load `.kv1level`,
    validation panel, test-play in the gameplay lab and return with the document intact. Entry:
    `--editor` and **LEVEL EDITOR** in the startup menu.
-2. **Phase 2 — workflow.** Level browser with thumbnails, blank-level template, recovery autosave,
+2. **Phase 2 — workflow (done).** Level browser with thumbnails, blank-level template, recovery autosave,
    unsaved-change prompt, rectangle select with copy/paste, flood fill, door editing (destination,
    direction), add or remove rooms, room minimap.
 3. **Phase 3 — campaign and play.** Custom campaigns (an ordered list of levels with door links), playing
@@ -135,32 +135,50 @@ issue carries a room and a cell, and the editor jumps to it.
    world camera, file dialogs, document envelope) into a shared `Wagenheimer.MsxEditor` package used by KV1
    and KV2. Research the 1988 disk's native editor format as a separate import path.
 
-## Using phase 1
+## Using the editor
 
-Open it with **LEVEL EDITOR** in the startup menu or `--editor`. It starts on a copy of pyramid 01.
+Open it with **LEVEL EDITOR** in the startup menu or `--editor`. It starts on a copy of pyramid 01, or on
+unsaved work that the last session left behind.
 
 | Keys | Action |
 | --- | --- |
-| **1–4** | Paint, erase, place, select |
+| **1–5** | Paint, erase, place, select, fill |
 | Left / right button | Use the tool / erase |
 | **Tab**, wheel | Next tile or object kind |
 | **,** **.** | Change the selected object's variant or the selected door's destination |
-| **Del** | Delete the selection |
-| **Q E**, arrows | Previous / next room |
-| **PgUp PgDn** | Open another original pyramid as a new level |
+| **D**, **Shift+D** | Change the selected door's direction |
+| **Del** | Delete the selection or clear the selected area |
+| **Ctrl+C / Ctrl+V** | Copy the selected area (or object) / paste it at the mouse |
+| **Q E**, arrows, minimap | Previous / next room; click a room under **ROOMS** |
+| **Ctrl+Ins / Ctrl+Del** | Add a room after this one / remove this room (also **Ctrl++ / Ctrl+-**, or **+** in the minimap) |
+| **PgUp PgDn** | Start a new level from another original pyramid |
 | **Ctrl+Z / Ctrl+Y** | Undo / redo |
-| **Ctrl+S / Ctrl+O** | Save / open the next saved level |
+| **Ctrl+S** | Save |
+| **Ctrl+O** | Level browser: thumbnails, open, delete (**Del**, then **Y**), new blank level |
+| **Ctrl+N** | New blank level: one walled room with an entry door |
 | **N**, **G** | Jump to the next problem, toggle the grid |
+| **Esc** | Clear the selection, then leave the editor |
 | **F5** | Test-play; **Esc** or **F5** returns, and clearing the pyramid or a Game Over also returns |
 
-Test-play enters through the lowest used door slot, marked **IN** on the canvas. Phase 1 keeps the template
-pyramid's room count; adding and removing rooms is phase 2.
+With the **SELECT** tool, dragging on an object or door moves it; dragging on an empty cell selects an area.
+Pasting replaces what lies under the pasted area, as painting does, and is one undo step.
+
+Anything that would throw away unsaved work (opening another level, a new level, leaving) asks first:
+**S** saves, **D** discards, **Esc** cancels. While a document has unsaved changes, the editor writes a
+recovery copy to `Levels/Recovery` in the user-data folder every fifteen seconds and when the window closes.
+The next time the editor opens, it reopens that work. Saving or discarding removes the copy.
+
+A level holds up to two rooms on the cartridge and three on the disk, because the cartridge packs the room
+number in one bit. Rooms past the template pyramid's own count borrow its last room's graphics.
+Test-play enters through the lowest used door slot, marked **IN** on the canvas.
 
 `--editor-smoke <new directory>` runs a scripted session on your own extraction (edit, undo/redo, test-play,
-return) and writes BMP captures and a summary there. It never saves a level.
+return, area paste, a blank two-room level, the browser and the unsaved-changes prompt) and writes BMP
+captures and a summary there. Its levels and recovery copy stay in `user-data` inside that directory.
 
 ## Tests
 
 All editor tests use synthetic stages built in code. No ROM, disk or extraction is needed:
 format round-trip and rejection of malformed files, conversion to and from `NativeStage`, every tool,
-undo/redo grouping, validation rules and the store's atomic writes.
+undo/redo grouping, validation rules, the store's atomic writes, flood fill, area copy/paste, adding and
+removing rooms, the blank template, deletion and the recovery copy.

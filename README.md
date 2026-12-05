@@ -149,7 +149,7 @@ during viewing.
 | --- | --- |
 | Viewer | Left/Right change room, Page Up/Down change pyramid, **G** hides the next item, **R** restores items, **A** toggles the first-room actor snapshot, **F1** opens the edition guide, **Escape** closes the guide or exits |
 | Player lab (**P** in the viewer, or `--player-lab`) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **R** restarts |
-| Level editor (**LEVEL EDITOR** in the menu, or `--editor`) | **1–4** paint/erase/place/select, left button uses the tool, right button erases, **Ctrl+Z/Y** undo/redo, **Ctrl+S** save, **F5** test-play, **F1** all keys. Phase 1 of the [level editor design](docs/LEVEL_EDITOR.md) |
+| Level editor (**LEVEL EDITOR** in the menu, or `--editor`) | **1–5** paint/erase/place/select/fill, left button uses the tool, right button erases, **Ctrl+C/V** copy/paste areas, **Ctrl+Z/Y** undo/redo, **Ctrl+S** save, **Ctrl+O** level browser, **F5** test-play, **F1** all keys. Unsaved work is kept in a recovery copy. Phases 1 and 2 of the [level editor design](docs/LEVEL_EDITOR.md) |
 
 The player lab is the measured gameplay slice: native sprite poses, fractional motion, jump data from the
 ROM, item collection, pickaxe, knife, mummies, death and linked exits. It is **not** the finished game.

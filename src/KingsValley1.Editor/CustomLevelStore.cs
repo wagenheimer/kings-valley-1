@@ -31,11 +31,55 @@ public sealed class CustomLevelStore(string root)
     {
         System.IO.Directory.CreateDirectory(Directory);
         string path = existingPath != null && IsInside(existingPath) ? System.IO.Path.GetFullPath(existingPath) : UniquePath(level.Name);
-        byte[] bytes = CustomLevelFormat.Write(level);
+        WriteAtomic(path, CustomLevelFormat.Write(level));
+        return path;
+    }
+
+    /// <summary>Deletes a saved level. Only files inside the level folder can be deleted.</summary>
+    public void Delete(string path)
+    {
+        if (!IsInside(path)) throw new InvalidDataException("Only levels in the level folder can be deleted.");
+        File.Delete(path);
+    }
+
+    public string RecoveryPath => System.IO.Path.Combine(Directory, "Recovery", "recovery" + CustomLevelFormat.Extension);
+    private string RecoverySourcePath => System.IO.Path.Combine(Directory, "Recovery", "source.txt");
+
+    /// <summary>Keeps unsaved work safe; <paramref name="sourcePath"/> remembers which saved file it belongs to.</summary>
+    public void SaveRecovery(CustomLevel level, string? sourcePath)
+    {
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(RecoveryPath)!);
+        WriteAtomic(RecoveryPath, CustomLevelFormat.Write(level));
+        WriteAtomic(RecoverySourcePath, System.Text.Encoding.UTF8.GetBytes(sourcePath != null && IsInside(sourcePath) ? sourcePath : ""));
+    }
+
+    /// <summary>The recovered level and its saved file, or null when there is nothing (or nothing readable) to recover.</summary>
+    public (CustomLevel Level, string? SourcePath)? LoadRecovery()
+    {
+        try
+        {
+            if (!File.Exists(RecoveryPath)) return null;
+            var level = Load(RecoveryPath);
+            string source = File.Exists(RecoverySourcePath) ? File.ReadAllText(RecoverySourcePath).Trim() : "";
+            return (level, source.Length > 0 && IsInside(source) && File.Exists(source) ? source : null);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public void ClearRecovery()
+    {
+        if (File.Exists(RecoveryPath)) File.Delete(RecoveryPath);
+        if (File.Exists(RecoverySourcePath)) File.Delete(RecoverySourcePath);
+    }
+
+    private static void WriteAtomic(string path, byte[] bytes)
+    {
         string temp = path + ".tmp." + Guid.NewGuid().ToString("N");
         File.WriteAllBytes(temp, bytes);
         File.Move(temp, path, overwrite: true);
-        return path;
     }
 
     public static string SafeFileName(string name)
