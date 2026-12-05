@@ -192,7 +192,8 @@ espaço.
 
 ### Campanhas
 
-Uma campanha é uma lista ordenada de fases gravadas jogadas como um jogo só (`.kv1campaign` na mesma pasta
+Uma campanha é a sua versão das quinze pirâmides do jogo: fases gravadas jogadas uma depois da outra, como um jogo
+só. O cabeçalho do navegador e o painel de campanha dizem isso na tela. É uma lista ordenada de fases gravadas (`.kv1campaign` na mesma pasta
 `Levels`). A fase N é jogada como pirâmide N, então o destino de uma porta é uma posição na campanha, e toda
 porta da última fase encerra a campanha com a sequência final do jogo. Cada fase mantém os gráficos da sua
 pirâmide-modelo; a linha de baixo mostra a posição na campanha como número da pirâmide.
@@ -208,11 +209,12 @@ Para compartilhar uma campanha, mande o `.kv1campaign` junto com os arquivos `.k
 O navegador de fases (**Ctrl+O**) também lista as pirâmides do próprio jogo (**GAME PYRAMID 01** em diante);
 abrir uma cria uma cópia para editar.
 
-O navegador abre em cartões: uma grade de nove por página com a imagem de cada fase, o nome e a contagem de
-salas, gemas e múmias. A imagem mostra todas as salas lado a lado, desenhadas com a arte do próprio jogo (a área
+O navegador abre em cartões: dois cartões grandes por linha com a imagem da fase inteira, o nome e a contagem de
+salas, gemas e múmias. A roda do mouse rola os cartões ou a lista, e a barra de rolagem à direita aceita clique e
+arraste. A imagem mostra todas as salas lado a lado, desenhadas com a arte do próprio jogo (a área
 de jogo, sem as linhas de pontuação) e reduzidas pela média de cada bloco de pixels, para ficar nítida. Nos
 cartões, as setas andam nas duas direções. **V** (**X** no controle, ou o botão no canto) alterna para uma lista
-de nomes com a fase destacada em tamanho real à direita. Uma fase de outro cartucho ou disco, que não pode ser
+de nomes com a fase destacada (todas as salas) à direita. Uma fase de outro cartucho ou disco, que não pode ser
 desenhada com a arte desta edição, usa o esquema `LevelThumbnail`: um pixel por célula, com famílias de terreno
 e objetos em cores próprias. A ideia das miniaturas vem do editor do King's Valley II (`StageThumbnail`, do mesmo
 autor); nenhum código foi copiado.

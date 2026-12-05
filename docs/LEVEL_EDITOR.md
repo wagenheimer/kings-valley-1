@@ -187,7 +187,8 @@ opens the levels. In dialogs, up/down move, **A** confirms and **B** cancels; in
 
 ### Campaigns
 
-A campaign is an ordered list of saved levels played as one game (`.kv1campaign` in the same `Levels`
+A campaign is your own version of the game's fifteen pyramids: saved levels played one after the other as one
+game. The browser header and the campaign panel say this on screen. It is an ordered list of saved levels (`.kv1campaign` in the same `Levels`
 folder). Level N is played as pyramid N, so a door's destination is a position in the campaign, and every
 door of the last level ends the campaign with the game's ending sequence. Each level keeps its own template
 graphics; the bottom line shows the campaign position as the pyramid number.
@@ -203,11 +204,12 @@ a campaign, share its `.kv1campaign` file together with its `.kv1level` files.
 The level browser (**Ctrl+O**) also lists the game's own pyramids (**GAME PYRAMID 01** onwards); opening one
 makes a copy to edit.
 
-The browser opens in cards: a grid of nine per page with a picture of each level, its name and its room, gem
-and mummy counts. The picture shows every room side by side, drawn with the game's own artwork (the play area,
+The browser opens in cards: two large cards per row with a picture of the whole level, its name and its room,
+gem and mummy counts. The mouse wheel scrolls the cards or the list, and the scrollbar on the right can be
+clicked or dragged. The picture shows every room side by side, drawn with the game's own artwork (the play area,
 without the score lines) and reduced by averaging each block of pixels, so it stays sharp. The arrows move in
 both directions. **V** (**X** on a gamepad, or the button in the corner) switches to a list of names with the
-highlighted level at full size on the right. A level from another cartridge or disk, which cannot be drawn with
+highlighted level (all its rooms) on the right. A level from another cartridge or disk, which cannot be drawn with
 this edition's artwork, falls back to the schematic `LevelThumbnail`: one pixel per cell with terrain families
 and objects in their own colours. The idea of stage thumbnails comes from the King's Valley II editor
 (`StageThumbnail`, same author); no code is copied.

@@ -17,7 +17,9 @@ internal sealed partial class LevelEditorScreen
     private sealed record BrowserEntry(CustomLevel? Level, Texture2D? Thumbnail, CustomCampaign? Campaign, string Detail);
 
     private const int BrowserRows = 20;
-    private const int CardColumns = 3, CardRows = 3, CardWidth = 148, CardHeight = 74, ThumbWidth = 140, ThumbHeight = 46;
+    // Two large cards per row, so a whole level (every room side by side) stays readable, as in the KV2 browser.
+    private const int CardColumns = 2, CardRows = 2, CardWidth = 212, CardHeight = 112, ThumbWidth = 204, ThumbHeight = 86;
+    private const int ScrollbarWidth = 7;
 
     // Schematic colours, indexed by ThumbnailPixel.
     private static readonly Color[] SchematicColors =
@@ -36,7 +38,8 @@ internal sealed partial class LevelEditorScreen
 
     private IReadOnlyList<BrowserRow> _rows = [];
     private int _browserCursor, _browserScroll;
-    private bool _confirmDelete, _playMode, _cardView = true;
+    private bool _confirmDelete, _playMode, _cardView = true, _draggingScrollbar;
+    private Rectangle _scrollTrack;
     private readonly Dictionary<string, BrowserEntry> _entries = [];
     private readonly Dictionary<string, Texture2D?> _pictures = [];
 
@@ -121,6 +124,48 @@ internal sealed partial class LevelEditorScreen
             Say($"Delete {row.Label}? Y deletes, any other key keeps it.");
         }
         if (Pressed(keys, Keys.Escape)) CloseBrowser();
+    }
+
+    /// <summary>The wheel scrolls the list or the cards; the scrollbar can be clicked or dragged; other clicks pick rows.</summary>
+    private void HandleBrowserMouse(MouseState mouse, Point logical, bool left, bool leftDown)
+    {
+        int wheel = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
+        if (wheel != 0) ScrollBrowser(wheel > 0 ? -1 : 1);
+        if (leftDown && _scrollTrack.Contains(logical)) _draggingScrollbar = true;
+        if (_draggingScrollbar)
+        {
+            if (!left) { _draggingScrollbar = false; return; }
+            var (lines, visible) = BrowserLines();
+            float at = (logical.Y - _scrollTrack.Y) / (float)Math.Max(1, _scrollTrack.Height);
+            _browserScroll = Math.Clamp((int)MathF.Round(at * lines - visible / 2f), 0, Math.Max(0, lines - visible));
+            return;
+        }
+        if (leftDown) ClickPanel(logical);
+    }
+
+    /// <summary>How many list rows (or card rows) there are, and how many fit on screen.</summary>
+    private (int Lines, int Visible) BrowserLines() => _cardView
+        ? ((_rows.Count + CardColumns - 1) / CardColumns, CardRows)
+        : (_rows.Count, BrowserRows);
+
+    private void ScrollBrowser(int delta)
+    {
+        var (lines, visible) = BrowserLines();
+        _browserScroll = Math.Clamp(_browserScroll + delta, 0, Math.Max(0, lines - visible));
+    }
+
+    private void DrawScrollbar(SpriteBatch batch, Rectangle track)
+    {
+        _scrollTrack = track;
+        var (lines, visible) = BrowserLines();
+        batch.Draw(_font.Pixel, track, new Color(20, 22, 44));
+        Outline(batch, track, PanelBorder);
+        if (lines <= visible) return;
+        int height = Math.Max(10, track.Height * visible / lines);
+        int y = track.Y + (track.Height - height) * _browserScroll / Math.Max(1, lines - visible);
+        var thumb = new Rectangle(track.X + 1, y, track.Width - 2, height);
+        bool hot = _draggingScrollbar || thumb.Contains(_pointer);
+        batch.Draw(_font.Pixel, thumb, hot ? Accent : new Color(110, 110, 170));
     }
 
     private void MoveBrowser(int delta)
@@ -239,7 +284,7 @@ internal sealed partial class LevelEditorScreen
             switch (row.Kind)
             {
                 case RowKind.NewLevel: level = BlankLevel(); break;
-                case RowKind.NewCampaign: detail = "AN ORDERED LIST OF LEVELS"; break;
+                case RowKind.NewCampaign: detail = "YOUR SAVED LEVELS PLAYED ONE AFTER THE OTHER, LIKE THE 15 PYRAMIDS OF THE GAME"; break;
                 case RowKind.Pyramid: level = FromPyramid(PyramidOf(row)); detail = "THE GAME'S OWN LEVEL. ENTER OPENS A COPY"; break;
                 case RowKind.Campaign:
                     campaign = _store.LoadCampaign(row.Path);
@@ -318,20 +363,8 @@ internal sealed partial class LevelEditorScreen
     private Texture2D? DetailPicture(BrowserRow row, BrowserEntry entry)
     {
         string key = row.Kind + "|" + row.Path;
-        if (!_pictures.TryGetValue(key, out var picture)) _pictures[key] = picture = Picture(entry.Level);
+        if (!_pictures.TryGetValue(key, out var picture)) _pictures[key] = picture = ArtThumbnail(entry.Level, 256, 192);
         return picture;
-    }
-
-    private Texture2D? Picture(CustomLevel? level)
-    {
-        if (level == null || !Compatible(level)) return null;
-        try
-        {
-            var texture = new Texture2D(_device, 256, 192);
-            texture.SetData(Palette(_session.StagePreviewIndices(LevelConverter.ToNative(Drawable(level)), level.TemplatePyramid, 0)));
-            return texture;
-        }
-        catch (InvalidDataException) { return null; }
     }
 
     private void DrawBrowser(SpriteBatch batch)
@@ -340,6 +373,7 @@ internal sealed partial class LevelEditorScreen
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 240));
         Outline(batch, area, Accent);
         _font.DrawString(batch, _playMode ? "PLAY CUSTOM LEVELS" : "LEVELS AND CAMPAIGNS", area.X + 6, area.Y + 5, Accent);
+        _font.DrawString(batch, "CAMPAIGN: LEVELS PLAYED IN SEQUENCE", area.X + 6 + PixelFont.MeasureWidth(_playMode ? "PLAY CUSTOM LEVELS" : "LEVELS AND CAMPAIGNS") + 12, area.Y + 5, Dim);
         string view = _cardView ? "V: LIST" : "V: CARDS";
         var toggle = new Rectangle(area.Right - 8 - PixelFont.MeasureWidth(view), area.Y + 3, PixelFont.MeasureWidth(view) + 4, 11);
         Outline(batch, toggle, PanelBorder);
@@ -347,6 +381,8 @@ internal sealed partial class LevelEditorScreen
         _panelHits.Add((toggle, ToggleBrowserView));
         if (_cardView) DrawBrowserCards(batch, area);
         else DrawBrowserList(batch, area);
+        int trackX = _cardView ? area.X + 6 + CardColumns * (CardWidth + 4) : area.X + 188;
+        DrawScrollbar(batch, new Rectangle(trackX, area.Y + 18, ScrollbarWidth, area.Height - 32));
         if (_rows.Count == 0) _font.DrawString(batch, "NOTHING SAVED YET", area.X + 6, area.Y + 22, Dim);
         string keys = _playMode ? "ENTER PLAY  ESC MENU  V VIEW" : "ENTER OPEN  DEL DELETE  ESC CLOSE  V VIEW";
         _font.DrawString(batch, keys, area.X + 6, area.Bottom - 11, Dim);
@@ -368,13 +404,13 @@ internal sealed partial class LevelEditorScreen
         {
             var row = _rows[index];
             int r = index;
-            var hit = new Rectangle(x - 2, y - 1, 186, 10);
+            var hit = new Rectangle(x - 2, y - 1, 182, 10);
             if (r == _browserCursor) batch.Draw(_font.Pixel, hit, new Color(60, 60, 120));
             _font.DrawString(batch, Fit(row.Label, 30), x, y, RowColor(row, r == _browserCursor));
             _panelHits.Add((hit, () => { if (_browserCursor == r) ActivateHighlighted(); else _browserCursor = r; }));
             y += 11;
         }
-        if (Highlighted is { } highlighted) DrawBrowserDetails(batch, highlighted, area.Right - 262, area.Y + 18);
+        if (Highlighted is { } highlighted) DrawBrowserDetails(batch, highlighted, area.Right - 258, area.Y + 18);
     }
 
     /// <summary>Larger cards: the full one-pixel-per-cell schematic, the name and a short summary.</summary>
@@ -386,7 +422,7 @@ internal sealed partial class LevelEditorScreen
             int r = index, slot = index - first;
             var row = _rows[index];
             var entry = Entry(row);
-            var card = new Rectangle(area.X + 6 + slot % CardColumns * (CardWidth + 1), area.Y + 18 + slot / CardColumns * (CardHeight + 3), CardWidth, CardHeight);
+            var card = new Rectangle(area.X + 6 + slot % CardColumns * (CardWidth + 4), area.Y + 18 + slot / CardColumns * (CardHeight + 4), CardWidth, CardHeight);
             bool highlighted = r == _browserCursor;
             batch.Draw(_font.Pixel, card, highlighted ? new Color(40, 40, 90) : PanelFill);
             Outline(batch, card, highlighted ? Accent : PanelBorder);
@@ -394,12 +430,15 @@ internal sealed partial class LevelEditorScreen
             batch.Draw(_font.Pixel, picture, Color.Black);
             if (entry.Thumbnail is { } thumbnail)
                 batch.Draw(thumbnail, new Vector2(picture.X + (picture.Width - thumbnail.Width) / 2, picture.Y + (picture.Height - thumbnail.Height) / 2), Color.White);
-            else _font.DrawCentered(batch, row.Kind == RowKind.NewCampaign ? "NEW CAMPAIGN" : "CANNOT READ", picture.Center.X, picture.Center.Y - 3, Dim);
-            _font.DrawString(batch, Fit(row.Label, 23), card.X + 4, card.Y + 53, RowColor(row, highlighted));
+            else if (row.Kind == RowKind.NewCampaign)
+                foreach (var (line, i) in new[] { "A CAMPAIGN IS A SEQUENCE OF", "YOUR SAVED LEVELS, PLAYED ONE", "AFTER THE OTHER AS ONE GAME" }.Select((l, i) => (l, i)))
+                    _font.DrawCentered(batch, line, picture.Center.X, picture.Y + 26 + i * 11, Dim);
+            else _font.DrawCentered(batch, "CANNOT READ", picture.Center.X, picture.Center.Y - 3, Dim);
+            _font.DrawString(batch, Fit(row.Label, 34), card.X + 4, card.Y + 93, RowColor(row, highlighted));
             string summary = entry.Level is { } level
-                ? $"{level.Rooms} RM  {level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES"
-                : entry.Campaign != null ? "CAMPAIGN" : "";
-            _font.DrawString(batch, Fit(summary, 23), card.X + 4, card.Y + 63, Dim);
+                ? $"{level.Rooms} ROOM(S)  {level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES"
+                : entry.Campaign is { } campaign ? $"CAMPAIGN: {campaign.Levels.Length} LEVELS IN A ROW" : "";
+            _font.DrawString(batch, Fit(summary, 34), card.X + 4, card.Y + 102, Dim);
             _panelHits.Add((card, () => { if (_browserCursor == r) ActivateHighlighted(); else _browserCursor = r; }));
         }
     }

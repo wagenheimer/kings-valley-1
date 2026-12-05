@@ -169,6 +169,11 @@ internal sealed partial class LevelEditorScreen : IDisposable
         bool left = mouse.LeftButton == ButtonState.Pressed, right = mouse.RightButton == ButtonState.Pressed;
         bool leftDown = left && _previousMouse.LeftButton != ButtonState.Pressed;
         bool rightDown = right && _previousMouse.RightButton != ButtonState.Pressed;
+        if (_modal == Modal.Browser)
+        {
+            HandleBrowserMouse(mouse, logical, left, leftDown);
+            return;
+        }
         if (_modal != Modal.None)
         {
             if (leftDown) ClickPanel(logical);

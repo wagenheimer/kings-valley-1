@@ -121,10 +121,12 @@ internal sealed partial class LevelEditorScreen
         batch.Draw(_font.Pixel, area, new Color(0, 0, 0, 235));
         Outline(batch, area, Accent);
         _font.DrawString(batch, Fit("CAMPAIGN " + _campaign!.Name, 50), area.X + 6, area.Y + 5, Accent);
-        int x = area.X + 6, y = area.Y + 18;
+        _font.DrawString(batch, "YOUR SAVED LEVELS PLAYED ONE AFTER THE OTHER AS ONE GAME", area.X + 6, area.Y + 16, Dim);
+        const int rows = 17;
+        int x = area.X + 6, y = area.Y + 30;
         var levels = _campaign.Levels;
-        int first = Math.Max(0, Math.Min(_campaignCursor - 8, levels.Length - BrowserRows));
-        for (int i = first; i < Math.Min(levels.Length, first + BrowserRows); i++)
+        int first = Math.Max(0, Math.Min(_campaignCursor - 8, levels.Length - rows));
+        for (int i = first; i < Math.Min(levels.Length, first + rows); i++)
         {
             int index = i;
             var level = i < _campaignLevels.Count ? _campaignLevels[i] : null;
@@ -138,7 +140,7 @@ internal sealed partial class LevelEditorScreen
         }
         if (levels.Length == 0)
             foreach (string line in Wrap("Empty. A adds the level you are editing.", 31)) { _font.DrawString(batch, line, x, y, Dim); y += 10; }
-        int infoX = area.X + 206, infoY = area.Y + 18;
+        int infoX = area.X + 206, infoY = area.Y + 30;
         _font.DrawString(batch, $"{levels.Length} LEVEL(S)", infoX, infoY, Color.White); infoY += 12;
         _font.DrawString(batch, "LAST LEVEL DOORS", infoX, infoY, new Color(120, 230, 120)); infoY += 10;
         _font.DrawString(batch, "END THE CAMPAIGN", infoX, infoY, new Color(120, 230, 120)); infoY += 14;
