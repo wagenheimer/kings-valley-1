@@ -2,7 +2,7 @@
 
 🇧🇷 [Leia em português](LEVEL_EDITOR.pt-BR.md)
 
-Status: **phase 1 implemented, phases 2–4 waiting for owner approval.**
+Status: **design approved by the owner on 2026-12-05; phase 1 implemented, phases 2–4 planned.**
 
 King's Valley I gets a modern level editor that edits pyramids in a portable, project-defined format and
 test-plays them in the existing measured gameplay lab. It never writes into the cartridge, the disk image or

@@ -2,7 +2,7 @@
 
 🇺🇸 [Read in English](LEVEL_EDITOR.md)
 
-Situação: **fase 1 implementada; fases 2 a 4 aguardam aprovação do dono do projeto.**
+Situação: **design aprovado pelo dono do projeto em 05/12/2026; fase 1 implementada, fases 2 a 4 planejadas.**
 
 O King's Valley I ganha um editor de fases moderno, que edita pirâmides num formato portátil definido pelo
 projeto e testa a fase no laboratório de gameplay medido que já existe. Ele nunca grava no cartucho, na
