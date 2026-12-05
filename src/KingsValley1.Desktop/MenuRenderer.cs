@@ -15,12 +15,23 @@ internal static class MenuRenderer
     private static readonly Color SelectedBg = new(56, 48, 22);
     private static readonly Color ErrorColor = new(235, 96, 96);
 
+    /// <summary>The startup panel's inner bottom edge and where the ready screen's menu starts.</summary>
+    private const int PanelBottom = 181, ReadyItemsTop = 76;
+
     public static Rectangle[] StartupItemBounds(StartupMenuController menu)
     {
         var items = menu.Items;
         var bounds = new Rectangle[items.Count];
         int step = menu.Phase == StartupPhase.NeedsRom && menu.Editions.Length == 2 ? 13 : 14;
-        int startY = menu.Phase == StartupPhase.Guide ? 168 : (menu.Phase == StartupPhase.NeedsRom && menu.Editions.Length == 2 ? 104 : 114);
+        int startY = menu.Phase switch
+        {
+            StartupPhase.Guide => 168,
+            StartupPhase.Ready => ReadyItemsTop,
+            StartupPhase.NeedsRom when menu.Editions.Length == 2 => 104,
+            _ => 114
+        };
+        // Never let the last row leave the panel, whatever the number of items.
+        startY = Math.Min(startY, PanelBottom - 2 - (items.Count - 1) * step - 12);
         for (int i = 0; i < items.Count; i++)
             bounds[i] = new Rectangle(24, startY + i * step, 208, 12);
         return bounds;
@@ -68,10 +79,13 @@ internal static class MenuRenderer
         }
         else if (menu.Phase == StartupPhase.Ready)
         {
-            font.DrawCentered(batch, "READY TO PLAY", 128, 54, TitleColor);
+            font.DrawCentered(batch, "READY TO PLAY", 128, 48, TitleColor);
             if (!string.IsNullOrWhiteSpace(menu.ReadyEdition))
-                font.DrawCentered(batch, menu.ReadyEdition, 128, 68, TextColor);
-            font.DrawCentered(batch, "PRESS ESC IN GAME FOR MENU", 128, 86, MutedColor);
+                font.DrawCentered(batch, menu.ReadyEdition, 128, 59, TextColor);
+            // A thin rule between the status and the menu, and the reminder under the menu.
+            batch.Draw(font.Pixel, new Rectangle(40, ReadyItemsTop - 7, 176, 1), Border * 0.5f);
+            var last = StartupItemBounds(menu)[^1];
+            font.DrawCentered(batch, "ESC DURING PLAY OPENS THE MENU", 128, Math.Max(last.Bottom + 6, PanelBottom - 12), MutedColor);
         }
         else
         {

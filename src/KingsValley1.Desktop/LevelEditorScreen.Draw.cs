@@ -167,21 +167,30 @@ internal sealed partial class LevelEditorScreen
         }
         else
         {
-            _font.DrawString(batch, "TILES", x, y, Dim); y += 10;
+            _font.DrawString(batch, $"TILES  {_editor.PaintTile:X2}", x, y, Dim); y += 10;
+            // Tiles at double size, three to a row, when they fit above the selection details; otherwise actual size.
+            int big = (_palette.Count + 2) / 3 * TileCellLarge;
+            bool large = y + big <= PanelOrigin.Y + SelectionTop - 2;
+            int size = large ? 16 : 8, cell = large ? TileCellLarge : 11, columns = large ? 3 : 6;
             for (int i = 0; i < _palette.Count; i++)
             {
                 int id = _palette[i];
-                var area = new Rectangle(x + i % 6 * 11, y + i / 6 * 11, 10, 10);
-                batch.Draw(TileTexture(id), new Rectangle(area.X + 1, area.Y + 1, 8, 8), Color.White);
-                if (_editor.PaintTile == id) Outline(batch, area, Accent);
+                var area = new Rectangle(x + i % columns * cell, y + i / columns * cell, size + 2, size + 2);
+                batch.Draw(TileTexture(id), new Rectangle(area.X + 1, area.Y + 1, size, size), Color.White);
+                Outline(batch, area, _editor.PaintTile == id ? Accent : PanelBorder);
                 _panelHits.Add((area, () => { _editor.PaintTile = (byte)id; _editor.Tool = EditorTool.Paint; }));
             }
-            y += (_palette.Count + 5) / 6 * 11 + 2;
-            _font.DrawString(batch, $"TILE {_editor.PaintTile:X2}", x, y, Dim); y += 10;
+            // Draw the selected frame last, so a neighbour's frame does not cover it.
+            if (_palette.ToList().IndexOf(_editor.PaintTile) is >= 0 and var chosen)
+                Outline(batch, new Rectangle(x + chosen % columns * cell, y + chosen / columns * cell, size + 2, size + 2), Accent);
+            y += (_palette.Count + columns - 1) / columns * cell + 2;
         }
-        y = Math.Max(y + 4, PanelOrigin.Y + 150);
+        y = Math.Max(y + 4, PanelOrigin.Y + SelectionTop);
         DrawSelection(batch, x, y);
     }
+
+    /// <summary>Where the selection details start in the side panel, and the double-size tile cell.</summary>
+    private const int SelectionTop = 150, TileCellLarge = 17;
 
     private void DrawSelection(SpriteBatch batch, int x, int y)
     {
