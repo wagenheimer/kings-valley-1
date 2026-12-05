@@ -154,7 +154,7 @@ unsaved work that the last session left behind.
 | **PgUp PgDn** | Start a new level from another original pyramid |
 | **Ctrl+Z / Ctrl+Y** | Undo / redo |
 | **Ctrl+S** | Save |
-| **Ctrl+O** | Level browser: thumbnails, open, delete (**Del**, then **Y**), new blank level |
+| **Ctrl+O** | Level browser: thumbnails, open, delete (**Del**, then **Y**), new blank level; **V** switches between list and cards |
 | **Ctrl+N** | New blank level: one walled room with an entry door |
 | **N**, **G** | Jump to the next problem, toggle the grid |
 | **H** | Reachability hints: list gems that walking, jumps and stairs may not reach |
@@ -185,6 +185,15 @@ a campaign, share its `.kv1campaign` file together with its `.kv1level` files.
 
 The level browser (**Ctrl+O**) also lists the game's own pyramids (**GAME PYRAMID 01** onwards); opening one
 makes a copy to edit.
+
+Every row shows a schematic thumbnail of its level, made only from the level data: one pixel per cell, with
+diggable brick, solid wall, stairs and empty space in their own colours, and gems, mummies, knives and
+pickaxes, rotating doors and trap walls, and exit doors as small marks. Rooms sit side by side in room order.
+The list shows the thumbnail at one third of its size next to the name, with the game-accurate picture of the
+highlighted row on the right. **V** (**X** on a gamepad, or the button in the corner) switches to cards: a grid
+with the full-size schematic, the name and the room, gem and mummy counts. In cards the arrows move in both
+directions. The idea comes from the King's Valley II editor's stage thumbnails (`StageThumbnail`, same author);
+`LevelThumbnail` is written for this game's tile families and object kinds, with no copied code.
 
 **CUSTOM LEVELS** in the startup menu opens the same browser in play mode: **Enter** plays the highlighted
 campaign, or a single level as a one-level game, and **Esc** returns to the menu. Leaving a game with **Esc**,

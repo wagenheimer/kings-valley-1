@@ -49,7 +49,9 @@ internal sealed partial class LevelEditorScreen
         switch (_modal)
         {
             case Modal.Browser:
-                if (move.Y != 0) MoveBrowser(move.Y);
+                if (move.Y != 0) MoveBrowser(move.Y * (_cardView ? CardColumns : 1));
+                if (move.X != 0 && _cardView) MoveBrowser(move.X);
+                if (PadPressed(pad, Buttons.X)) ToggleBrowserView();
                 if (PadPressed(pad, Buttons.A) || PadPressed(pad, Buttons.Start)) ActivateHighlighted();
                 else if (PadPressed(pad, Buttons.B) || PadPressed(pad, Buttons.Back)) CloseBrowser();
                 break;

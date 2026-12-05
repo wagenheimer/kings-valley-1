@@ -157,7 +157,7 @@ não salvo que a última sessão deixou.
 | **PgUp PgDn** | Começar uma fase nova a partir de outra pirâmide original |
 | **Ctrl+Z / Ctrl+Y** | Desfazer / refazer |
 | **Ctrl+S** | Gravar |
-| **Ctrl+O** | Navegador de fases: miniaturas, abrir, excluir (**Del** e depois **Y**), fase em branco |
+| **Ctrl+O** | Navegador de fases: miniaturas, abrir, excluir (**Del** e depois **Y**), fase em branco; **V** alterna entre lista e cartões |
 | **Ctrl+N** | Fase em branco: uma sala murada com porta de entrada |
 | **N**, **G** | Ir ao próximo problema, ligar/desligar a grade |
 | **H** | Dicas de alcance: lista gemas que andar, pular e escadas talvez não alcancem |
@@ -189,6 +189,15 @@ Para compartilhar uma campanha, mande o `.kv1campaign` junto com os arquivos `.k
 
 O navegador de fases (**Ctrl+O**) também lista as pirâmides do próprio jogo (**GAME PYRAMID 01** em diante);
 abrir uma cria uma cópia para editar.
+
+Cada linha mostra uma miniatura esquemática da fase, feita só com os dados da fase: um pixel por célula, com
+tijolo escavável, parede sólida, escadas e espaço vazio em cores próprias, e gemas, múmias, facas e picaretas,
+portas giratórias e paredes armadilha e portas de saída como pequenas marcas. As salas ficam lado a lado, na
+ordem das salas. A lista mostra a miniatura em um terço do tamanho ao lado do nome, com a imagem fiel ao jogo
+da linha destacada à direita. **V** (**X** no controle, ou o botão no canto) alterna para cartões: uma grade com
+o esquema em tamanho cheio, o nome e a contagem de salas, gemas e múmias. Nos cartões, as setas andam nas duas
+direções. A ideia vem das miniaturas de fase do editor do King's Valley II (`StageThumbnail`, do mesmo autor);
+`LevelThumbnail` foi escrito para as famílias de tiles e os tipos de objeto deste jogo, sem código copiado.
 
 **CUSTOM LEVELS** no menu inicial abre o mesmo navegador no modo de jogo: **Enter** joga a campanha destacada,
 ou uma fase sozinha como jogo de uma fase, e **Esc** volta ao menu. Sair do jogo com **Esc**, terminar ou um

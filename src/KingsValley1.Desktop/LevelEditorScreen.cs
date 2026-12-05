@@ -290,7 +290,8 @@ internal sealed partial class LevelEditorScreen : IDisposable
         _target.Dispose();
         _canvas.Dispose();
         foreach (var texture in _tileTextures.Values) texture.Dispose();
-        foreach (var entry in _entries.Values) entry.Thumbnail?.Dispose();
+        foreach (var entry in _entries.Values) DisposeEntry(entry);
+        foreach (var picture in _pictures.Values) picture?.Dispose();
         ReleaseMapRooms();
     }
 }

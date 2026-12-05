@@ -93,7 +93,10 @@ internal sealed partial class RoomViewerGame
                 Log("Browser opened");
                 break;
             case 290: _smokeCapture = "editor-07-browser"; break;
+            case 293: _editorScreen.SmokeCommand("browser-view"); Log("Browser card view"); break;
+            case 296: _smokeCapture = "editor-07a-browser-cards"; break;
             case 300:
+                _editorScreen.SmokeCommand("browser-view");
                 _editorScreen.SmokeCommand("close-browser");
                 _editorScreen.SmokeCommand("hints");
                 Log("Reachability hints ran");
