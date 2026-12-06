@@ -111,12 +111,14 @@ música da Konami **não** são cobertos por essa licença e **não** são distr
 
 ## Trailers
 
-Dois trailers estão prontos e vão ser publicados no YouTube em breve. Os links entram aqui. Cada um tem uma
-versão 16:9 em 1080p60 e uma vertical em 1080x1920 para Shorts, Reels e Stories. Todas as imagens foram
-capturadas do jogo rodando com conteúdo extraído de um cartucho ou disquete na máquina do autor; nada foi
-redesenhado.
+Dois trailers, cada um com uma versão 16:9 em 1080p60 e uma vertical em 1080x1920 para Shorts, Reels e
+Stories. Todas as imagens foram capturadas do jogo rodando com conteúdo extraído de um cartucho ou disquete na
+máquina do autor; nada foi redesenhado.
 
 ### Remake do King's Valley (44 s)
+
+Assista ao [trailer do remake no YouTube](https://www.youtube.com/watch?v=uD94eqj4bK4) ou à
+[versão vertical como YouTube Short](https://www.youtube.com/shorts/yrNSKbz-BhA).
 
 | Cena | O que mostra |
 | --- | --- |
@@ -129,6 +131,9 @@ redesenhado.
 | **Livre, código aberto, em andamento** | Onde baixar. Você fornece a sua ROM ou disquete; King's Valley é (c) Konami. |
 
 ### Editor de fases (45 s)
+
+Assista ao [trailer do editor de fases no YouTube](https://www.youtube.com/watch?v=uuTU0UmFAKE) ou à
+[versão vertical como YouTube Short](https://www.youtube.com/shorts/U0t1evFkzCc).
 
 | Cena | O que mostra |
 | --- | --- |

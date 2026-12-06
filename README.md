@@ -247,12 +247,14 @@ allowed to use.
 
 ## Trailers
 
-Two trailers are ready and will be published on YouTube soon. The links will be added here. Each comes as a
-16:9 1080p60 cut and a vertical 1080x1920 cut for Shorts, Reels and Stories. All footage was captured from
-the game running on content extracted from a cartridge or disk on the author's machine; nothing in them is
-redrawn.
+Two trailers, each as a 16:9 1080p60 cut and a vertical 1080x1920 cut for Shorts, Reels and Stories. All
+footage was captured from the game running on content extracted from a cartridge or disk on the author's
+machine; nothing in them is redrawn.
 
 ### King's Valley remake (44 s)
+
+Watch the [remake trailer on YouTube](https://www.youtube.com/watch?v=uD94eqj4bK4) or the
+[vertical cut as a YouTube Short](https://www.youtube.com/shorts/yrNSKbz-BhA).
 
 | Scene | What it shows |
 | --- | --- |
@@ -265,6 +267,9 @@ redrawn.
 | **Free, open source, in progress** | Where to get it. You supply your own ROM or disk; King's Valley is (c) Konami. |
 
 ### Level editor (45 s)
+
+Watch the [level editor trailer on YouTube](https://www.youtube.com/watch?v=uuTU0UmFAKE) or the
+[vertical cut as a YouTube Short](https://www.youtube.com/shorts/U0t1evFkzCc).
 
 | Scene | What it shows |
 | --- | --- |
