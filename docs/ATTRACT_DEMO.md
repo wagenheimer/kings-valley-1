@@ -20,12 +20,16 @@ Vick dies in the demo. After the death music the game goes to state 0, the KONAM
 
 ## How the remake plays it
 
-- `AttractDemoProfile.FromCartridge` finds the `SetDemo` code in the user's ROM and reads the pyramid, the entry door, the first hold and the recorded stream. Nothing is copied into the repository.
+- `AttractDemoProfile.FromCartridge` (and `FromDisk` for the 1988 disk) finds the `SetDemo` code in the user's ROM and reads the pyramid, the entry door, the first hold and the recorded stream. Nothing is copied into the repository.
 - `AttractDemoInput` is `ControlProtaDemo`: one call per session step.
 - `RoomViewerSession.StartAttractDemo` starts the pyramid, plays the entry through the recorded door and locks the score. During the demo the session ignores the player's input and takes the recorded keys. It reports `DemoFinished` when the stream ends or when the death wipe starts.
 - On the desktop title screen, 256 idle frames start the demo. The wipe from the title into pyramid 5 is the native one, replayed from frames captured from the user's ROM ([title presentation](TITLE_PRESENTATION.md)), and the entry starts on the native timer. Any key, gamepad button or click returns to the title screen. When Vick dies, the game goes back to the KONAMI logo, or to the title screen when the cache has no logo.
 
-The expanded disk is not covered: it starts no demo in the remake.
+### The expanded disk's demo
+
+The 1988 disk has its own demo, in its state 2 at `$8230`. It is the same `SetDemo` code with other values: pyramid 41 through the door of direction 4, a first hold of `A8h` calls, and the stream at `$8E3F`. That stream has 59 key pairs and lasts 2,056 calls. Its `ControlProtaDemo` at `$8817` reads the stream in the same format, except that one pair holds a duration of 0, which the hold counter reads as 256 calls. `AttractDemoProfile.FromDisk` reads all of this from the user's disk program.
+
+An idle disk title (256 frames, the cartridge value; the disk's own wait was not measured) starts that demo. The disk has no recorded title stream, so the remake's own wipe leads into it, and Vick enters with no wait in the door, like the disk's new game. In the managed run, Vick takes 8 gems and survives, and the demo ends when the stream does.
 
 ## Verification
 
@@ -53,7 +57,7 @@ All four supported revisions (`dda0`, `bbbb`, `43dc`, `a438`) give the same resu
 ## Not covered
 
 - **Exact title timing.** The native title-to-gameplay time is 517 frames. The remake shows its own main menu and counts 256 idle frames before the native wipe, so the total differs slightly.
-- **The expanded disk.** The 1988 disk edition starts no demo in the remake.
+- **A native audit of the disk demo.** The disk's stage loader (state 4) reads files and cannot run in MiniMsx, and building the stage outside it corrupts RAM. The disk demo uses the same code as the cartridge, which is audited, but it has not been compared call by call with the original.
 - **Independent verification.** The comparison runs native code inside MiniMsx; openMSX or real hardware is separate work.
 
 ## A related fix

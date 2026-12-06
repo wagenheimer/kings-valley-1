@@ -192,7 +192,7 @@ public sealed class RoomViewerSession
         string presentation=Path.GetFullPath(Path.Combine(captures,"..","Presentation"));
         if(File.Exists(Path.Combine(presentation,"world-map-audit.json"))) _mapPresentation=WorldMapPresentation.Load(presentation,_inventory.SourceSha1);
         if(EndingPresentation.Exists(presentation)) _endingPresentation=EndingPresentation.Load(presentation,_inventory.SourceSha1);
-        if(!IsExpanded) AttractDemo=AttractDemoProfile.FromCartridge(cartridge);
+        AttractDemo=IsExpanded?AttractDemoProfile.FromDisk(ExpandedDisk.Open(cartridge).Program):AttractDemoProfile.FromCartridge(cartridge);
         if(!IsExpanded && new[]{"title-intro","title-start","title-demo"}.All(stem=>NativeFrameStream.Exists(presentation,stem)))
         {
             TitleIntro=NativeFrameStream.Load(presentation,"title-intro",_inventory.SourceSha1);
@@ -504,7 +504,7 @@ public sealed class RoomViewerSession
         for(int i=0;i<screen.Length;i++) if(sprites[i]!=0) screen[i]=sprites[i];
         return screen;
     }
-    /// <summary>The cartridge's recorded title demo; null on the expanded disk.</summary>
+    /// <summary>The recorded title demo: the cartridge's, or the expanded disk's own (pyramid 41).</summary>
     public AttractDemoProfile? AttractDemo { get; }
     /// <summary>
     /// Native SetDemo: a new game in the demo's pyramid, entered through its door, with the recorded controls.
@@ -513,11 +513,12 @@ public sealed class RoomViewerSession
     /// </summary>
     public void StartAttractDemo(AttractDemoProfile profile, int? entryTimer=null)
     {
-        if(IsExpanded) throw new InvalidOperationException("The attract demo belongs to the cartridge.");
+        if(profile.Pyramid>PyramidCount) throw new InvalidDataException("The demo pyramid does not exist in this edition.");
         StartPlayerLab(profile.Pyramid-1);
         int slot=profile.EntryDirection switch {1=>0,2=>1,4=>2,8=>3,_=>throw new InvalidDataException("Invalid demo entry direction.")};
         if(entryTimer is int timer) _worldTick=(timer+1)&255;
-        EnterThroughDoor(slot,delay:15);
+        // Like its new game, the disk's InitStage has no 16-call wait in the door.
+        EnterThroughDoor(slot,delay:IsExpanded?0:15);
         _demo=new AttractDemoInput(profile);
         _items!.ScoreLocked=true;
         _sounds.Clear();

@@ -887,9 +887,10 @@ internal sealed partial class RoomViewerGame : Game
                 }
                 _titleFrames++;
                 _titleTimer = (_titleTimer + 1) & 255;
-                if (!advance && !_session.IsExpanded && _session.AttractDemo != null && _titleFrames >= AttractDemoDelay)
+                if (!advance && _session.AttractDemo != null && _titleFrames >= AttractDemoDelay)
                 {
                     // Like SetDemo, an idle title starts the recorded demo; the wipe reuses the start transition.
+                    // The disk has no recorded title stream, so its demo (pyramid 41) follows the remake's wipe.
                     // Native SetDemo skips PLAY START: the cartridge stream starts at its wipe.
                     _attractPending = true;
                     _titlePhase = TitlePhase.Starting;

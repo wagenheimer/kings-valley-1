@@ -34,6 +34,23 @@ public sealed class AttractDemoTests
     }
 
     [Fact]
+    public void DiskProfileAcceptsLaterPyramidsAndAZeroDurationThatHolds256Calls()
+    {
+        byte[] program = new byte[0x10000];
+        // The disk's state 2: ld hl,0429h ; ld (D855h),hl ; ld hl,8E3Fh ; ld (D880h),hl ; ld a,0A8h ; ld (D882h),a
+        byte[] code = [0x21, 0x29, 0x04, 0x22, 0x55, 0xD8, 0x21, 0x3F, 0x8E, 0x22, 0x80, 0xD8, 0x3E, 0xA8, 0x32];
+        code.CopyTo(program, 0x8240);
+        byte[] keys = [0x08, 0x00, 0x04, 0xFF];
+        keys.CopyTo(program, 0x8E3F);
+        var profile = AttractDemoProfile.FromDisk(program);
+        Assert.Equal((41, 4, 0xA8), (profile.Pyramid, profile.EntryDirection, profile.InitialHold));
+        Assert.Throws<InvalidDataException>(() => AttractDemoProfile.FromCartridge(program));
+        var input = new AttractDemoInput(profile);
+        while (!input.Ended) input.Next();
+        Assert.Equal(0xA8 + 256, input.Calls);
+    }
+
+    [Fact]
     public void ProfileRejectsACartridgeWithoutTheDemo()
     {
         byte[] rom = new byte[0x8000];
