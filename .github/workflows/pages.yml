@@ -32,11 +32,7 @@ jobs:
         run: |
           mkdir -p _site/assets
           cp -r site/. _site/
-          cp docs/media/gameplay.gif _site/assets/
-          cp docs/media/gameplay-combat.gif _site/assets/
-          cp docs/media/gameplay.png _site/assets/
-          cp docs/media/mode-select.png _site/assets/
-          cp docs/media/room-viewer.png _site/assets/
+          cp docs/media/*.gif docs/media/*.png _site/assets/
           cp site/assets/blog-header.png _site/assets/
 
       - name: Upload artifact
