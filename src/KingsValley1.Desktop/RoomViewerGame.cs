@@ -61,6 +61,9 @@ internal sealed partial class RoomViewerGame : Game
     private bool _inStartup;
     private TitlePhase _titlePhase;
     private int _titleFrames, _titleSelection;
+    // Native game timer during the cartridge title (E003): it advances every frame on the menu, and the entry
+    // stairs move on its phase. Starts from the intro stream's end value.
+    private int _titleTimer;
     private byte[]? _pendingBytes, _autoExtractSource;
     private Task<(byte[] Bytes, CachedGame Prepared)>? _extractTask;
     private Task<string?>? _browseTask;
@@ -243,10 +246,10 @@ internal sealed partial class RoomViewerGame : Game
         }
         else if (_motionSmoke || _startLab)
         {
-            if (_evidence == null && !_inStartup && (session.HasKonamiLogo || session.HasTitleScreen))
+            if (_evidence == null && !_inStartup && (session.HasKonamiLogo || session.HasTitleScreen || session.TitleIntro != null))
             {
                 _lab = false;
-                _titlePhase = session.HasKonamiLogo ? TitlePhase.KonamiLogo : TitlePhase.TitleScreen;
+                _titlePhase = session.HasKonamiLogo || session.TitleIntro != null ? TitlePhase.KonamiLogo : TitlePhase.TitleScreen;
                 _titleFrames = 0;
                 _titleSelection = 0;
             }
@@ -351,7 +354,13 @@ internal sealed partial class RoomViewerGame : Game
     private void Refresh()
     {
         if (_session == null) return;
-        byte[] background = _titlePhase == TitlePhase.KonamiLogo ? _session.KonamiLogoIndices()
+        byte[] background = _titlePhase == TitlePhase.KonamiLogo && _session.TitleIntro is { } intro
+                ? _session.StreamIndices(intro, Math.Clamp(_titleFrames - 1, -1, intro.Frames.Count - 1))
+            : _titlePhase == TitlePhase.Starting && _attractPending && _session.TitleDemo is { } demoWipe
+                ? _session.StreamIndices(demoWipe, Math.Clamp(_titleFrames - 1, -1, demoWipe.Frames.Count - 1))
+            : _titlePhase == TitlePhase.Starting && _session.TitleStart is { } start
+                ? _session.StreamIndices(start, Math.Clamp(_titleFrames - 1, -1, start.Frames.Count - 1))
+            : _titlePhase == TitlePhase.KonamiLogo ? _session.KonamiLogoIndices()
             : _titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting ? _session.TitleScreenIndices()
             : _guide >= 0 ? _session.GuideIndices(_guide)
             : _session.BackgroundIndices();
@@ -484,14 +493,23 @@ internal sealed partial class RoomViewerGame : Game
         Refresh();
     }
 
+    /// <summary>The menu after the intro: the native timer continues from the intro's last frame.</summary>
+    private void EnterTitleScreen()
+    {
+        _titlePhase = TitlePhase.TitleScreen;
+        _titleFrames = 0;
+        _titleSelection = 0;
+        _titleTimer = _session?.TitleIntro?.EndTimer ?? 0;
+    }
+
     private void StartTitleSequence()
     {
         _attractPending = false;
         if (_session == null) return;
-        if (_session.HasKonamiLogo || _session.HasTitleScreen)
+        if (_session.HasKonamiLogo || _session.HasTitleScreen || _session.TitleIntro != null)
         {
             _lab = false;
-            _titlePhase = _session.HasKonamiLogo ? TitlePhase.KonamiLogo : TitlePhase.TitleScreen;
+            _titlePhase = _session.HasKonamiLogo || _session.TitleIntro != null ? TitlePhase.KonamiLogo : TitlePhase.TitleScreen;
             _titleFrames = 0;
             _titleSelection = 0;
         }
@@ -833,7 +851,14 @@ internal sealed partial class RoomViewerGame : Game
             bool clicked = mouse.LeftButton == ButtonState.Released && _prevMouse.LeftButton == ButtonState.Pressed;
             bool advance = Pressed(Keys.Space) || Pressed(Keys.Enter)
                 || PadPressed(Buttons.A) || clicked;
-            if (_titlePhase == TitlePhase.KonamiLogo)
+            if (_titlePhase == TitlePhase.KonamiLogo && _session.TitleIntro is { } intro)
+            {
+                // The cartridge's own boot presentation, one native frame per update; a key skips to the title.
+                _titleFrames++;
+                dirty = true;
+                if (advance || _titleFrames >= intro.Frames.Count) EnterTitleScreen();
+            }
+            else if (_titlePhase == TitlePhase.KonamiLogo)
             {
                 _titleFrames++;
                 if (advance || _titleFrames >= 120)
@@ -861,12 +886,14 @@ internal sealed partial class RoomViewerGame : Game
                     }
                 }
                 _titleFrames++;
+                _titleTimer = (_titleTimer + 1) & 255;
                 if (!advance && !_session.IsExpanded && _session.AttractDemo != null && _titleFrames >= AttractDemoDelay)
                 {
                     // Like SetDemo, an idle title starts the recorded demo; the wipe reuses the start transition.
+                    // Native SetDemo skips PLAY START: the cartridge stream starts at its wipe.
                     _attractPending = true;
                     _titlePhase = TitlePhase.Starting;
-                    _titleFrames = 0;
+                    _titleFrames = _session.TitleDemo?.Marker ?? 0;
                     dirty = true;
                 }
                 else if (advance && _startupMenu != null)
@@ -881,6 +908,32 @@ internal sealed partial class RoomViewerGame : Game
                     _titlePhase = TitlePhase.Starting;
                     _titleFrames = 0;
                     _audio?.Play(20, resumeAfterMusic: true);
+                }
+            }
+            else if (_titlePhase == TitlePhase.Starting && _session.TitleStart is { } startStream)
+            {
+                // PLAY START and the wipe as the cartridge draws them; the demo plays its own wipe of the title.
+                _titleFrames++;
+                dirty = true;
+                int end = (_attractPending ? _session.TitleDemo ?? startStream : startStream).Frames.Count;
+                if (_titleFrames >= end)
+                {
+                    _titlePhase = TitlePhase.None;
+                    _lab = true;
+                    if (_attractPending)
+                    {
+                        // Native SetDemo takes one call (timer + 1); the wipe keeps the timer.
+                        _attractPending = false;
+                        _attractDemo = true;
+                        _session.StartAttractDemo(_session.AttractDemo!, entryTimer: (_titleTimer + 1) & 255);
+                    }
+                    else
+                    {
+                        int entryTimer = (_titleTimer + startStream.EndTimer - startStream.StartTimer) & 255;
+                        _session.StartPlayerLab(0, enterThroughDoor: true, entryTimer: entryTimer);
+                        foreach (int id in _session.DrainSounds())
+                            if (id != 11 || _audio == null || !_audio.MusicPlaying) _audio?.Play(id, true);
+                    }
                 }
             }
             else if (_titlePhase == TitlePhase.Starting)
@@ -976,6 +1029,17 @@ internal sealed partial class RoomViewerGame : Game
             { EndTest($"Game over in {_customTitle}. Score {_session.Score}."); _previous = keys; base.Update(gameTime); return; }
             if (_testPlaying && _session.LifeState == PlayerLifeState.GameOver)
             { EndTest("Game over in test-play. Back in the editor."); _previous = keys; base.Update(gameTime); return; }
+            if (_session.GameOverFinished && !_customPlaying && !_testPlaying && _itemSmoke == null)
+            {
+                // Native tickGameOver: a key held at the end of the wait returns to the menu, otherwise to the KONAMI logo.
+                bool held = keys.GetPressedKeys().Length > 0 || (pad.IsConnected && AllButtons.Any(pad.IsButtonDown));
+                _session.EndPlayerLab();
+                _lab = false;
+                if (held && _session.HasTitleScreen) EnterTitleScreen(); else StartTitleSequence();
+                DispatchAudio();
+                Refresh();
+                _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return;
+            }
             if (_motionSmoke && _session.Player is { } player)
                 _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, WorldTick = _session.WorldTick, MapPhase = _session.MapSequence?.Phase, MapCalls = _session.MapSequence?.Calls, MapOutline = _session.MapOutline, MapArrow = _session.MapArrow, Pyramid = _session.Pyramid + 1, Room = _session.Room, _session.DoorTransitionActive, Exits = _session.Exits.Select(d => new { d.Status, d.Frame, d.Door.Slot }).ToArray(), _session.LifeState, _session.Reserves, _session.WipeColumns, Mummies = _session.Mummies.Select(m => new { m.Status, m.X, m.Y, m.Frame, m.Timer, m.Visible, m.Type }).ToArray(), Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
         }
@@ -1079,7 +1143,7 @@ internal sealed partial class RoomViewerGame : Game
                 int cursorY = _titleSelection == 0 ? 136 : 152;
                 DrawPointingHand(_batch, _font.Pixel, 92, cursorY, Color.White);
             }
-            if (_titlePhase == TitlePhase.Starting && _titleFrames >= 96)
+            if (_titlePhase == TitlePhase.Starting && _titleFrames >= 96 && _session.TitleStart == null)
             {
                 int wipeCols = Math.Min(32, _titleFrames - 96);
                 _batch.Draw(_font.Pixel, new Rectangle(0, 0, wipeCols * 8, 192), Color.Black);
@@ -1240,7 +1304,7 @@ internal sealed partial class RoomViewerGame : Game
     {
         if (_session == null || _background == null) return;
         var target = new Rectangle(viewport.X, viewport.Y, viewport.Width, viewport.Height);
-        if (_titlePhase == TitlePhase.KonamiLogo)
+        if (_titlePhase == TitlePhase.KonamiLogo && _session.TitleIntro == null)
         {
             int step = Math.Min(14, _titleFrames / 4);
             int offsetY = (14 - step) * 8 * viewport.Scale;

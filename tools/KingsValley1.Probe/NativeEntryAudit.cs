@@ -22,7 +22,63 @@ internal static class NativeEntryAudit
         int contact = Run(image, output, suicide: false);
         int suicide = Run(image, Path.Combine(output, "F2"), suicide: true);
         int loop = RunLoop(image, Path.Combine(output, "Loop"));
-        return contact | suicide | loop;
+        int fresh = RunNewGame(image, Path.Combine(output, "NewGame"));
+        return contact | suicide | loop | fresh;
+    }
+
+    /// <summary>
+    /// A new game from the title menu: native state 3 (PLAY START), then StartGame's InitStage and entry. From the
+    /// first call of the door wait (sub-state 1), each native logic call is compared with one managed step after
+    /// <see cref="RoomViewerSession.StartPlayerLab"/> given the native timer at the end of the wipe: Vick's position,
+    /// whether play has resumed, and the timer.
+    /// </summary>
+    private static int RunNewGame(byte[] image, string output)
+    {
+        Directory.CreateDirectory(output);
+        var native = new MiniMsx(image) { CapturePsg = false, CaptureScc = false };
+        native.Boot(200_000);
+        var nativeCalls = new List<(int State, int Sub, int X, int Y, int Room, int Timer)>();
+        bool started = false; int entryTimer = 0;
+        for (int frame = 0; frame < 4000; frame++)
+        {
+            native.PressKey(8, 0, frame >= 420 && frame < 480);
+            byte timer = native.Memory(0xE003);
+            native.Frame(30_000);
+            if (!started && native.Memory(0xE000) == 4 && native.Memory(0xE001) == 1) { started = true; entryTimer = native.Memory(0xE003); }
+            if (!started || native.Memory(0xE003) == timer) continue;
+            nativeCalls.Add((native.Memory(0xE000), native.Memory(0xE001), native.Memory(0xE139), native.Memory(0xE137), native.Memory(0xE13A), native.Memory(0xE003)));
+            if (nativeCalls.Count(c => c.State == 5) >= AfterCalls) break;
+        }
+        native.ReleaseAllKeys();
+        int nativeEntryCalls = nativeCalls.FindIndex(c => c.State == 5);
+        if (!started || nativeEntryCalls < 0) { Console.Error.WriteLine("The native new game did not reach play."); return 1; }
+        string rooms = Path.Combine(output, "Rooms");
+        RoomCaptureExtractor.Extract(image, rooms);
+        var session = new RoomViewerSession(image, rooms);
+        session.StartPlayerLab(0, enterThroughDoor: true, entryTimer: entryTimer);
+        var differences = new List<string>();
+        int managedEntryCalls = -1;
+        for (int call = 0; call < nativeCalls.Count; call++)
+        {
+            if (call > 0) session.StepPlayer(0);
+            var n = nativeCalls[call];
+            var p = session.Player!;
+            bool playing = !session.DoorTransitionActive;
+            if (playing && managedEntryCalls < 0) managedEntryCalls = call;
+            if ((n.State == 5) != playing) differences.Add($"call {call}: native state {n.State}.{n.Sub}, managed {(playing ? "playing" : "entering")}");
+            if ((p.X & 255) != n.X || p.Y != n.Y || p.X / 256 != n.Room)
+                differences.Add($"call {call}: native {n.Room}:{n.X:X2},{n.Y}, managed {p.X / 256}:{p.X & 255:X2},{p.Y}");
+            if (n.Timer != session.WorldTick) differences.Add($"call {call}: timer {n.Timer:X2} vs {session.WorldTick:X2}");
+        }
+        bool passed = differences.Count == 0 && managedEntryCalls == nativeEntryCalls;
+        File.WriteAllText(Path.Combine(output, "new-game-entry-audit.json"), JsonSerializer.Serialize(new
+        {
+            Passed = passed, session.SourceSha1, NativeEntryCalls = nativeEntryCalls, ManagedEntryCalls = managedEntryCalls,
+            ComparedCalls = nativeCalls.Count, Differences = differences.Take(20).ToArray(), DifferenceCount = differences.Count,
+            Evidence = "Native title menu, PLAY START and StartGame entry inside MiniMsx; one managed step per native logic call from the door wait."
+        }, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Native new-game entry: {nativeEntryCalls} calls native, {managedEntryCalls} managed, {differences.Count} differences.");
+        return passed ? 0 : 1;
     }
 
     /// <summary>

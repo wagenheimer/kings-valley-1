@@ -100,7 +100,7 @@ public static class EndingCaptureExtractor
         return Bcd(m.Memory(0xE04B)) * 10000 + Bcd(m.Memory(0xE04A)) * 100 + Bcd(m.Memory(0xE049));
     }
 
-    private static EndingSpan[] Diff(byte[] before, byte[] after)
+    internal static EndingSpan[] Diff(byte[] before, byte[] after)
     {
         var spans = new List<EndingSpan>();
         for (int i = 0; i < after.Length; i++)

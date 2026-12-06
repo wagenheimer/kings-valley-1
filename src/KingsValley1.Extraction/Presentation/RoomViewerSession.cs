@@ -191,6 +191,12 @@ public sealed class RoomViewerSession
         if(File.Exists(Path.Combine(presentation,"world-map-audit.json"))) _mapPresentation=WorldMapPresentation.Load(presentation,_inventory.SourceSha1);
         if(!IsExpanded && EndingPresentation.Exists(presentation)) _endingPresentation=EndingPresentation.Load(presentation,_inventory.SourceSha1);
         if(!IsExpanded) AttractDemo=AttractDemoProfile.FromCartridge(cartridge);
+        if(!IsExpanded && new[]{"title-intro","title-start","title-demo"}.All(stem=>NativeFrameStream.Exists(presentation,stem)))
+        {
+            TitleIntro=NativeFrameStream.Load(presentation,"title-intro",_inventory.SourceSha1);
+            TitleStart=NativeFrameStream.Load(presentation,"title-start",_inventory.SourceSha1);
+            TitleDemo=NativeFrameStream.Load(presentation,"title-demo",_inventory.SourceSha1);
+        }
         if(File.Exists(Path.Combine(presentation,"konami-logo.vram.bin")) && File.Exists(Path.Combine(presentation,"konami-logo.registers.bin")))
         { _konamiVram=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.vram.bin")); _konamiRegs=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.registers.bin")); }
         if(File.Exists(Path.Combine(presentation,"title.vram.bin")) && File.Exists(Path.Combine(presentation,"title.registers.bin")))
@@ -454,7 +460,9 @@ public sealed class RoomViewerSession
     }
     /// <param name="startAt">When set, the player starts standing there (room, and the sprite's top-left in room
     /// pixels) instead of at the entry door; losing a life restarts there too. The level editor tests from the cursor.</param>
-    public void StartPlayerLab(int pyramid=0, bool enterThroughDoor=false, (int Room,int X,int Y)? startAt=null)
+    /// <param name="entryTimer">The native game timer when the start wipe ends, if known (the title presentation
+    /// tracks it). The entry stairs move on the timer's phase, so it decides how long the entry takes.</param>
+    public void StartPlayerLab(int pyramid=0, bool enterThroughDoor=false, (int Room,int X,int Y)? startAt=null, int? entryTimer=null)
     {
         if(pyramid<0 || pyramid>=PyramidCount)throw new ArgumentOutOfRangeException(nameof(pyramid));
         ChangePyramid(pyramid-Pyramid);
@@ -472,10 +480,26 @@ public sealed class RoomViewerSession
         }
         if(enterThroughDoor && _exits.Count>0)
         {
-            EnterThroughDoor(_exits[0].Door.Slot);
+            // Native StartGame begins with InitStage, which leaves Vick 16 calls in the door before the stairs.
+            if(entryTimer is int timer) _worldTick=(timer+1)&255;
+            EnterThroughDoor(_exits[0].Door.Slot,delay:IsExpanded?0:15);
             return;
         }
         PlaceAtStageStart(sat);
+    }
+    /// <summary>The cartridge's native boot presentation (KONAMI logo to title); null on the disk or an older cache.</summary>
+    public NativeFrameStream? TitleIntro { get; }
+    /// <summary>The cartridge's native game start (PLAY START and the wipe); null on the disk or an older cache.</summary>
+    public NativeFrameStream? TitleStart { get; }
+    /// <summary>The cartridge's native demo start (the idle menu, SetDemo and the wipe of the title).</summary>
+    public NativeFrameStream? TitleDemo { get; }
+    /// <summary>Decodes one frame of a title stream, sprites over the pattern layer.</summary>
+    public byte[] StreamIndices(NativeFrameStream stream,int frame)
+    {
+        byte[] vram=stream.VramAt(frame),regs=stream.RegistersAt(frame);
+        byte[] screen=Tms9918.DecodeScreen2(vram,regs,true),sprites=Tms9918.DecodeSprites(vram,regs);
+        for(int i=0;i<screen.Length;i++) if(sprites[i]!=0) screen[i]=sprites[i];
+        return screen;
     }
     /// <summary>The cartridge's recorded title demo; null on the expanded disk.</summary>
     public AttractDemoProfile? AttractDemo { get; }
@@ -484,12 +508,13 @@ public sealed class RoomViewerSession
     /// The original only starts the in-game music when the player is in control, so the demo is silent apart
     /// from its effects.
     /// </summary>
-    public void StartAttractDemo(AttractDemoProfile profile)
+    public void StartAttractDemo(AttractDemoProfile profile, int? entryTimer=null)
     {
         if(IsExpanded) throw new InvalidOperationException("The attract demo belongs to the cartridge.");
         StartPlayerLab(profile.Pyramid-1);
         int slot=profile.EntryDirection switch {1=>0,2=>1,4=>2,8=>3,_=>throw new InvalidDataException("Invalid demo entry direction.")};
-        EnterThroughDoor(slot);
+        if(entryTimer is int timer) _worldTick=(timer+1)&255;
+        EnterThroughDoor(slot,delay:15);
         _demo=new AttractDemoInput(profile);
         _items!.ScoreLocked=true;
         _sounds.Clear();
@@ -501,9 +526,14 @@ public sealed class RoomViewerSession
         Room=_attemptX/256;
         Player = CreatePlayer(_attemptX, _attemptY);
     }
-    public void EndPlayerLab() { _scroll=null; _worldMap=null; _ending=null; Loop=0; _demo=null; DemoFinished=false; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { GameOverFinished=false; _scroll=null; _worldMap=null; _ending=null; Loop=0; _demo=null; DemoFinished=false; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     /// <summary>Input bit for the F2 key, which the original reads at the end of each play call to lose a life.</summary>
     public const int SuicideKey = 0x40;
+    // Native Game Over: waitCounter B8h, lowered every other call, then the KONAMI logo (or the menu with a key held).
+    private const int GameOverWait = 0xB8;
+    private int _gameOverWait = GameOverWait;
+    /// <summary>The cartridge's Game Over wait has ended: the original returns to the KONAMI logo, or to the menu when a key is held.</summary>
+    public bool GameOverFinished { get; private set; }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -516,7 +546,9 @@ public sealed class RoomViewerSession
             if(LifeState!=PlayerLifeState.Wiping) _worldTick=(_worldTick+1)&255;
             if(_life.Step()) { if(_ending?.Complete==true) StartNextLoop(); else RestartAttempt(); return true; }
             if(_demo!=null && LifeState==PlayerLifeState.Wiping) { DemoFinished=true; return true; }
-            if (LifeState == PlayerLifeState.GameOver && lifeVersion != _life.Version) _sounds.Enqueue(26);
+            if (LifeState == PlayerLifeState.GameOver && lifeVersion != _life.Version) { _sounds.Enqueue(26); _gameOverWait=GameOverWait; }
+            // Native tickGameOver lowers its counter on every call with an odd timer; at zero the game leaves.
+            else if (LifeState == PlayerLifeState.GameOver && !IsExpanded && (_worldTick&1)!=0 && _gameOverWait>0 && --_gameOverWait==0) GameOverFinished=true;
             return lifeVersion!=_life.Version;
         }
         if(GameComplete) return false;
@@ -1007,7 +1039,7 @@ public sealed class RoomViewerSession
     {
         _sounds.Clear(); _sounds.Enqueue(11); _stageClearSoundPlayed=_completedPyramids.Contains(Pyramid);
         _worldMap=null; _ending=null; _doorTransit=null; _activeExit=null; _exits.Clear();
-        _knives.Clear();
+        _knives.Clear(); GameOverFinished=false; _gameOverWait=GameOverWait;
         // Read-only here; cached because restoring a save (and the autoplay search) rebuilds items often.
         var stage = _inventory.Stages[Pyramid];
         if (!_beforeKnives.TryGetValue(stage, out var beforeKnives))

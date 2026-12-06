@@ -74,8 +74,10 @@ Everything below was compared against the cartridge's own routines, not against 
 | Rotating doors | Sixteen-step push, one-way turn and native animation on the cartridge and the disk. | 80 cartridge cases across four revisions + 172 disk cases ([rotating doors](docs/ROTATING_DOORS.md)) |
 | Expanded disk | 95 room backgrounds, player updates, rotating doors and falling walls. | 68,400 player updates + 72,000 fall updates ([expanded disk](docs/EXPANDED_DISK.md)) |
 
-**Still unfinished:** the cartridge's original title presentation, room scrolling on the expanded disk, the expanded
-disk's own ending and editor, and part of the inter-stage presentation.
+| Title presentation | The cartridge's KONAMI logo, title drawing, PLAY START and demo wipes are replayed from native frames captured from the user's ROM; a new game starts its entry stairs on the native timer; Game Over returns to the title after the native 368-frame wait. | Every captured frame replayed against native VRAM, new-game entry 212 calls with 0 differences on four revisions ([title presentation](docs/TITLE_PRESENTATION.md)) |
+
+**Still unfinished:** room scrolling on the expanded disk, the expanded disk's own ending, demo and editor, and part of
+the inter-stage presentation. The remake keeps its own main menu between the title and PLAY START.
 
 **Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or
 tap a destination and let the character find the path) and, once that exists, a **mobile build**.

@@ -12,7 +12,7 @@ public sealed record ContentManifest(int SchemaRevision, string SourceSha1, Cont
 
 public static class GameContentExtractor
 {
-    public const int SchemaRevision = 4;
+    public const int SchemaRevision = 5;
     public const string ManifestName = "content-manifest.json";
 
     public static void Extract(byte[] rom, string staging, Action<string>? log = null)
@@ -26,6 +26,7 @@ public static class GameContentExtractor
             WriteManifest(staging,sha1);Validate(staging,sha1);return;
         }
         CaptureTitle(rom, Path.Combine(staging, "Presentation"));
+        TitleCaptureExtractor.Extract(rom, Path.Combine(staging, "Presentation"), log);
         MapCaptureExtractor.Extract(rom,Path.Combine(staging,"Presentation"),log);
         EndingCaptureExtractor.Extract(rom,Path.Combine(staging,"Presentation"),log);
         RoomCaptureExtractor.Extract(rom, Path.Combine(staging, "Rooms"), log);
@@ -126,6 +127,12 @@ public static class GameContentExtractor
         }
         Require("Presentation/title.vram.bin", 16384);
         Require("Presentation/title.registers.bin", 8);
+        foreach (string stem in new[] { TitleCaptureExtractor.IntroStem, TitleCaptureExtractor.StartStem, TitleCaptureExtractor.DemoStem })
+        {
+            Require($"Presentation/{stem}.vram.bin", 16384); Require($"Presentation/{stem}.registers.bin", 8);
+            Require($"Presentation/{stem}.frames.bin"); Require($"Presentation/{NativeFrameStream.AuditName(stem)}");
+            NativeFrameStream.Load(Resolve(directory, "Presentation"), stem, sourceSha1);
+        }
         Require("Presentation/world-map.vram.bin",16384);
         Require("Presentation/world-map.registers.bin",8);
         Require("Presentation/world-map-audit.json");

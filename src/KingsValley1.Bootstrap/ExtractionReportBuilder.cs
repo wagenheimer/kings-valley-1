@@ -254,7 +254,7 @@ public static class ExtractionReportBuilder
         report.Notices.Add("Sprites come from the first room's native sprite table. Other poses appear only while playing and are not captured here.");
         report.Notices.Add(disk
             ? "The 1988 disk's native level editor and part of its inter-stage presentation are not extracted yet."
-            : "The 1985 cartridge's original title presentation is not reproduced in full yet.");
+            : "The 1985 cartridge's title, PLAY START and demo wipes are replayed from native frame captures. The remake adds its own main menu between the title and PLAY START.");
     }
 
     private static void WriteWave(string path, RenderedAudio pcm)
