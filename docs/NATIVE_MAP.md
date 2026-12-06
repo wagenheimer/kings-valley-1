@@ -18,7 +18,7 @@ The four 16 KiB profiles are `dda0`, `bbbb`, `43dc` and `a438` (full identities 
 
 The desktop session now runs departure wipes, native map playback and arrival wipes before entering the destination. Map backgrounds and marker pixels are decoded from extracted VRAM; native sprite Y receives its one-pixel display offset. Score HUD digits remain dynamic. Extraction schema 3 requires and hashes the map capture, registers and audit, automatically upgrading older caches without replacing their immutable generations.
 
-All four cartridge managed round trips through pyramids 1 and 2 passed with two completed pyramids, score 8,500 and four reserves. The final GOAL route currently holds its last map at the native ending gate; ending artwork is not implemented. This feature applies to the original 15-pyramid cartridge campaign. The 60-level disk edition remains identified but unsupported.
+All four cartridge managed round trips through pyramids 1 and 2 passed with two completed pyramids, score 8,500 and four reserves. When the final GOAL route reaches the native ending gate, the session plays the [native ending](ENDING.md). This feature applies to the original 15-pyramid cartridge campaign. The 60-level disk edition remains identified but unsupported.
 
 ## Disk map footer
 

@@ -28,7 +28,8 @@ public sealed record SessionSaveState(
     int GemsCollected,
     int[] RemovedItems,
     int[][] Map,
-    SessionDetailSnapshot? Detail = null);
+    SessionDetailSnapshot? Detail = null,
+    int Loop = 0);
 
 /// <summary>Everything else that moves during play, so a restored session steps on exactly like the original.
 /// Optional: saves written before it existed restore the basic fields only.</summary>
@@ -47,7 +48,8 @@ public sealed record SessionDetailSnapshot(
     TrapWallSnapshot[] TrapWalls,
     RotatingDoorSnapshot[] RotatingDoors,
     LifeSnapshot Life,
-    ExtraLifeSnapshot ExtraLife);
+    ExtraLifeSnapshot ExtraLife,
+    int? EndingCalls = null);
 
 public sealed record ThrownKnifeSnapshot(int ObjectIndex, KnifeFlightSnapshot Flight);
 
@@ -73,6 +75,13 @@ public sealed class RoomViewerSession
     private readonly WorldMapPresentation? _mapPresentation;
     private readonly byte[]? _konamiVram, _konamiRegs, _titleVram, _titleRegs;
     private WorldMapSequence? _worldMap;
+    private readonly EndingPresentation? _endingPresentation;
+    private EndingSequence? _ending;
+    /// <summary>The native ending after the GOAL map (cartridge only), while it plays.</summary>
+    public EndingSequence? Ending=>_ending;
+    public bool EndingAvailable=>_endingPresentation!=null;
+    /// <summary>Times the campaign was finished (native numFinishGame): each loop raises mummy types and the PYRAMID number.</summary>
+    public int Loop {get;private set;}
     public WorldMapSequence? MapSequence=>_worldMap;
     public bool MapAvailable=>_mapPresentation!=null;
     public bool HasKonamiLogo=>_konamiVram!=null && _konamiRegs!=null;
@@ -91,7 +100,7 @@ public sealed class RoomViewerSession
     public IReadOnlyList<ExitDoor> Exits=>_exits;
     public int CompletedPyramidCount=>_completedPyramids.Count;
     public bool DoorTransitionActive=>_doorTransit!=null || _worldMap!=null;
-    public bool RoomActorsVisible=>(_life?.ActorsVisible??true) && _worldMap==null;
+    public bool RoomActorsVisible=>(_life?.ActorsVisible??true) && _worldMap==null && _ending==null;
     public bool PlayerVisible=>RoomActorsVisible && _worldMap==null && (_doorTransit?.Visible??true);
     public bool ShowMummies=>RoomActorsVisible && _doorTransit==null && _worldMap==null;
     public NativePosition? FrontDoorPosition=>_worldMap==null && _doorTransit?.Walking==true?_activeExit?.Door.Position:null;
@@ -155,6 +164,7 @@ public sealed class RoomViewerSession
         _worldMapProfile=IsExpanded?disk!.WorldMap:WorldMapProfile.FromCartridge(cartridge);
         string presentation=Path.GetFullPath(Path.Combine(captures,"..","Presentation"));
         if(File.Exists(Path.Combine(presentation,"world-map-audit.json"))) _mapPresentation=WorldMapPresentation.Load(presentation,_inventory.SourceSha1);
+        if(!IsExpanded && EndingPresentation.Exists(presentation)) _endingPresentation=EndingPresentation.Load(presentation,_inventory.SourceSha1);
         if(File.Exists(Path.Combine(presentation,"konami-logo.vram.bin")) && File.Exists(Path.Combine(presentation,"konami-logo.registers.bin")))
         { _konamiVram=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.vram.bin")); _konamiRegs=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.registers.bin")); }
         if(File.Exists(Path.Combine(presentation,"title.vram.bin")) && File.Exists(Path.Combine(presentation,"title.registers.bin")))
@@ -306,6 +316,15 @@ public sealed class RoomViewerSession
     }
     public byte[] BackgroundIndices()
     {
+        if(_ending!=null)
+        {
+            // The native frame already holds Vick and the text; only the HUD numbers are the player's own.
+            byte[] endingVram=_ending.Vram.ToArray(),endingRegs=_ending.Registers;
+            WriteHud(endingVram,endingRegs);
+            byte[] screen=Tms9918.DecodeScreen2(endingVram,endingRegs,true),sprites=Tms9918.DecodeSprites(endingVram,endingRegs);
+            for(int i=0;i<screen.Length;i++) if(sprites[i]!=0) screen[i]=sprites[i];
+            return screen;
+        }
         if(_worldMap?.MapVisible==true)
         {
             var data=_mapPresentation??throw new InvalidDataException("Native map graphics are missing; run automatic cartridge setup.");
@@ -328,6 +347,8 @@ public sealed class RoomViewerSession
         var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
         vram = NativeRoomRenderer.BuildVram(vram, regs, map, Room, _tiles);
         if (_captureTemplates?[Pyramid] is int template && template != Pyramid) PatchPyramidNumber(vram, regs, template + 1, Pyramid + 1);
+        // Native drawPyramidNumber prints numFinishGame * 15 + pyramid.
+        else if (Loop > 0 && !IsExpanded) PatchPyramidNumber(vram, regs, Pyramid + 1, Math.Min(99, Loop * 15 + Pyramid + 1));
         if (Player != null)
         {
             int names = (regs[2] & 15) << 10;
@@ -394,7 +415,7 @@ public sealed class RoomViewerSession
     {
         if(pyramid<0 || pyramid>=PyramidCount)throw new ArgumentOutOfRangeException(nameof(pyramid));
         ChangePyramid(pyramid-Pyramid);
-        _completedPyramids.Clear(); GameComplete=false;
+        _completedPyramids.Clear(); GameComplete=false; _ending=null; Loop=0;
         _life=new PlayerLifeCycle(_death); _extraLife.Reset();
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
@@ -416,12 +437,16 @@ public sealed class RoomViewerSession
             Player.SetDoorPose(Player.X,Player.Y,0,1,1);
             return;
         }
+        PlaceAtStageStart(sat);
+    }
+    private void PlaceAtStageStart(byte[] sat)
+    {
         _attemptX=sat[17]; _attemptY=sat[16]+1;
         if(IsExpanded) {var entry=_inventory.Stages[Pyramid].Doors.First(d=>d.Exists).Position!;_attemptX=entry.Room*256+entry.X-7;_attemptY=entry.Y;}
         Room=_attemptX/256;
         Player = CreatePlayer(_attemptX, _attemptY);
     }
-    public void EndPlayerLab() { _worldMap=null; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { _worldMap=null; _ending=null; Loop=0; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -435,6 +460,7 @@ public sealed class RoomViewerSession
             return lifeVersion!=_life.Version;
         }
         if(GameComplete) return false;
+        if(_ending!=null) return StepEnding();
         if(_worldMap!=null) return StepWorldMap();
         if(_doorTransit!=null) return StepDoorTransit();
         int previousPhase = NativeRoomAnimation.PhaseAt(_animationTick);
@@ -556,10 +582,47 @@ public sealed class RoomViewerSession
         if(map.Sound is int sound)_sounds.Enqueue(sound);
         if(map.Complete)
         {
-            if(map.IsGoal){GameComplete=true;_doorTransit=null;_activeExit=null;_sounds.Enqueue(0);}
+            if(map.IsGoal)
+            {
+                _doorTransit=null;_activeExit=null;_sounds.Enqueue(0);
+                // A custom level and the disk edition stop at GOAL; the cartridge plays its native ending.
+                if(_customLevel || _endingPresentation==null) GameComplete=true;
+                else { _worldMap=null; _ending=new EndingSequence(_endingPresentation); }
+            }
             else StartDestination(map.Door);
         }
         return true;
+    }
+    private bool StepEnding()
+    {
+        var ending=_ending!;
+        ending.Step();
+        if(ending.MusicStarted) _sounds.Enqueue(11);
+        if(ending.BonusAwarded)
+        {
+            // Native showSpecialBonus: VidaExtra (life + sound 8A), then SumaPuntos twice with 5,000.
+            _life!.AwardExtraLife(); _sounds.Enqueue(10);
+            _items!.AddScore(10000);
+            if(_extraLife.ObserveScore(_items.Score)) { _life.AwardExtraLife(); _sounds.Enqueue(10); }
+            HighScore=Math.Max(HighScore,Score);
+        }
+        if(ending.Complete) StartNextLoop();
+        return true;
+    }
+    /// <summary>
+    /// After the ending the original goes to stage clear (silence, one more life) and starts pyramid 1 again
+    /// with numFinishGame raised. The first lab start also skips the native StartGame entry playback.
+    /// </summary>
+    private void StartNextLoop()
+    {
+        int score=Score;
+        _ending=null; Loop++;
+        _life!.AwardExtraLife();
+        _completedPyramids.Clear();
+        ChangePyramid(-Pyramid);
+        InitializeItems();
+        _items!.RestoreScore(score); _extraLife.RestoreScore(score);
+        PlaceAtStageStart(_capture.Read("first-room-native-sat.bin"));
     }
     private void StartDestination(NativeDoor source)
     {
@@ -704,7 +767,7 @@ public sealed class RoomViewerSession
             _attemptX, _attemptY, _completedPyramids.ToArray(),
             Player.X, Player.Y, Player.Fraction, Player.Status, Player.Facing, Player.Frame,
             Held, _items.GemsCollected, _items.Removed.ToArray(),
-            _items.Map.Select(r => r.ToArray()).ToArray(), CaptureDetail());
+            _items.Map.Select(r => r.ToArray()).ToArray(), CaptureDetail(), Loop);
     }
 
     private SessionDetailSnapshot CaptureDetail()
@@ -717,7 +780,7 @@ public sealed class RoomViewerSession
             _exits.Select(e => e.Capture()).ToArray(),
             activeExit < 0 ? null : activeExit, _doorTransit?.Capture(), _worldMap?.Capture(),
             _trapWalls.Select(w => w.Capture()).ToArray(), _rotatingDoors.Select(d => d.Capture()).ToArray(),
-            _life!.Capture(), _extraLife.Capture());
+            _life!.Capture(), _extraLife.Capture(), _ending?.Calls);
     }
 
     private void RestoreDetail(SessionDetailSnapshot d)
@@ -754,6 +817,13 @@ public sealed class RoomViewerSession
         else for (int i = 0; i < _rotatingDoors.Count; i++) _rotatingDoors[i].Restore(d.RotatingDoors[i]);
         _life!.Restore(d.Life);
         _extraLife.Restore(d.ExtraLife);
+        _ending = null;
+        if (d.EndingCalls is int calls && _endingPresentation != null)
+        {
+            _worldMap = null;
+            _ending = new EndingSequence(_endingPresentation);
+            _ending.Seek(calls);
+        }
     }
 
     /// <summary>
@@ -781,6 +851,7 @@ public sealed class RoomViewerSession
         _completedPyramids.Clear();
         foreach (int p in state.CompletedPyramids) _completedPyramids.Add(p);
         ChangePyramid(state.Pyramid - Pyramid);
+        Loop = Math.Max(0, state.Loop);
         _life = new PlayerLifeCycle(_death);
         _life.RestoreReserves(state.Reserves);
         InitializeItems();
@@ -795,6 +866,7 @@ public sealed class RoomViewerSession
         Player = CreatePlayer(state.PlayerX, state.PlayerY);
         Player.RestorePose(state.PlayerX, state.PlayerY, state.PlayerFraction, state.PlayerStatus, state.PlayerFacing, state.PlayerFrame);
         GameComplete = false;
+        _ending = null;
         if (state.Detail != null) RestoreDetail(state.Detail);
         _sounds.Clear();
         _sounds.Enqueue(11);
@@ -803,7 +875,7 @@ public sealed class RoomViewerSession
     private void InitializeItems()
     {
         _sounds.Clear(); _sounds.Enqueue(11); _stageClearSoundPlayed=_completedPyramids.Contains(Pyramid);
-        _worldMap=null; _doorTransit=null; _activeExit=null; _exits.Clear();
+        _worldMap=null; _ending=null; _doorTransit=null; _activeExit=null; _exits.Clear();
         _knives.Clear();
         // Read-only here; cached because restoring a save (and the autoplay search) rebuilds items often.
         var stage = _inventory.Stages[Pyramid];
@@ -824,7 +896,8 @@ public sealed class RoomViewerSession
         if(!_completedPyramids.Contains(Pyramid))foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="rotatingDoor"))_rotatingDoors.Add(new(obj,_rotatingDoorProfile));
         _worldTick=-1; _animationTick=0; _playerJumpControl=0; _mummies.Clear();
         foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="mummy"))
-            _mummies.Add(new MummyActor(_items.Map,_mummy,obj.Position.Room*256+obj.Position.X,obj.Position.Y,Math.Min(obj.RawBytes[2],4)));
+            // Native initMomia adds numFinishGame to the type and caps it at 4, the smartest mummy.
+            _mummies.Add(new MummyActor(_items.Map,_mummy,obj.Position.Room*256+obj.Position.X,obj.Position.Y,Math.Min(obj.RawBytes[2]+(IsExpanded?0:Loop),4)));
     }
     public int ItemSmokeTargetX { get; private set; }
     public void StartItemLab(string kind)

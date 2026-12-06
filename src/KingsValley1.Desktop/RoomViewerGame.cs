@@ -354,7 +354,8 @@ internal sealed partial class RoomViewerGame : Game
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
         if (_titlePhase == TitlePhase.KonamiLogo) { Window.Title = "King's Valley I | KONAMI"; return; }
         if (_titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) { Window.Title = $"King's Valley I - {_session.EditionName}"; return; }
-        if (_session.GameComplete) { Window.Title = "King's Valley I - GOAL | R: new run | Native ending presentation pending"; return; }
+        if (_session.Ending != null) { Window.Title = "King's Valley I - CONGRATULATIONS | R: new run"; return; }
+        if (_session.GameComplete) { Window.Title = _session.IsExpanded ? "King's Valley I - GOAL | R: new run | Disk ending not implemented yet" : "King's Valley I - GOAL | R: new run"; return; }
         if (_session.MapSequence is { } map) { Window.Title = $"King's Valley I - PYRAMID MAP | {map.SourcePyramid:00} to {map.Door.DestinationPyramid:00} | R: new run"; return; }
         if (_lab) { Window.Title = $"King's Valley I - {_session.EditionName} | Pyramid {_session.Pyramid + 1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Lives: {_session.Reserves} spare | {_session.LifeState} | Space: jump/use tool | R: new run | ESC: menu"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid + 1:00} / Room {_session.Room + 1} | Left/Right: room | PgUp/PgDn: pyramid | P: player lab | ESC: menu";

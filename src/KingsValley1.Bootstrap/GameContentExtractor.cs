@@ -12,7 +12,7 @@ public sealed record ContentManifest(int SchemaRevision, string SourceSha1, Cont
 
 public static class GameContentExtractor
 {
-    public const int SchemaRevision = 3;
+    public const int SchemaRevision = 4;
     public const string ManifestName = "content-manifest.json";
 
     public static void Extract(byte[] rom, string staging, Action<string>? log = null)
@@ -27,6 +27,7 @@ public static class GameContentExtractor
         }
         CaptureTitle(rom, Path.Combine(staging, "Presentation"));
         MapCaptureExtractor.Extract(rom,Path.Combine(staging,"Presentation"),log);
+        EndingCaptureExtractor.Extract(rom,Path.Combine(staging,"Presentation"),log);
         RoomCaptureExtractor.Extract(rom, Path.Combine(staging, "Rooms"), log);
         NativeAudioExtractor.Extract(rom, Path.Combine(staging, "Audio", "native.msxaudio"), log);
         WriteManifest(staging, sha1);
@@ -129,6 +130,11 @@ public static class GameContentExtractor
         Require("Presentation/world-map.registers.bin",8);
         Require("Presentation/world-map-audit.json");
         _=KingsValley1.Extraction.Presentation.WorldMapPresentation.Load(Path.Combine(directory,"Presentation"),sourceSha1);
+        Require("Presentation/"+EndingPresentation.VramName,16384);
+        Require("Presentation/"+EndingPresentation.RegistersName,8);
+        Require("Presentation/"+EndingPresentation.FramesName);
+        Require("Presentation/"+EndingPresentation.AuditName);
+        _=EndingPresentation.Load(Path.Combine(directory,"Presentation"),sourceSha1);
         Require("Rooms/room-audit.json");
         Require("Audio/native.msxaudio");
         Require("Audio/native.msxaudio.diagnostics.json");

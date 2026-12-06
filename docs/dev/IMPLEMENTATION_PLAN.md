@@ -128,7 +128,8 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Preserve completed gems and pay the completion bonus once per pyramid.
 - [x] Compare native door states, pixels, lever contacts, stairs and rotating-door removal.
 - [x] Check controlled linked-pyramid round trips and actual MonoGame GPU captures.
-- [ ] Reconstruct native map travel, smooth scrolling, initial-title flow and ending presentation.
+- [x] Reconstruct native map travel and the cartridge ending presentation.
+- [ ] Reconstruct smooth scrolling and the initial-title flow.
 - [ ] Finish manual campaign playthroughs and independent reference validation.
 
 ## Expanded disk campaign milestone

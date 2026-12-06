@@ -67,11 +67,12 @@ Everything below was compared against the cartridge's own routines, not against 
 | Mummies | All five native types: thinking, chasing, jumps, falls, stairs, appearance and disappearance. | 342,000 AI updates ([mummies](docs/MUMMY_GAMEPLAY.md)) |
 | Death and retries | Freeze, native delay and column wipe, score kept, reserve lost, native Game Over. | 12,600 contact cases ([death](docs/PLAYER_DEATH.md)) |
 | Exits | Closed exit, lever jump, opening animation, completion bonus and linked-pyramid travel. | [Exit progression](docs/EXIT_PROGRESSION.md) |
+| Ending | The cartridge's native ending after the GOAL map: night scene, Vick's high jump, CONGRATULATIONS / SPECIAL BONUS (+10,000 and a life), then a second, harder loop from pyramid 1. | 420 native calls recorded from each of four revisions ([ending](docs/ENDING.md)) |
 | Rotating doors | Sixteen-step push, one-way turn and native animation on the cartridge and the disk. | 80 cartridge cases across four revisions + 172 disk cases ([rotating doors](docs/ROTATING_DOORS.md)) |
 | Expanded disk | 95 room backgrounds, player updates, rotating doors and falling walls. | 68,400 player updates + 72,000 fall updates ([expanded disk](docs/EXPANDED_DISK.md)) |
 
-**Still unfinished:** original entry playback and campaign progression for the 1985 cartridge, smooth
-room scrolling, ending screens, the expanded disk editor, and part of the inter-stage presentation.
+**Still unfinished:** original entry playback for the 1985 cartridge, smooth room scrolling, the expanded
+disk's own ending and editor, and part of the inter-stage presentation.
 
 **Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or
 tap a destination and let the character find the path) and, once that exists, a **mobile build**.
