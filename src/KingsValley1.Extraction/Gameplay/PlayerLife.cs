@@ -54,6 +54,8 @@ public sealed class PlayerLifeCycle(DeathProfile profile)
     public int WipeColumns { get; private set; }
     public int Version { get; private set; }
     public bool ActorsVisible => State!=PlayerLifeState.Wiping || WipeColumns==0;
+    public LifeSnapshot Capture() => new(State,Reserves,MusicRemaining,WipeColumns,Version);
+    public void Restore(LifeSnapshot s) { State=s.State; Reserves=s.Reserves; MusicRemaining=s.MusicRemaining; WipeColumns=s.WipeColumns; Version=s.Version; }
     public void AwardExtraLife() { Reserves=(Reserves+1)&255; Version++; }
     public void RestoreReserves(int reserves) { Reserves=Math.Clamp(reserves,0,99); State=PlayerLifeState.Alive; WipeColumns=0; MusicRemaining=0; Version++; }
     public bool TryDie()

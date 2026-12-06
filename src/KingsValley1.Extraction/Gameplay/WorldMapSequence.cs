@@ -22,6 +22,13 @@ public sealed class WorldMapSequence(WorldMapProfile profile,int timer,int sourc
     public int SourcePyramid=>sourcePyramid;
     private byte color;
     private int goalWait;
+    private readonly int initialTimer=timer;
+    public WorldMapSnapshot Capture()=>new(initialTimer,sourcePyramid,Phase,Timer,Calls,WipeColumns,DisplayDestination,BackgroundDestination,color,goalWait);
+    public void Restore(WorldMapSnapshot s)
+    {
+        Phase=s.Phase;Timer=s.Timer;Calls=s.Calls;WipeColumns=s.WipeColumns;DisplayDestination=s.DisplayDestination;
+        BackgroundDestination=s.BackgroundDestination;color=s.Color;goalWait=s.GoalWait;Sound=null;
+    }
     private MapPoint Point=>DisplayDestination ? (IsGoal?profile.GoalPoint:profile.Nodes[door.DestinationPyramid!.Value-1]) : profile.Nodes[sourcePyramid-1];
     public MapMarker Outline=>new(DisplayDestination && IsGoal?profile.GoalHiddenOutlineY:Point.Y,Point.X,profile.OutlinePattern,color);
     public MapMarker? PageMarker=>profile.PageMarkers is { } markers?markers[((!IsGoal && DisplayDestination?door.DestinationPyramid!.Value:sourcePyramid)-1)/15]:null;

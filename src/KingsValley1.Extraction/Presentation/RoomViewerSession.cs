@@ -27,7 +27,29 @@ public sealed record SessionSaveState(
     HeldTool Held,
     int GemsCollected,
     int[] RemovedItems,
-    int[][] Map);
+    int[][] Map,
+    SessionDetailSnapshot? Detail = null);
+
+/// <summary>Everything else that moves during play, so a restored session steps on exactly like the original.
+/// Optional: saves written before it existed restore the basic fields only.</summary>
+public sealed record SessionDetailSnapshot(
+    int PlayerJumpControl,
+    bool StageClearSoundPlayed,
+    bool GameComplete,
+    PlayerSnapshot Player,
+    ItemsSnapshot Items,
+    MummySnapshot[] Mummies,
+    ThrownKnifeSnapshot[] Knives,
+    ExitDoorSnapshot[] Exits,
+    int? ActiveExit,
+    ExitTransitSnapshot? Transit,
+    WorldMapSnapshot? WorldMap,
+    TrapWallSnapshot[] TrapWalls,
+    RotatingDoorSnapshot[] RotatingDoors,
+    LifeSnapshot Life,
+    ExtraLifeSnapshot ExtraLife);
+
+public sealed record ThrownKnifeSnapshot(int ObjectIndex, KnifeFlightSnapshot Flight);
 
 public sealed class RoomViewerSession
 {
@@ -96,6 +118,7 @@ public sealed class RoomViewerSession
     public IEnumerable<KnifeFlight> Knives => _knives.Select(k => k.Flight);
     private readonly Dictionary<HeldTool, byte[]> _poseBanks = [];
     private ItemCollection? _items;
+    private readonly Dictionary<object, int[][]> _beforeKnives = new(ReferenceEqualityComparer.Instance);
     public HeldTool Held => _items?.Held ?? HeldTool.None;
     public int Score => _items?.Score ?? 0;
     public int HighScore { get; private set; }
@@ -111,6 +134,8 @@ public sealed class RoomViewerSession
     public int RoomCount => _inventory.Stages[Pyramid].Width / 32;
     public int HiddenCount => _hidden.Count;
     public bool ShowActorEvidence { get; set; }
+    /// <summary>Tooling only (route planning): touching a mummy does not cost a life.</summary>
+    public bool IgnoreMummyContact { get; set; }
     public bool CanShowActors => Pyramid == 0 && Room == 0;
 
     public RoomViewerSession(byte[] cartridge, string captures)
@@ -180,6 +205,7 @@ public sealed class RoomViewerSession
     /// </summary>
     public void UseCustomLevel(NativeStage stage, int templatePyramid)
     {
+        _beforeKnives.Clear();
         if (templatePyramid < 0 || templatePyramid >= PyramidCount) throw new InvalidDataException("The level uses a missing template pyramid.");
         if (stage.Width is not (32 or 64 or 96)) throw new InvalidDataException("A level holds one to three rooms.");
         NativeRoomAssembler.Assemble(stage, initializeKnives: true);
@@ -210,6 +236,7 @@ public sealed class RoomViewerSession
 
     public void RestoreOriginalStages()
     {
+        _beforeKnives.Clear();
         _inventory = _originalInventory;
         _captureTemplates = null;
         _customLevel = false;
@@ -459,7 +486,7 @@ public sealed class RoomViewerSession
         }
         foreach(var door in _rotatingDoors)rotationChanged|=door.Step(_worldTick,_items.Map);
         foreach(var mummy in died?Enumerable.Empty<MummyActor>():_mummies)
-            if(_death.Contact.Touches(Player.X,Player.Y,Player.Status,mummy.X,mummy.Y,mummy.Status)) { died=_life.TryDie(); break; }
+            if(!IgnoreMummyContact && _death.Contact.Touches(Player.X,Player.Y,Player.Status,mummy.X,mummy.Y,mummy.Status)) { died=_life.TryDie(); break; }
         if (_extraLife.ObserveScore(_items.Score)) { _life.AwardExtraLife(); _sounds.Enqueue(10); }
         if (died) _sounds.Enqueue(29);
         bool exitsChanged=false;
@@ -673,10 +700,75 @@ public sealed class RoomViewerSession
             _attemptX, _attemptY, _completedPyramids.ToArray(),
             Player.X, Player.Y, Player.Fraction, Player.Status, Player.Facing, Player.Frame,
             Held, _items.GemsCollected, _items.Removed.ToArray(),
-            _items.Map.Select(r => r.ToArray()).ToArray());
+            _items.Map.Select(r => r.ToArray()).ToArray(), CaptureDetail());
     }
 
+    private SessionDetailSnapshot CaptureDetail()
+    {
+        int activeExit = _activeExit == null ? -1 : _exits.IndexOf(_activeExit);
+        return new SessionDetailSnapshot(
+            _playerJumpControl, _stageClearSoundPlayed, GameComplete, Player!.Capture(), _items!.CaptureDetail(),
+            _mummies.Select(m => m.Capture()).ToArray(),
+            _knives.Select(k => new ThrownKnifeSnapshot(k.ObjectIndex, k.Flight.Capture())).ToArray(),
+            _exits.Select(e => e.Capture()).ToArray(),
+            activeExit < 0 ? null : activeExit, _doorTransit?.Capture(), _worldMap?.Capture(),
+            _trapWalls.Select(w => w.Capture()).ToArray(), _rotatingDoors.Select(d => d.Capture()).ToArray(),
+            _life!.Capture(), _extraLife.Capture());
+    }
+
+    private void RestoreDetail(SessionDetailSnapshot d)
+    {
+        if (d.Mummies.Length != _mummies.Count || d.Exits.Length != _exits.Count || d.TrapWalls.Length != _trapWalls.Count
+            || (d.RotatingDoors.Length != 0 && d.RotatingDoors.Length != _rotatingDoors.Count))
+            throw new InvalidDataException("Save state actors do not match this stage.");
+        _playerJumpControl = d.PlayerJumpControl;
+        _stageClearSoundPlayed = d.StageClearSoundPlayed;
+        GameComplete = d.GameComplete;
+        Player!.Restore(d.Player);
+        _items!.RestoreDetail(d.Items);
+        for (int i = 0; i < _mummies.Count; i++) _mummies[i].Restore(d.Mummies[i]);
+        _knives.Clear();
+        foreach (var knife in d.Knives) _knives.Add((knife.ObjectIndex, KnifeFlight.FromSnapshot(_items.Map, _knife, knife.Flight)));
+        for (int i = 0; i < _exits.Count; i++) _exits[i].Restore(d.Exits[i]);
+        if (d.ActiveExit is int active && (active < 0 || active >= _exits.Count))
+            throw new InvalidDataException("Save state names an exit this stage does not have.");
+        _activeExit = d.ActiveExit is int index ? _exits[index] : null;
+        _doorTransit = d.Transit is { } transit
+            ? ExitTransit.FromSnapshot(_activeExit ?? throw new InvalidDataException("A door transit needs its exit."), transit)
+            : null;
+        _worldMap = null;
+        if (d.WorldMap is { } map)
+        {
+            var exit = _activeExit ?? throw new InvalidDataException("A world map needs the exit that started it.");
+            var door = _customLevel ? exit.Door with { DestinationPyramid = 1 } : exit.Door;
+            _worldMap = new WorldMapSequence(_worldMapProfile!, map.InitialTimer, map.SourcePyramid, door,
+                _mapPresentation?.GoalMusicGateCall ?? 0, _customLevel ? 1 : null);
+            _worldMap.Restore(map);
+        }
+        for (int i = 0; i < _trapWalls.Count; i++) _trapWalls[i].Restore(d.TrapWalls[i]);
+        if (d.RotatingDoors.Length == 0) _rotatingDoors.Clear();
+        else for (int i = 0; i < _rotatingDoors.Count; i++) _rotatingDoors[i].Restore(d.RotatingDoors[i]);
+        _life!.Restore(d.Life);
+        _extraLife.Restore(d.ExtraLife);
+    }
+
+    /// <summary>
+    /// Restores a save state. A state that does not fit this session (malformed or from another stage) throws
+    /// <see cref="InvalidDataException"/>; during gameplay the session is left as it was before the call.
+    /// </summary>
     public void RestoreSaveState(SessionSaveState state)
+    {
+        // Outside gameplay there is nothing to keep: a failed restore there leaves the session for the caller to discard.
+        var before = Player != null && _items != null && _life != null ? CaptureSaveState() : null;
+        try { ApplySaveState(state); }
+        catch (Exception error) when (error is InvalidDataException or IndexOutOfRangeException or ArgumentException or InvalidOperationException)
+        {
+            if (before != null) ApplySaveState(before);
+            throw error as InvalidDataException ?? new InvalidDataException("The save state does not fit this game.", error);
+        }
+    }
+
+    private void ApplySaveState(SessionSaveState state)
     {
         if (state.SourceSha1 != SourceSha1)
             throw new InvalidDataException("Save state belongs to a different cartridge or disk.");
@@ -699,6 +791,7 @@ public sealed class RoomViewerSession
         Player = CreatePlayer(state.PlayerX, state.PlayerY);
         Player.RestorePose(state.PlayerX, state.PlayerY, state.PlayerFraction, state.PlayerStatus, state.PlayerFacing, state.PlayerFrame);
         GameComplete = false;
+        if (state.Detail != null) RestoreDetail(state.Detail);
         _sounds.Clear();
         _sounds.Enqueue(11);
     }
@@ -708,7 +801,10 @@ public sealed class RoomViewerSession
         _sounds.Clear(); _sounds.Enqueue(11); _stageClearSoundPlayed=_completedPyramids.Contains(Pyramid);
         _worldMap=null; _doorTransit=null; _activeExit=null; _exits.Clear();
         _knives.Clear();
-        var beforeKnives = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid]).Compose();
+        // Read-only here; cached because restoring a save (and the autoplay search) rebuilds items often.
+        var stage = _inventory.Stages[Pyramid];
+        if (!_beforeKnives.TryGetValue(stage, out var beforeKnives))
+            _beforeKnives[stage] = beforeKnives = NativeRoomAssembler.Assemble(stage).Compose();
         _items = new ItemCollection(_inventory.Stages[Pyramid].Objects, _assembly.Compose(), beforeKnives, _pickupRules);
         _items.SoundRequested += _sounds.Enqueue;
         if(_completedPyramids.Contains(Pyramid)) { _items.SeedCompletedGems(); _items.RemoveRotatingDoors(); }

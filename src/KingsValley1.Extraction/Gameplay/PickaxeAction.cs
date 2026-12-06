@@ -30,6 +30,12 @@ public sealed class PickaxeAction(int[][] map, PickaxeProfile profile)
     public int Version { get; private set; }
     private readonly Dictionary<(int X,int Y),byte> _visualTiles=[];
     public IReadOnlyDictionary<(int X,int Y),byte> VisualTiles => _visualTiles;
+    public PickaxeSnapshot Capture() => new(X,Y,HoleX,HoleY,Remaining,Wait,Frame,Complete,Version,VisualTileCodec.Encode(_visualTiles));
+    public void Restore(PickaxeSnapshot s)
+    {
+        X=s.X; Y=s.Y; HoleX=s.HoleX; HoleY=s.HoleY; Remaining=s.Remaining; Wait=s.Wait; Frame=s.Frame; Complete=s.Complete;
+        Version=s.Version; VisualTileCodec.Decode(s.VisualTiles,_visualTiles);
+    }
     private int Tile(int x,int y) => x<0 || x>=768 || y<0 || y>=192 ? 0x12 : map[y/8][x/8];
     private bool Solid(int x,int y) => (Tile(x,y)&0xF0) is 0x10 or 0x50;
     private bool SideBlocked(int x,int y,int facing)

@@ -41,6 +41,19 @@ public sealed class PlayerMotion
     {
         X=x; Y=y; Fraction=fraction; Status=status; Facing=facing; Frame=frame;
     }
+    public PlayerSnapshot Capture() => new(_doorPush, _blockingTile, _previous, _control, _jumpIndex, _movement, _tick,
+        _actionWait, _descending, _verticalJump, StairDirection, KnifeReleased, ToolConsumed, X, Y, Fraction, Facing, Status,
+        Frame, Digging?.Capture(), Throwing?.Capture());
+    public void Restore(PlayerSnapshot s)
+    {
+        _doorPush = s.DoorPush; _blockingTile = s.BlockingTile; _previous = s.Previous; _control = s.Control;
+        _jumpIndex = s.JumpIndex; _movement = s.Movement; _tick = s.Tick; _actionWait = s.ActionWait;
+        _descending = s.Descending; _verticalJump = s.VerticalJump; StairDirection = s.StairDirection;
+        KnifeReleased = s.KnifeReleased; ToolConsumed = s.ToolConsumed;
+        X = s.X; Y = s.Y; Fraction = s.Fraction; Facing = s.Facing; Status = s.Status; Frame = s.Frame;
+        if (s.Digging != null) Digging?.Restore(s.Digging);
+        if (s.Throwing != null) Throwing?.Restore(s.Throwing);
+    }
     private int Tile(int x, int y) => y < 0 || y >= 192 || x < 0 || x >= 768 ? 0x12 : _map[y/8][x/8];
     private bool Solid(int x, int y, bool falling = false)
     {

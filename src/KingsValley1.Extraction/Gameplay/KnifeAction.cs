@@ -23,6 +23,8 @@ public sealed class KnifeThrowAction(int[][] map,KnifeProfile profile)
     public bool Released { get; private set; }
     public bool Complete { get; private set; }
     public bool FailedLaunch { get; private set; }
+    public KnifeThrowSnapshot Capture() => new(Wait,Frame,Released,Complete,FailedLaunch);
+    public void Restore(KnifeThrowSnapshot s) { Wait=s.Wait; Frame=s.Frame; Released=s.Released; Complete=s.Complete; FailedLaunch=s.FailedLaunch; }
     private int Tile(int x,int y) => x<0 || x>=768 || y<0 || y>=192 ? 0x14 : map[y/8][x/8];
     public bool TryStart(int x,int y,int facing,bool exitOpening=false)
     {
@@ -71,6 +73,18 @@ public sealed class KnifeFlight
     {
         _map=map; _profile=profile; _launchX=x; _launchY=y; _launchFraction=fraction; Facing=facing;
         if(failedLaunch) { Status=7; X=x+4; Y=(y-8)&255; }
+    }
+    public KnifeFlightSnapshot Capture() => new(_launchX,_launchY,_launchFraction,Status,Facing,X,Y,Fraction,Counter,Backing,
+        BackingRight,SpriteVisible,SpriteX,SpriteY,SpritePattern,Version,VisualTileCodec.Encode(_visualTiles));
+    public static KnifeFlight FromSnapshot(int[][] map,KnifeProfile profile,KnifeFlightSnapshot s)
+    {
+        var flight=new KnifeFlight(map,profile,s.LaunchX,s.LaunchY,s.LaunchFraction,s.Facing)
+        {
+            Status=s.Status, X=s.X, Y=s.Y, Fraction=s.Fraction, Counter=s.Counter, Backing=s.Backing, BackingRight=s.BackingRight,
+            SpriteVisible=s.SpriteVisible, SpriteX=s.SpriteX, SpriteY=s.SpriteY, SpritePattern=s.SpritePattern, Version=s.Version
+        };
+        VisualTileCodec.Decode(s.VisualTiles,flight._visualTiles);
+        return flight;
     }
     private int Tile(int x,int y) => x<0 || x>=768 || y<0 || y>=192 ? 0x14 : _map[y/8][x/8];
     private static bool Obstacle(int tile) => (tile&0xF0) is 0x10 or 0x30 or 0x40 or 0x80;

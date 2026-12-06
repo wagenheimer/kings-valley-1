@@ -8,6 +8,8 @@ public sealed class RotatingDoorAction(NativeObject source,byte[] patterns)
  private int _direction=(source.RawBytes[2]&1)==0?8:4,_frame;
  public bool Active {get;private set;}
  public Dictionary<(int X,int Y),byte> VisualTiles {get;}=[];
+ public RotatingDoorSnapshot Capture()=>new(_direction,_frame,Active,VisualTileCodec.Encode(VisualTiles));
+ public void Restore(RotatingDoorSnapshot s){_direction=s.Direction;_frame=s.Frame;Active=s.Active;VisualTileCodec.Decode(s.VisualTiles,VisualTiles);}
  public bool Request(int x,int y,int facing)
  {
   if(Active || x!=source.Position.Room*256+source.Position.X+((facing&1)!=0?8:-8) || y!=source.Position.Y+(source.RawBytes[0]&6)*4)return false;

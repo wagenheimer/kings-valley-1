@@ -16,5 +16,7 @@ public sealed class ExtraLifeRules(int initialScore=0, byte nativeCounter=0)
         return true;
     }
     public void RestoreScore(int score) => _score=score;
+    public ExtraLifeSnapshot Capture() => new(_score,NativeCounter);
+    public void Restore(ExtraLifeSnapshot s) { _score=s.Score; NativeCounter=s.NativeCounter; }
     public void Reset() { _score=0; NativeCounter=0; }
 }

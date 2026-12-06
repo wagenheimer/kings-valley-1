@@ -85,6 +85,26 @@ public sealed class ItemCollection
             Array.Copy(map[y], Map[y], Math.Min(Map[y].Length, map[y].Length));
         Version++;
     }
+    public ItemsSnapshot CaptureDetail() => new(
+        _knifeBacking.OrderBy(k => k.Key).Select(k => new[] { k.Key, k.Value }).ToArray(),
+        _pending.Order().ToArray(), HeldKnifeIndex, Version,
+        Enumerable.Range(0, _objects.Length).Where(i => _objects[i].Kind == "knife")
+            .Select(i => new[] { i, _objects[i].Position.Y, _objects[i].Position.X, _objects[i].Position.Room }).ToArray());
+    /// <summary>Applies the detail on top of <see cref="RestoreState"/>; call that first.</summary>
+    public void RestoreDetail(ItemsSnapshot s)
+    {
+        _knifeBacking.Clear();
+        foreach (var pair in s.KnifeBacking) _knifeBacking[pair[0]] = pair[1];
+        _pending.Clear();
+        foreach (int index in s.Pending) _pending.Add(index);
+        foreach (var knife in s.KnifePositions)
+        {
+            int index = knife[0];
+            if (index < 0 || index >= _objects.Length || _objects[index].Kind != "knife") throw new InvalidDataException("Save state knife identity does not match the stage.");
+            _objects[index] = _objects[index] with { Position = new NativePosition(knife[1], knife[2], knife[3]) };
+        }
+        HeldKnifeIndex = s.HeldKnifeIndex; Version = s.Version;
+    }
     public void SeedCompletedGems()
     {
         for(int i=0;i<_objects.Length;i++) if(_objects[i].Kind=="gem" && !_removed.Contains(i)) _pending.Add(i);

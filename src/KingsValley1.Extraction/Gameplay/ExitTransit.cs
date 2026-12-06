@@ -12,6 +12,9 @@ public sealed class ExitTransit(ExitDoor door,int x,int y,int fraction,bool inco
     public bool Walking=>phase==0;
     public bool Incoming=>incoming;
     public int? TimerReset {get;private set;}
+    public ExitTransitSnapshot Capture()=>new(X,Y,Fraction,Frame,Visible,phase,wait,incoming);
+    public static ExitTransit FromSnapshot(ExitDoor door,ExitTransitSnapshot s)=>
+        new(door,s.X,s.Y,s.Fraction,s.Incoming) { Frame=s.Frame, Visible=s.Visible, phase=s.Phase, wait=s.Wait };
     public TransitAction Step(int tick,bool closed)
     {
         TimerReset=null;

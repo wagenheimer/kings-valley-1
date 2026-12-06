@@ -42,6 +42,13 @@ public sealed class MummyActor
         if(type<0 || type>=5 || map.Length!=24 || map.Any(row=>row.Length!=96)) throw new InvalidDataException("Invalid mummy state or native map.");
         _map=map; _profile=profile; _spawnX=X=x; _spawnY=Y=y; Type=type; Status=status; Timer=timer; Control=control; Frame=frame; Fraction=fraction; Visible=status!=4; _spriteY=Y-(Frame&1);
     }
+    public MummySnapshot Capture()=>new(_jumpIndex,_movement,_spriteY,_descending,X,Y,Fraction,Status,Timer,Control,Facing,Frame,Stress,RelativeHeight,StairDirection,Visible);
+    public void Restore(MummySnapshot s)
+    {
+        _jumpIndex=s.JumpIndex; _movement=s.Movement; _spriteY=s.SpriteY; _descending=s.Descending; X=s.X; Y=s.Y; Fraction=s.Fraction;
+        Status=s.Status; Timer=s.Timer; Control=s.Control; Facing=s.Facing; Frame=s.Frame; Stress=s.Stress;
+        RelativeHeight=s.RelativeHeight; StairDirection=s.StairDirection; Visible=s.Visible;
+    }
     private int Tile(int x,int y)=>x<0 || x>=768 || y<0 || y>=192?0x14:_map[y/8][x/8];
     private int Cell(int index)=>index<0 || index>=24*96?0x14:_map[index/96][index%96];
     private bool Solid(int x,int y,bool falling=false)=>(Tile(x,y)&240)==16 || (!falling && (Tile(x,y)&240)==80);

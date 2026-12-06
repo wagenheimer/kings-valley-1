@@ -8,6 +8,8 @@ public sealed class TrapWallAction(NativeObject source)
  public int Y {get;private set;}=source.Position.Y;
  public bool ResetTimer {get;private set;}
  public bool KilledPlayer {get;private set;}
+ public TrapWallSnapshot Capture()=>new(State,Y);
+ public void Restore(TrapWallSnapshot s){State=s.State;Y=s.Y;ResetTimer=false;KilledPlayer=false;}
  private int Column=>source.Position.Room*32+source.Position.X/8;
  public bool Step(int tick,int[][] map,int playerX,int playerY,int playerStatus)
  {

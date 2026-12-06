@@ -34,6 +34,8 @@ public sealed class ExitDoor(NativeDoor door,ExitDoorProfile profile,bool comple
     public int? Sound { get; private set; }
     public bool Closed=>Status>>4 is 6 or 7;
     private bool entering;
+    public ExitDoorSnapshot Capture()=>new(Status,Frame,Entered,entering);
+    public void Restore(ExitDoorSnapshot s) { Status=s.Status; Frame=s.Frame; Entered=s.Entered; entering=s.Entering; TimerReset=null; Sound=null; }
     public void StartEntry() { entering=true; Status=0x50; Frame=2; }
     public void FinishEntry(bool keepDoor)
     {
