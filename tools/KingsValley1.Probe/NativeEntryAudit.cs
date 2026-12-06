@@ -18,6 +18,15 @@ internal static class NativeEntryAudit
 
     public static int Run(byte[] image, string output)
     {
+        // Once with the death of a mummy contact, once with the player's own F2 key (native suicide check).
+        int contact = Run(image, output, suicide: false);
+        int suicide = Run(image, Path.Combine(output, "F2"), suicide: true);
+        return contact | suicide;
+    }
+
+    private static int Run(byte[] image, string output, bool suicide)
+    {
+        Directory.CreateDirectory(output);
         var native = new MiniMsx(image) { CapturePsg = false, CaptureScc = false };
         native.Boot(200_000);
         bool ready = false;
@@ -30,11 +39,24 @@ internal static class NativeEntryAudit
         native.ReleaseAllKeys();
         if (!ready) { Console.Error.WriteLine("The native first-stage gate was not reached."); return 1; }
         int gateX = native.Memory(0xE139), gateY = native.Memory(0xE137), gateRoom = native.Memory(0xE13A);
-        // What the contact routine does (see NativeDeathAudit): death state, silence, then the death music.
-        bool revised = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(image)) != "BBBB29B2B4E627E874107FAED8445843380B0414";
-        native.Write(0xE000, 6); native.Write(0xE001, 0); native.Write(0xE053, 0);
-        for (int address = 0xE010; address < 0xE03A; address++) native.Write((ushort)address, 0);
-        native.CallRoutine(revised ? (ushort)0x7AA9 : (ushort)0x7A9E, a: 29, maxInstructions: 100_000);
+        bool nativeSuicide = false;
+        if (suicide)
+        {
+            // F2 is row 6, bit 6 of the keyboard matrix; tickGame reads it at the end of the play call.
+            byte before = native.Memory(0xE003);
+            native.PressKey(6, 6, true);
+            for (int frame = 0; frame < 8 && native.Memory(0xE003) == before; frame++) native.Frame(200_000);
+            native.ReleaseAllKeys();
+            nativeSuicide = native.Memory(0xE053) == 0 && native.Memory(0xE003) == ((before + 1) & 255);
+        }
+        else
+        {
+            // What the contact routine does (see NativeDeathAudit): death state, silence, then the death music.
+            bool revised = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(image)) != "BBBB29B2B4E627E874107FAED8445843380B0414";
+            native.Write(0xE000, 6); native.Write(0xE001, 0); native.Write(0xE053, 0);
+            for (int address = 0xE010; address < 0xE03A; address++) native.Write((ushort)address, 0);
+            native.CallRoutine(revised ? (ushort)0x7AA9 : (ushort)0x7A9E, a: 29, maxInstructions: 100_000);
+        }
         // Run until the wipe ends: InitStage sets substatus 1 after redrawing the pyramid.
         var nativeCalls = new List<(int State, int Sub, int X, int Y, int Room, int Timer)>();
         int guard = 0;
@@ -62,8 +84,17 @@ internal static class NativeEntryAudit
         while (session.DoorTransitionActive && transit++ < 2000) session.StepPlayer(0);
         var p0 = session.Player!;
         bool startPose = (p0.X & 255) == gateX && p0.Y == gateY && p0.X / 256 == gateRoom;
-        var life = (PlayerLifeCycle)typeof(RoomViewerSession).GetField("_life", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(session)!;
-        life.TryDie();
+        bool managedSuicide = false;
+        if (suicide)
+        {
+            session.StepPlayer(RoomViewerSession.SuicideKey);
+            managedSuicide = session.LifeState != PlayerLifeState.Alive && session.DrainSounds().Contains(29);
+        }
+        else
+        {
+            var life = (PlayerLifeCycle)typeof(RoomViewerSession).GetField("_life", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(session)!;
+            life.TryDie();
+        }
         int restartGuard = 0;
         while (restartGuard++ < 2000)
         {
@@ -91,16 +122,17 @@ internal static class NativeEntryAudit
             if (((n.Timer - nativeBase) & 255) != ((session.WorldTick - managedBase) & 255))
                 differences.Add($"call {call}: timer +{(n.Timer - nativeBase) & 255} vs +{(session.WorldTick - managedBase) & 255}");
         }
+        if (suicide && (!nativeSuicide || !managedSuicide)) differences.Add($"F2 did not end the life in one call: native {nativeSuicide}, managed {managedSuicide}");
         bool passed = startPose && differences.Count == 0 && managedEntryCalls == nativeEntryCalls;
         File.WriteAllText(Path.Combine(output, "entry-audit.json"), JsonSerializer.Serialize(new
         {
-            Passed = passed, session.SourceSha1, StartPoseMatches = startPose, NativeEntryCalls = nativeEntryCalls,
+            Passed = passed, Death = suicide ? "F2" : "contact", session.SourceSha1, StartPoseMatches = startPose, NativeEntryCalls = nativeEntryCalls,
             ManagedEntryCalls = managedEntryCalls, ComparedCalls = nativeCalls.Count,
             NativeSubstates = nativeCalls.Select(c => c.State * 10 + c.Sub).Where((s, i) => i == 0 || s != nativeCalls[i - 1].State * 10 + nativeCalls[i - 1].Sub).ToArray(),
             Differences = differences.Take(20).ToArray(), Trace = trace, DifferenceCount = differences.Count,
             Evidence = "Native death, wipe and StartGame entry inside MiniMsx (each logic call finished within its frame); one managed step per native logic call from the end of the wipe."
         }, new JsonSerializerOptions { WriteIndented = true }));
-        Console.WriteLine($"Native retry entry: {nativeEntryCalls} calls native, {managedEntryCalls} managed, {differences.Count} differences.");
+        Console.WriteLine($"Native retry entry after {(suicide ? "F2" : "contact")}: {nativeEntryCalls} calls native, {managedEntryCalls} managed, {differences.Count} differences.");
         return passed ? 0 : 1;
     }
 }

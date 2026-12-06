@@ -3,7 +3,7 @@ using System.Text.Json;
 using Wagenheimer.MsxAudio.Extraction;
 using Wagenheimer.MsxGraphics.Video;
 
-if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms" or "--trace-movement" or "--audit-motion" or "--audit-items" or "--trace-tools" or "--audit-pickaxe" or "--audit-knives" or "--audit-mummies" or "--audit-death" or "--audit-animation" or "--audit-extra-life" or "--audit-exits" or "--audit-rotation" or "--audit-demo" or "--audit-scroll" or "--audit-entry" or "--walkthrough-exits" or "--audit-expanded" or "--audit-expanded-traps" or "--audit-expanded-death")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms|--trace-movement|--audit-motion|--audit-items|--trace-tools|--audit-pickaxe|--audit-knives|--audit-mummies|--audit-death|--audit-animation|--audit-extra-life|--audit-exits|--audit-rotation|--audit-demo|--audit-scroll|--audit-entry|--walkthrough-exits]"); return 2; }
+if (args.Length != 2 && !(args.Length == 3 && args[2] is "--audit-stages" or "--audit-rooms" or "--trace-movement" or "--audit-motion" or "--audit-items" or "--trace-tools" or "--audit-pickaxe" or "--audit-knives" or "--audit-mummies" or "--audit-death" or "--audit-animation" or "--audit-extra-life" or "--audit-exits" or "--audit-rotation" or "--audit-demo" or "--audit-scroll" or "--audit-entry" or "--audit-traps" or "--walkthrough-exits" or "--audit-expanded" or "--audit-expanded-traps" or "--audit-expanded-death")) { Console.Error.WriteLine("Usage: KingsValley1.Probe <raw-rom> <new-output-directory> [--audit-stages|--audit-rooms|--trace-movement|--audit-motion|--audit-items|--trace-tools|--audit-pickaxe|--audit-knives|--audit-mummies|--audit-death|--audit-animation|--audit-extra-life|--audit-exits|--audit-rotation|--audit-demo|--audit-scroll|--audit-entry|--audit-traps|--walkthrough-exits]"); return 2; }
 byte[] image = File.ReadAllBytes(args[0]);
 string hash = Convert.ToHexString(SHA1.HashData(image)).ToLowerInvariant();
 string[] allowed = ["dda0d1bf4da8b159d08add8b7f4dc75da3e6e242", "bbbb29b2b4e627e874107faed8445843380b0414", "43dc3911b9a336bb7b17bdbe6e48464e01f2c425", "a4383f789482a9e868a9f136aa722129673c2a81"];
@@ -20,6 +20,7 @@ if (args.Length == 3) return args[2] switch
     "--audit-demo" => NativeDemoAudit.Run(image, output),
     "--audit-scroll" => NativeScrollAudit.Run(image, output),
     "--audit-entry" => NativeEntryAudit.Run(image, output),
+    "--audit-traps" => NativeTrapAudit.Run(image, output),
     "--trace-movement" => NativeMovementTrace.Run(image, output),
     "--audit-motion" => NativeMotionAudit.Run(image, output),
     "--audit-items" => NativeItemAudit.Run(image, output),

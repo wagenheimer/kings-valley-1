@@ -65,11 +65,12 @@ Everything below was compared against the cartridge's own routines, not against 
 | Pickaxe | Strike animation, collision-map removal, lateral digging and tool consumption. | 832 scenarios / 24,768 updates ([pickaxe](docs/PICKAXE_ACTION.md)) |
 | Knife | Native flight, bounce and fall tiles, recovery at the landing position, mummy hits. | 1,824 scenarios / 37,302 updates ([knife](docs/KNIFE_ACTION.md)) |
 | Mummies | All five native types: thinking, chasing, jumps, falls, stairs, appearance and disappearance. | 342,000 AI updates ([mummies](docs/MUMMY_GAMEPLAY.md)) |
-| Death and retries | Freeze, native delay and column wipe, score kept, reserve lost, native Game Over. | 12,600 contact cases ([death](docs/PLAYER_DEATH.md)) |
+| Death and retries | Mummy contact, trap walls and the F2 key; freeze, native delay and column wipe, score kept, reserve lost, the native entry replayed through the door, native Game Over. | 12,600 contact cases, plus the retry entry after contact and after F2 compared call by call on four revisions ([death](docs/PLAYER_DEATH.md)) |
 | Exits | Closed exit, lever jump, opening animation, completion bonus and linked-pyramid travel. | [Exit progression](docs/EXIT_PROGRESSION.md) |
 | Ending | The cartridge's native ending after the GOAL map: night scene, Vick's high jump, CONGRATULATIONS / SPECIAL BONUS (+10,000 and a life), then a second, harder loop from pyramid 1. | 420 native calls recorded from each of four revisions ([ending](docs/ENDING.md)) |
 | Title demo | An idle cartridge title plays the original demo: pyramid 5 through the right door, the recorded controls, no score, back to the title when Vick dies or a key is pressed. | 1,995 gameplay calls matched with 0 differences on four revisions ([title demo](docs/ATTRACT_DEMO.md)) |
 | Room scrolling | Leaving a room on the cartridge scrolls the screen like the original: sprites hidden, eight views four columns apart at three frames each, then Vick at X 04 of the next room (or F0 of the previous one). | 49 injected edge cases in all seven two-room pyramids, every call compared with native VRAM, on four revisions ([room scrolling](docs/ROOM_SCROLL.md)) |
+| Trap walls | Falling walls in seven cartridge pyramids, with the first program's and the corrected program's own rules; a grounded Vick under one is crushed. | 39 cases (31,200 updates) per revision on four revisions, plus 90 disk cases ([trap walls](docs/TRAP_WALLS.md)) |
 | Rotating doors | Sixteen-step push, one-way turn and native animation on the cartridge and the disk. | 80 cartridge cases across four revisions + 172 disk cases ([rotating doors](docs/ROTATING_DOORS.md)) |
 | Expanded disk | 95 room backgrounds, player updates, rotating doors and falling walls. | 68,400 player updates + 72,000 fall updates ([expanded disk](docs/EXPANDED_DISK.md)) |
 
@@ -152,7 +153,7 @@ during viewing.
 | Context | Keys |
 | --- | --- |
 | Viewer | Left/Right change room, Page Up/Down change pyramid, **G** hides the next item, **R** restores items, **A** toggles the first-room actor snapshot, **F1** opens the edition guide, **Escape** closes the guide or exits |
-| Player lab (**P** in the viewer, or `--player-lab`) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **R** restarts |
+| Player lab (**P** in the viewer, or `--player-lab`) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **F2** gives up the life (as the original), **R** restarts |
 | Level editor (**LEVEL EDITOR** in the menu, or `--editor`) | **1–5** paint/erase/place/select/fill, left button uses the tool, right button erases, **Ctrl+C/V** copy/paste areas, **Ctrl+Z/Y** undo/redo, **Ctrl+S** save, **Ctrl+O** level browser, **F5** test-play, **F6** test from the cursor, **Z** whole level, **M** level map, **H** reachability hints, gamepad supported, **F1** all keys. Unsaved work is kept in a recovery copy. **CUSTOM LEVELS** in the menu plays saved levels. Phases 1–3 of the [level editor design](docs/LEVEL_EDITOR.md) |
 
 The player lab is the measured gameplay slice: native sprite poses, fractional motion, jump data from the
@@ -193,7 +194,8 @@ build.
 | [ROOM_ASSEMBLY.md](docs/ROOM_ASSEMBLY.md) | Room layers and pixel comparison |
 | [STAGE_EXTRACTION.md](docs/STAGE_EXTRACTION.md) | Pyramid structure export |
 | [PLAYER_MOTION.md](docs/PLAYER_MOTION.md) / [STAIR_MOTION.md](docs/STAIR_MOTION.md) | Movement and stair evidence |
-| [PLAYER_DEATH.md](docs/PLAYER_DEATH.md) | Death, reserves and Game Over |
+| [PLAYER_DEATH.md](docs/PLAYER_DEATH.md) | Death (mummies, trap walls, F2), the retry entry, reserves and Game Over |
+| [ROOM_SCROLL.md](docs/ROOM_SCROLL.md) / [TRAP_WALLS.md](docs/TRAP_WALLS.md) | Cartridge room scrolling and falling walls |
 | [AI_AND_CODE_INSIGHTS.md](docs/AI_AND_CODE_INSIGHTS.md) | Measured curiosities of the original code |
 | [PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Roadmap and remaining work |
 | [LEVEL_EDITOR.md](docs/LEVEL_EDITOR.md) | Level editor design, `.kv1level` format and phased plan |

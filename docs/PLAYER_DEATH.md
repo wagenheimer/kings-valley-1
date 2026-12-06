@@ -2,6 +2,10 @@
 
 The original-cartridge player lab now detects mummy contact, freezes gameplay after death, runs the measured death delay and native column wipe, rebuilds the attempt with one fewer reserve, and displays the native Game Over message after the final attempt. R starts a fresh run.
 
+## Ways to die
+
+The cartridge has three: mummy contact (below), a falling trap wall ([trap walls](TRAP_WALLS.md)) and the F2 key. `tickGame` reads F2 last, after every other check, and only when the player is in control (never in the demo, on the entry stairs or during a scroll). Held F2 clears `flagVivo`, raises `flagMuerte` and starts the death music `1Dh`, which then runs the same death and retry as a contact. The desktop maps F2 to `RoomViewerSession.SuicideKey`.
+
 ## Native contact rules
 
 The native player/mummy area table is read at 5CF6 (5CD2 in the earlier profile): offsets 5/8 and widths 10/16. In player-minus-mummy coordinates, accepted X deltas are -5 through +4 and Y deltas are -8 through +7. Rooms must match and mummy states 0, 1, 2, 3 or 7 must be active.

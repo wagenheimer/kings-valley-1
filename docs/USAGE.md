@@ -149,7 +149,7 @@ The capture directory must contain a successful `room-audit.json` whose source i
 | Context | Keys |
 | --- | --- |
 | Viewer | Left/Right change room, Page Up/Down change pyramid, **G** hides the next item, **R** restores items, **A** toggles the first-room actor snapshot, **F1** opens the edition guide, **Escape** closes the guide or exits |
-| Player lab (**P** in the viewer) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **R** restarts |
+| Player lab (**P** in the viewer) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **F2** gives up the life (as the original), **R** restarts |
 | System menu (**Escape**) | Save/load slots, graphics, audio, window and edition options |
 
 ## 7. Audio

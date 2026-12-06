@@ -142,6 +142,10 @@ public sealed class RoomViewerSession
     private int _worldTick=-1, _playerJumpControl;
     public int WorldTick=>_worldTick;
     public string SourceSha1 => _inventory.SourceSha1;
+    /// <summary>The disk, the first cartridge program (revision bbbb) or the corrected one each have their own MurosTrampa.</summary>
+    private TrapWallRules TrapRules => IsExpanded ? TrapWallRules.ExpandedDisk
+        : string.Equals(_originalInventory.SourceSha1, "bbbb29b2b4e627e874107faed8445843380b0414", StringComparison.OrdinalIgnoreCase) ? TrapWallRules.CartridgeFirst
+        : TrapWallRules.CartridgeRevised;
     public IReadOnlyList<MummyActor> Mummies=>_mummies;
     public IEnumerable<(int Pattern,int Color)> MummyPoses=>_mummy.Types.Select(t=>(int)(t&15)).Distinct().SelectMany(color=>_mummy.Frames.SelectMany(pattern=>new[] { ((int)pattern,color),((pattern+96)&255,color) })).Distinct();
     private readonly List<(int ObjectIndex, KnifeFlight Flight)> _knives = [];
@@ -493,6 +497,8 @@ public sealed class RoomViewerSession
         Player = CreatePlayer(_attemptX, _attemptY);
     }
     public void EndPlayerLab() { _scroll=null; _worldMap=null; _ending=null; Loop=0; _demo=null; DemoFinished=false; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    /// <summary>Input bit for the F2 key, which the original reads at the end of each play call to lose a life.</summary>
+    public const int SuicideKey = 0x40;
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -537,7 +543,7 @@ public sealed class RoomViewerSession
         { _stageClearSoundPlayed=true; _sounds.Enqueue(20); _items.RemoveRotatingDoors(); _rotatingDoors.Clear(); }
         int previousStatus=Player.Status;
         Player.Step(input & 0x1F, _items.Held, _worldTick);
-        if(previousStatus==0 && Player.Status==1) _playerJumpControl=input;
+        if(previousStatus==0 && Player.Status==1) _playerJumpControl=input & 0x1F;
         else if(Player.Status==3) _playerJumpControl=Player.StairDirection;
         if (Player.KnifeReleased)
         {
@@ -590,6 +596,8 @@ public sealed class RoomViewerSession
                     break;
                 }
             }
+        // Native tickGame ends by reading F2: the player (never the demo) gives up the life with the death music.
+        if(!died && _demo==null && (input & SuicideKey)!=0 && _life.TryDie()) { died=true; _sounds.Enqueue(29); }
         int room=Player.X/256;
         if(room>=0 && room<RoomCount && Room!=room) { Room=room; exitsChanged=true; }
         HighScore = Math.Max(HighScore, _items.Score);
@@ -886,7 +894,9 @@ public sealed class RoomViewerSession
 
     private void RestoreDetail(SessionDetailSnapshot d)
     {
-        if (d.Mummies.Length != _mummies.Count || d.Exits.Length != _exits.Count || d.TrapWalls.Length != _trapWalls.Count
+        if (d.Mummies.Length != _mummies.Count || d.Exits.Length != _exits.Count
+            // Cartridge saves made before its trap walls ran hold none: the walls then start untouched.
+            || (d.TrapWalls.Length != _trapWalls.Count && (IsExpanded || d.TrapWalls.Length != 0))
             || (d.RotatingDoors.Length != 0 && d.RotatingDoors.Length != _rotatingDoors.Count))
             throw new InvalidDataException("Save state actors do not match this stage.");
         _playerJumpControl = d.PlayerJumpControl;
@@ -913,7 +923,7 @@ public sealed class RoomViewerSession
                 _mapPresentation?.GoalMusicGateCall ?? 0, _customLevel ? 1 : null);
             _worldMap.Restore(map);
         }
-        for (int i = 0; i < _trapWalls.Count; i++) _trapWalls[i].Restore(d.TrapWalls[i]);
+        for (int i = 0; i < d.TrapWalls.Length; i++) _trapWalls[i].Restore(d.TrapWalls[i]);
         if (d.RotatingDoors.Length == 0) _rotatingDoors.Clear();
         else for (int i = 0; i < _rotatingDoors.Count; i++) _rotatingDoors[i].Restore(d.RotatingDoors[i]);
         _life!.Restore(d.Life);
@@ -995,7 +1005,7 @@ public sealed class RoomViewerSession
         }
         _rotatingDoors.Clear();
         _trapWalls.Clear();
-        if(IsExpanded)foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="trapWall"))_trapWalls.Add(new(obj));
+        foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="trapWall"))_trapWalls.Add(new(obj,TrapRules));
         if(!_completedPyramids.Contains(Pyramid))foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="rotatingDoor"))_rotatingDoors.Add(new(obj,_rotatingDoorProfile));
         _worldTick=-1; _animationTick=0; _playerJumpControl=0; _mummies.Clear();
         foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="mummy"))

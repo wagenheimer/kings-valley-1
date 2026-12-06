@@ -925,6 +925,7 @@ internal sealed partial class RoomViewerGame : Game
             if (_session.IsExpanded && Pressed(Keys.PageUp)) { _session.StartPlayerLab((_session.Pyramid + _session.PyramidCount - 1) % _session.PyramidCount); dirty = true; }
             int input = (keys.IsKeyDown(Keys.Up) ? 1 : keys.IsKeyDown(Keys.Down) ? 2 : 0) | (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
             if (input == 0 && pad.IsConnected) input = PadGameInput(pad);
+            if (keys.IsKeyDown(Keys.F2)) input |= RoomViewerSession.SuicideKey;
             if (_motionSmoke) input = _itemSmoke != null
                 ? (_itemSmoke is "dig" or "throw" && _frame == 100 ? 24 : _frame >= 60 && _session.Player!.X > _session.ItemSmokeTargetX ? 4 : 0)
                 : _stairSmoke
