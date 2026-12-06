@@ -22,6 +22,6 @@ The actual MonoGame diagnostic `--exit-smoke` completes Pyramid 01 and arrives i
 
 ## Remaining presentation work
 
-The native map/pergament travel sequence and ending screens remain unfinished; destination loading currently switches directly into the measured entry animation. The first lab start and death retry still use their verified post-entry poses. Rotating-door interaction and trap-wall behavior remain separate gameplay milestones. Full 15-pyramid manual playthroughs are still required.
+The native map/pergament travel sequence and ending screens remain unfinished; destination loading currently switches directly into the measured entry animation. The first lab start and death retry still use their verified post-entry poses. Rotating doors are implemented ([rotating doors](ROTATING_DOORS.md)); cartridge trap walls remain a separate milestone. Full 15-pyramid manual playthroughs are still required.
 
 No original artwork or audio is added to source control or the distribution. Frames and sprite patterns are read from the player's cartridge and validated extraction.

@@ -1275,6 +1275,7 @@ internal sealed partial class RoomViewerGame : Game
             _sceneTarget?.Dispose();
             _uiTarget?.Dispose();
             _shotTarget?.Dispose();
+            FrameCapture.Release();
             for (int i = 0; i < _saveThumbnails.Length; i++) { _saveThumbnails[i]?.Dispose(); _saveThumbnails[i] = null; }
             if (_evidence == null) _session?.EndPlayerLab();
         }

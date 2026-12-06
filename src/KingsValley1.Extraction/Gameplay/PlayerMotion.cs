@@ -171,7 +171,8 @@ public sealed class PlayerMotion
                 X = fixedX >> 8; Fraction = fixedX & 255;
             }
             else if(_allowRotatingDoors && (_blockingTile&0xF0)==0x50 && (_blockingTile&15) is 0 or 3 && ++_doorPush==16)
-            {Status=6;_actionWait=32;SoundRequested?.Invoke(3);RotatingDoorRequested?.Invoke(X,Y,Facing);}
+            // Native $4CED/$98CC jumps to the door activation and returns there, skipping the frame update below.
+            {Status=6;_actionWait=32;SoundRequested?.Invoke(3);RotatingDoorRequested?.Invoke(X,Y,Facing);return;}
             Frame = (_movement >> 2)&7;
             return;
         }

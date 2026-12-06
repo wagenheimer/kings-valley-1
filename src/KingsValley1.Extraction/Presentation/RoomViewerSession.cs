@@ -108,7 +108,7 @@ public sealed class RoomViewerSession
     private readonly List<RotatingDoorAction> _rotatingDoors=[];
     private readonly List<TrapWallAction> _trapWalls=[];
     public IReadOnlyList<TrapWallAction> TrapWalls=>_trapWalls;
-    private readonly byte[]? _rotationPatterns;
+    private readonly RotatingDoorProfile _rotatingDoorProfile;
     private int _worldTick=-1, _playerJumpControl;
     public int WorldTick=>_worldTick;
     public string SourceSha1 => _inventory.SourceSha1;
@@ -143,7 +143,7 @@ public sealed class RoomViewerSession
         IsExpanded=ExpandedDisk.Matches(cartridge);
         var disk=IsExpanded?new ExpandedProfiles(ExpandedDisk.Open(cartridge)):null;
         _inventory = _originalInventory = disk?.Inventory??NativeStageExtractor.Extract(cartridge);
-        if(IsExpanded)_rotationPatterns=ExpandedDisk.Open(cartridge).Program[0xB13D..0xB16D];
+        _rotatingDoorProfile=IsExpanded?RotatingDoorProfile.FromProgram(ExpandedDisk.Open(cartridge).Program):RotatingDoorProfile.FromCartridge(cartridge);
         _motion = disk?.Motion??MotionProfile.FromCartridge(cartridge);
         _pickupRules = disk?.Pickup??PickupRules.FromCartridge(cartridge);
         _pickaxe = disk?.Pickaxe??PickaxeProfile.FromCartridge(cartridge);
@@ -312,6 +312,10 @@ public sealed class RoomViewerSession
             var page=data.Page(_worldMap.BackgroundPage);
             byte[] bitmap=page.Vram.ToArray(),registers=page.Registers;
             WriteHud(bitmap,registers);
+            // Disk pages keep the native PYRAMID-nn footer drawn by $85EC at stage start (D854 + 60 * D858).
+            // The map routine $BBFC preserves that row, so it shows the pyramid just left; the capture holds 00.
+            // Cartridge maps have no footer, so the search finds nothing there.
+            PatchPyramidNumber(bitmap,registers,0,_worldMap.SourcePyramid);
             if(_worldMap.Phase==WorldMapPhase.WipeMap || (_worldMap.Complete && !_worldMap.IsGoal))
             {
                 int start=(registers[2]&15)<<10;
@@ -379,7 +383,7 @@ public sealed class RoomViewerSession
 
     private PlayerMotion CreatePlayer(int x, int y)
     {
-        var player = new PlayerMotion(_items!.Map,_motion,x,y,_pickaxe,_knife,allowRotatingDoors:IsExpanded);
+        var player = new PlayerMotion(_items!.Map,_motion,x,y,_pickaxe,_knife,allowRotatingDoors:true);
         player.SoundRequested += _sounds.Enqueue;
         player.RotatingDoorRequested+=(px,py,facing)=>{foreach(var door in _rotatingDoors)if(door.Request(px,py,facing))break;};
         return player;
@@ -817,7 +821,7 @@ public sealed class RoomViewerSession
         _rotatingDoors.Clear();
         _trapWalls.Clear();
         if(IsExpanded)foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="trapWall"))_trapWalls.Add(new(obj));
-        if(IsExpanded && !_completedPyramids.Contains(Pyramid))foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="rotatingDoor"))_rotatingDoors.Add(new(obj,_rotationPatterns!));
+        if(!_completedPyramids.Contains(Pyramid))foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="rotatingDoor"))_rotatingDoors.Add(new(obj,_rotatingDoorProfile));
         _worldTick=-1; _animationTick=0; _playerJumpControl=0; _mummies.Clear();
         foreach(var obj in _inventory.Stages[Pyramid].Objects.Where(o=>o.Kind=="mummy"))
             _mummies.Add(new MummyActor(_items.Map,_mummy,obj.Position.Room*256+obj.Position.X,obj.Position.Y,Math.Min(obj.RawBytes[2],4)));

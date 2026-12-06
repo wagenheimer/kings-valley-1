@@ -79,6 +79,14 @@ internal static class FrameCapture
         _texture.SaveAsPng(stream, width, height);
     }
 
+    /// <summary>Releases the offscreen screen and the readback texture; call when the graphics device goes away.</summary>
+    public static void Release()
+    {
+        _screen?.Dispose(); _screen = null;
+        _texture?.Dispose(); _texture = null;
+        _pixels = null;
+    }
+
     private static int ReadInt(string name, int fallback) =>
         int.TryParse(Environment.GetEnvironmentVariable(name), out int value) ? value : fallback;
 }

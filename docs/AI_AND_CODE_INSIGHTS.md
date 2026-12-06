@@ -160,7 +160,7 @@ The native disappearance of rotating doors also leaves map IDs 0 and 1 in their 
 
 ## What remains unfinished
 
-Contact with active mummies now causes death, reserve loss and a clean retry. Linked exit progression and destination entry now work, with one-time bonuses and completed-gem persistence. The first lab start and death retry still resume at verified post-entry poses. Native title presentation, smooth room scrolling, ending screens, original-cartridge rotating-door interactions and trap walls remain unfinished. Expanded rotating doors are implemented and compared separately. Score-earned extra lives follow the native 10k/30k reward counter.
+Contact with active mummies now causes death, reserve loss and a clean retry. Linked exit progression and destination entry now work, with one-time bonuses and completed-gem persistence. The first lab start and death retry still resume at verified post-entry poses. Native title presentation, smooth room scrolling, ending screens and trap walls remain unfinished. Rotating doors work on the cartridge and the disk, compared against the native routines ([rotating doors](ROTATING_DOORS.md)). Score-earned extra lives follow the native 10k/30k reward counter.
 
 The comparisons run native routines in MiniMsx. Independent openMSX/hardware verification and full campaign playthroughs remain necessary before claiming complete fidelity. ROMs, extracted content and personal saves are excluded from Git.
 

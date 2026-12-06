@@ -19,3 +19,7 @@ The four 16 KiB profiles are `dda0`, `bbbb`, `43dc` and `a438` (full identities 
 The desktop session now runs departure wipes, native map playback and arrival wipes before entering the destination. Map backgrounds and marker pixels are decoded from extracted VRAM; native sprite Y receives its one-pixel display offset. Score HUD digits remain dynamic. Extraction schema 3 requires and hashes the map capture, registers and audit, automatically upgrading older caches without replacing their immutable generations.
 
 All four cartridge managed round trips through pyramids 1 and 2 passed with two completed pyramids, score 8,500 and four reserves. The final GOAL route currently holds its last map at the native ending gate; ending artwork is not implemented. This feature applies to the original 15-pyramid cartridge campaign. The 60-level disk edition remains identified but unsupported.
+
+## Disk map footer
+
+The disk map pages carry a `PYRAMID-nn` footer on row 23. The disk prints it at stage start (`$82A0` calls `$85EC`, which prints `D854 + 60 × D858`), and the map routine `$BBFC` leaves that row alone, so during the map it shows the pyramid just left. The extracted pages hold `00`, because the extractor draws the HUD before setting `D854`. The session patches the two digits with the source pyramid when it presents a disk map page. `D858` only advances after pyramid 60, which the remake does not reach. Cartridge map captures have no footer row, so the patch finds nothing there.

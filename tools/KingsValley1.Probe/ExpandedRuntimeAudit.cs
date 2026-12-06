@@ -36,7 +36,7 @@ internal static class ExpandedRuntimeAudit
     int px=door.Position.Room*256+door.Position.X+(facing==1?8:-8),py=door.Position.Y+(door.RawBytes[0]&6)*4;
     m.Write(0xD936,(byte)facing);m.Write(0xD937,(byte)py);m.Write(0xD939,(byte)px);m.Write(0xD93A,(byte)door.Position.Room);
     m.CallRoutine(0xA926,de:(ushort)(0xCF60+door.Position.Room*32));m.CallRoutine(0xB094);
-    var rotation=new RotatingDoorAction(door,disk.Program[0xB13D..0xB16D]);bool requested=rotation.Request(px,py,facing);int failed=0;
+    var rotation=new RotatingDoorAction(door,RotatingDoorProfile.FromProgram(disk.Program));bool requested=rotation.Request(px,py,facing);int failed=0;
     for(int tick=0;tick<48;tick++)
     {
      m.Write(0xD803,(byte)tick);m.CallRoutine(0xB003);rotation.Step(tick,map);
