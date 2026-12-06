@@ -32,7 +32,11 @@ These are native update counts. Independent hardware timing, including 50/60 Hz 
 
 Wiping changes native name-table data at runtime; it does not draw a procedural background rectangle. Game Over clears the native 12-by-5 tile area and writes the authentic nine-character message at native name-table position 396B. Message bytes come from the cartridge table at 47F2, including its original font pattern IDs. Score and reserve digits also use the native font.
 
-The lab currently resumes at the selected verified post-entry spawn after the rebuild. The normal first-stage lab uses the authenticated first-room actor capture; item diagnostics have their explicit controlled starting position. Original doorway/entrance playback is not yet replayed. At Game Over, the lab waits for R rather than reproducing the original title-return/menu sequence. These are presentation-flow limits, not claims of a complete original startup loop.
+After a lost life the cartridge replays its entry, and so does the remake. Native `InitStage` (state 4) rebuilds the pyramid, waits 15 calls in substate 1, and then Vick walks down the stairs of the door the attempt began at; play (state 5) resumes 214 calls after the restart. The remake remembers that door (`AttemptDoor`, also kept in save states) and plays the same entry with a 15-call wait, the timer advancing on the restart call as the native one does. A start from the editor cursor, item diagnostics and the expanded disk keep their resume positions, because they have no entry door to replay.
+
+`KingsValley1.Probe <rom> <new-directory> --audit-entry` checks this: it kills Vick in the native first stage the way `NativeDeathAudit` does, records every logic call from the restart until 32 calls of play, and compares Vick's position, the game state and the timer with the managed session. All four cartridge revisions pass with 214 calls and no differences.
+
+The second loop, after the ending, still starts at the verified post-entry pose. At Game Over, the lab waits for R rather than reproducing the original title-return/menu sequence. These are presentation-flow limits, not claims of a complete original startup loop.
 
 ## Verification
 

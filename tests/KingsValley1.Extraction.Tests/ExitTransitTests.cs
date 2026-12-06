@@ -27,4 +27,20 @@ public class ExitTransitTests
         for(int tick=0;tick<39;tick++)Assert.Equal(TransitAction.None,transit.Step(tick,true));
         Assert.Equal(TransitAction.Arrived,transit.Step(39,true));
     }
+
+    [Fact]
+    public void RetryEntryWaitsBeforeTheStairsLikeNativeInitStage()
+    {
+        // After a lost life native StartGame waits in substate 1 before Vick moves down the stairs.
+        var delayed=new ExitTransit(Door(),128,64,0,incoming:true,delay:15);
+        var direct=new ExitTransit(Door(),128,64,0,incoming:true);
+        for(int call=0;call<15;call++)
+        {
+            Assert.True(delayed.Walking);
+            Assert.Equal(TransitAction.None,delayed.Step(call,false));
+            Assert.Equal((128,64),(delayed.X,delayed.Y));
+        }
+        for(int tick=4;tick<=32;tick+=4){delayed.Step(tick,false);direct.Step(tick,false);}
+        Assert.Equal((direct.X,direct.Y),(delayed.X,delayed.Y));
+    }
 }

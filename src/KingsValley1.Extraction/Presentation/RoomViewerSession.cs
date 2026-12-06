@@ -29,7 +29,8 @@ public sealed record SessionSaveState(
     int[] RemovedItems,
     int[][] Map,
     SessionDetailSnapshot? Detail = null,
-    int Loop = 0);
+    int Loop = 0,
+    int? AttemptDoor = null);
 
 /// <summary>Everything else that moves during play, so a restored session steps on exactly like the original.
 /// Optional: saves written before it existed restore the basic fields only.</summary>
@@ -105,7 +106,20 @@ public sealed class RoomViewerSession
     public IReadOnlyList<ExitDoor> Exits=>_exits;
     public int CompletedPyramidCount=>_completedPyramids.Count;
     public bool DoorTransitionActive=>_doorTransit!=null || _worldMap!=null;
-    public bool RoomActorsVisible=>(_life?.ActorsVisible??true) && _worldMap==null && _ending==null;
+    public bool RoomActorsVisible=>(_life?.ActorsVisible??true) && _worldMap==null && _ending==null && _scroll==null;
+    private (int Direction,int Counter,int FromRoom)? _scroll;
+    /// <summary>The cartridge screen is scrolling between rooms (native game state 9); sprites are hidden.</summary>
+    public bool Scrolling=>_scroll!=null;
+    /// <summary>
+    /// Frames the original needs for the last step. Each scroll call redraws the whole view, which does not fit
+    /// one frame: in MiniMsx every drawing call takes three frames (1, 3 x 8 = 25 frames for the scroll).
+    /// </summary>
+    public int LastStepFrames=>_scroll is { } scroll && scroll.Counter<0x20 ? 3 : 1;
+    /// <summary>
+    /// The first map column on screen. Native <c>tickScroll</c> moves the view four columns per call:
+    /// leaving right, from the room's start towards the next room; leaving left, from the previous room's end.
+    /// </summary>
+    public int ViewColumn=>_scroll is { } s ? (s.Direction==2 ? s.FromRoom*32+32-s.Counter : (s.FromRoom-1)*32+s.Counter) : Room*32;
     public bool PlayerVisible=>RoomActorsVisible && _worldMap==null && (_doorTransit?.Visible??true);
     public bool ShowMummies=>RoomActorsVisible && _doorTransit==null && _worldMap==null;
     public NativePosition? FrontDoorPosition=>_worldMap==null && _doorTransit?.Walking==true?_activeExit?.Door.Position:null;
@@ -115,6 +129,8 @@ public sealed class RoomViewerSession
     private PlayerLifeCycle? _life;
     private bool _stageClearSoundPlayed;
     private int _attemptX,_attemptY;
+    /// <summary>The door slot the attempt entered through; the original replays that entry after a lost life.</summary>
+    private int? _attemptDoor;
     public PlayerLifeState LifeState=>_life?.State??PlayerLifeState.Alive;
     public int Reserves=>_life?.Reserves??(_death.InitialLives-1);
     public int WipeColumns=>_life?.WipeColumns??0;
@@ -281,7 +297,7 @@ public sealed class RoomViewerSession
     }
     public void ChangePyramid(int delta)
     {
-        Pyramid = (Pyramid + delta % PyramidCount + PyramidCount) % PyramidCount; Room = 0; _hidden.Clear(); Player = null; _items = null; _knives.Clear(); _mummies.Clear();
+        Pyramid = (Pyramid + delta % PyramidCount + PyramidCount) % PyramidCount; Room = 0; _scroll = null; _hidden.Clear(); Player = null; _items = null; _knives.Clear(); _mummies.Clear();
         _assembly = NativeRoomAssembler.Assemble(_inventory.Stages[Pyramid], initializeKnives: true);
     }
     public void ChangeRoom(int delta) => Room = (Room + delta % RoomCount + RoomCount) % RoomCount;
@@ -351,7 +367,8 @@ public sealed class RoomViewerSession
         string stem = CaptureStem(Pyramid, Room);
         byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
         var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
-        vram = NativeRoomRenderer.BuildVram(vram, regs, map, Room, _tiles);
+        int first = Player != null ? ViewColumn : Room * 32;
+        vram = NativeRoomRenderer.BuildVramAt(vram, regs, map, first, _tiles);
         if (_captureTemplates?[Pyramid] is int template && template != Pyramid) PatchPyramidNumber(vram, regs, template + 1, Pyramid + 1);
         // Native drawPyramidNumber prints numFinishGame * 15 + pyramid. Every cartridge room capture is taken
         // with piramideActual still 1, so the captured bottom line always reads PYRAMID-01.
@@ -362,12 +379,12 @@ public sealed class RoomViewerSession
             int names = (regs[2] & 15) << 10;
             if (Player.Digging != null)
                 foreach (var tile in Player.Digging.VisualTiles)
-                    if (tile.Key.X/32 == Room && tile.Key.Y is >= 1 and <= 22)
-                        vram[names+tile.Key.Y*32+tile.Key.X%32] = tile.Value;
+                    if (tile.Key.X - first is >= 0 and < 32 && tile.Key.Y is >= 1 and <= 22)
+                        vram[names+tile.Key.Y*32+tile.Key.X-first] = tile.Value;
             foreach (var knife in Knives)
                 foreach (var tile in knife.VisualTiles)
-                    if (tile.Key.X/32 == Room && tile.Key.Y is >= 1 and <= 22)
-                        vram[names+tile.Key.Y*32+tile.Key.X%32] = tile.Value;
+                    if (tile.Key.X - first is >= 0 and < 32 && tile.Key.Y is >= 1 and <= 22)
+                        vram[names+tile.Key.Y*32+tile.Key.X-first] = tile.Value;
             WriteHud(vram,regs);
         }
         if(Player!=null && _life!=null)
@@ -386,9 +403,18 @@ public sealed class RoomViewerSession
             int start=(regs[2]&15)<<10;
             for(int row=0;row<24;row++)Array.Clear(vram,start+row*32,_worldMap.WipeColumns);
         }
-        if(Player!=null)foreach(var door in _rotatingDoors)foreach(var tile in door.VisualTiles)if(tile.Key.X/32==Room)vram[((regs[2]&15)<<10)+tile.Key.Y*32+tile.Key.X%32]=tile.Value;
+        if(Player!=null)foreach(var door in _rotatingDoors)foreach(var tile in door.VisualTiles)if(tile.Key.X-first is >= 0 and < 32)vram[((regs[2]&15)<<10)+tile.Key.Y*32+tile.Key.X-first]=tile.Value;
         if (Player != null) _animation.Apply(vram, regs, _animationTick);
         return Tms9918.DecodeScreen2(vram, regs, true);
+    }
+    /// <summary>The name-table rows 1 to 22 of the map view on screen (the audit compares them with native VRAM).</summary>
+    public byte[] ViewNameRows(int? firstColumn = null)
+    {
+        string stem = CaptureStem(Pyramid, Room);
+        byte[] vram = _capture.Read(stem + ".vram.bin"), regs = _capture.Read(stem + ".registers.bin");
+        var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
+        int names = (regs[2] & 15) << 10;
+        return NativeRoomRenderer.BuildVramAt(vram, regs, map, firstColumn ?? (Player != null ? ViewColumn : Room * 32), _tiles)[(names + 32)..(names + 23 * 32)];
     }
     public byte[] ActorIndices() => _capture.Read("first-room-native-sprites.indices.bin");
 
@@ -431,18 +457,13 @@ public sealed class RoomViewerSession
         {
             // The play map is 96 cells wide: at most three rooms of 32.
             if(start.Room<0 || start.Room*32>=_items!.Map[0].Length) throw new ArgumentOutOfRangeException(nameof(startAt));
-            Room=start.Room; _attemptX=start.Room*256+Math.Clamp(start.X,0,240); _attemptY=Math.Clamp(start.Y,8,160);
+            Room=start.Room; _attemptX=start.Room*256+Math.Clamp(start.X,0,240); _attemptY=Math.Clamp(start.Y,8,160); _attemptDoor=null;
             Player=CreatePlayer(_attemptX,_attemptY);
             return;
         }
         if(enterThroughDoor && _exits.Count>0)
         {
-            var door=_exits[0]; var p=door.Door.Position!;
-            Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y;
-            Player=CreatePlayer(p.Room*256+p.X+8,p.Y-8);
-            door.StartEntry(); door.ApplyMap(_items!.Map);
-            _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true);
-            Player.SetDoorPose(Player.X,Player.Y,0,1,1);
+            EnterThroughDoor(_exits[0].Door.Slot);
             return;
         }
         PlaceAtStageStart(sat);
@@ -459,24 +480,19 @@ public sealed class RoomViewerSession
         if(IsExpanded) throw new InvalidOperationException("The attract demo belongs to the cartridge.");
         StartPlayerLab(profile.Pyramid-1);
         int slot=profile.EntryDirection switch {1=>0,2=>1,4=>2,8=>3,_=>throw new InvalidDataException("Invalid demo entry direction.")};
-        var door=_exits.Single(d=>d.Door.Slot==slot); var p=door.Door.Position!;
-        Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y;
-        Player=CreatePlayer(p.Room*256+p.X+8,p.Y-8);
-        door.StartEntry(); door.ApplyMap(_items!.Map);
-        _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true);
-        Player.SetDoorPose(Player.X,Player.Y,0,1,1);
+        EnterThroughDoor(slot);
         _demo=new AttractDemoInput(profile);
         _items!.ScoreLocked=true;
         _sounds.Clear();
     }
     private void PlaceAtStageStart(byte[] sat)
     {
-        _attemptX=sat[17]; _attemptY=sat[16]+1;
+        _attemptX=sat[17]; _attemptY=sat[16]+1; _attemptDoor=null;
         if(IsExpanded) {var entry=_inventory.Stages[Pyramid].Doors.First(d=>d.Exists).Position!;_attemptX=entry.Room*256+entry.X-7;_attemptY=entry.Y;}
         Room=_attemptX/256;
         Player = CreatePlayer(_attemptX, _attemptY);
     }
-    public void EndPlayerLab() { _worldMap=null; _ending=null; Loop=0; _demo=null; DemoFinished=false; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { _scroll=null; _worldMap=null; _ending=null; Loop=0; _demo=null; DemoFinished=false; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -496,6 +512,8 @@ public sealed class RoomViewerSession
         if(_ending!=null) return StepEnding();
         if(_worldMap!=null) return StepWorldMap();
         if(_doorTransit!=null) return StepDoorTransit();
+        if(_scroll!=null) return StepScroll();
+        if(StartScroll()) return true;
         if(_demo!=null)
         {
             // Native ControlProtaDemo replaces the controls; the call that reads the end marker still plays.
@@ -577,6 +595,38 @@ public sealed class RoomViewerSession
         HighScore = Math.Max(HighScore, _items.Score);
         return rotationChanged || exitsChanged || previousPhase != NativeRoomAnimation.PhaseAt(_animationTick) || died || knifeChanged || version != _items.Version || diggingVersion != (Player.Digging?.Version ?? 0);
     }
+    /// <summary>
+    /// Native <c>chkScroll</c>, called in <c>tickGame</c> before anything moves: facing right at X <c>F4</c> or more,
+    /// or facing left below X 2, the cartridge hides the sprites, starts the scroll (state 9) and leaves the
+    /// rest of that call. The expanded disk has its own program and is not covered.
+    /// </summary>
+    private bool StartScroll()
+    {
+        if(IsExpanded || Player==null) return false;
+        int x=Player.X&255, room=Player.X/256;
+        int target=Player.Facing==2 && x>=0xF4 ? room+1 : Player.Facing==1 && x<2 ? room-1 : -1;
+        if(target<0 || target>=RoomCount) return false;
+        // The timer advances; the room animation, like everything after chkScroll, waits for play to resume.
+        _worldTick=(_worldTick+1)&255;
+        _scroll=(Player.Facing,0x20,room);
+        return true;
+    }
+    /// <summary>
+    /// Native <c>ScrollPantalla</c>: each call moves the view four columns. After eight views the next call
+    /// returns to play with Vick at X <c>04</c> of the next room, or X <c>F0</c> of the previous one.
+    /// </summary>
+    private bool StepScroll()
+    {
+        var (direction,counter,from)=_scroll!.Value;
+        _worldTick=(_worldTick+1)&255;
+        counter-=4;
+        if(counter>=0) { _scroll=(direction,counter,from); return true; }
+        _scroll=null;
+        int room=direction==2 ? from+1 : from-1;
+        Player!.ScrollTo(room*256+(direction==2 ? 4 : 0xF0));
+        Room=room;
+        return true;
+    }
     private bool StepDoorTransit()
     {
         var transit=_doorTransit!; var exit=_activeExit!;
@@ -651,7 +701,7 @@ public sealed class RoomViewerSession
     }
     /// <summary>
     /// After the ending the original goes to stage clear (silence, one more life) and starts pyramid 1 again
-    /// with numFinishGame raised. The first lab start also skips the native StartGame entry playback.
+    /// with numFinishGame raised. This second loop starts at the verified post-entry pose, not through a door.
     /// </summary>
     private void StartNextLoop()
     {
@@ -673,11 +723,19 @@ public sealed class RoomViewerSession
         ChangePyramid(destination-Pyramid);
         InitializeItems(); _worldTick=timer; _sounds.Clear(); _sounds.Enqueue(0);
         _items!.RestoreScore(score); _extraLife.RestoreScore(score);
+        EnterThroughDoor(slot);
+    }
+    /// <summary>
+    /// Native StartGame (state 4): Vick appears in the entry door and walks down its stairs. The attempt
+    /// remembers the door, because the original replays this entry after every lost life.
+    /// </summary>
+    private void EnterThroughDoor(int slot,int delay=0)
+    {
         var door=_exits.Single(d=>d.Door.Slot==slot); var p=door.Door.Position!;
-        Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y;
+        Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y; _attemptDoor=slot; _scroll=null;
         Player=CreatePlayer(p.Room*256+p.X+8,p.Y-8);
-        door.StartEntry(); door.ApplyMap(_items.Map);
-        _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true);
+        door.StartEntry(); door.ApplyMap(_items!.Map);
+        _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true,delay:delay);
         Player.SetDoorPose(Player.X,Player.Y,0,1,1);
     }
     public byte[] DoorFrontIndices()
@@ -691,6 +749,9 @@ public sealed class RoomViewerSession
     {
         int score=Score,tick=_worldTick;
         InitializeItems(); _worldTick=tick; _items!.AddScore(score); _extraLife.RestoreScore(score);
+        _scroll=null;
+        // Native InitStage after a lost life: Vick enters again through the door the attempt began at.
+        if(_attemptDoor is int slot && !IsExpanded) { _worldTick=(tick+1)&255; EnterThroughDoor(slot,delay:15); return; }
         Room=_attemptX/256;
         Player=CreatePlayer(_attemptX, _attemptY);
     }
@@ -800,14 +861,14 @@ public sealed class RoomViewerSession
 
     public SessionSaveState CaptureSaveState()
     {
-        if (Player == null || _items == null || _life == null)
+        if (Player == null || _items == null || _life == null || _scroll != null)
             throw new InvalidOperationException("Cannot save state outside active gameplay.");
         return new SessionSaveState(
             SourceSha1, Pyramid, Room, Score, HighScore, Reserves, _worldTick, _animationTick,
             _attemptX, _attemptY, _completedPyramids.ToArray(),
             Player.X, Player.Y, Player.Fraction, Player.Status, Player.Facing, Player.Frame,
             Held, _items.GemsCollected, _items.Removed.ToArray(),
-            _items.Map.Select(r => r.ToArray()).ToArray(), CaptureDetail(), Loop);
+            _items.Map.Select(r => r.ToArray()).ToArray(), CaptureDetail(), Loop, _attemptDoor);
     }
 
     private SessionDetailSnapshot CaptureDetail()
@@ -884,6 +945,7 @@ public sealed class RoomViewerSession
 
     private void ApplySaveState(SessionSaveState state)
     {
+        _scroll=null;
         if (state.SourceSha1 != SourceSha1)
             throw new InvalidDataException("Save state belongs to a different cartridge or disk.");
         if (state.Pyramid < 0 || state.Pyramid >= PyramidCount)
@@ -895,6 +957,7 @@ public sealed class RoomViewerSession
         _life = new PlayerLifeCycle(_death);
         _life.RestoreReserves(state.Reserves);
         InitializeItems();
+        _attemptDoor = state.AttemptDoor is int door && _exits.Any(d => d.Door.Slot == door) ? door : null;
         _items!.RestoreState(state.Held, state.Score, state.GemsCollected, state.RemovedItems, state.Map);
         _extraLife.RestoreScore(state.Score);
         HighScore = Math.Max(HighScore, state.HighScore);

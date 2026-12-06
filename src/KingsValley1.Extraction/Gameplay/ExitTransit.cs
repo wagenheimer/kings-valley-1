@@ -1,6 +1,8 @@
 namespace KingsValley1.Extraction.Gameplay;
 public enum TransitAction { None,Bonus,Depart,Arrived }
-public sealed class ExitTransit(ExitDoor door,int x,int y,int fraction,bool incoming=false)
+/// <param name="delay">Calls Vick waits at the top of the stairs first: native StartGame substate 1 counts 16 after
+/// InitStage redraws the pyramid (new game, lost life).</param>
+public sealed class ExitTransit(ExitDoor door,int x,int y,int fraction,bool incoming=false,int delay=0)
 {
     public int X {get;private set;}=x;
     public int Y {get;private set;}=y;
@@ -8,8 +10,9 @@ public sealed class ExitTransit(ExitDoor door,int x,int y,int fraction,bool inco
     public int Frame {get;private set;}=1;
     public int Facing=>incoming?1:2;
     public bool Visible {get;private set;}=true;
-    private int phase,wait;
-    public bool Walking=>phase==0;
+    private int phase=delay>0?5:0,wait=delay;
+    /// <summary>The door stays open: Vick is still on the stairs or waiting at their top.</summary>
+    public bool Walking=>phase is 0 or 5;
     public bool Incoming=>incoming;
     public int? TimerReset {get;private set;}
     public ExitTransitSnapshot Capture()=>new(X,Y,Fraction,Frame,Visible,phase,wait,incoming);
@@ -18,6 +21,11 @@ public sealed class ExitTransit(ExitDoor door,int x,int y,int fraction,bool inco
     public TransitAction Step(int tick,bool closed)
     {
         TimerReset=null;
+        if(phase==5)
+        {
+            if(--wait==0) phase=0;
+            return TransitAction.None;
+        }
         if(phase==0)
         {
             if((tick&3)!=0) return TransitAction.None;

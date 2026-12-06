@@ -29,6 +29,7 @@ internal sealed partial class RoomViewerGame : Game
     private const int AttractDemoDelay = 256;
     private static readonly Buttons[] AllButtons = Enum.GetValues<Buttons>();
     private bool _attractDemo, _attractPending;
+    private int _stepHold;
     private int _gameOverAt = -1, _newRunAt = -1, _lastWipeCapture = -1;
     private PlayerLifeState? _lastLifeCapture;
     private readonly Dictionary<(HeldTool, int, int), Texture2D> _poses = [];
@@ -279,7 +280,7 @@ internal sealed partial class RoomViewerGame : Game
         _startupMenu?.SetEditions(_editions);
     }
 
-    private bool CanSaveState => _session != null && _lab && !_attractDemo && _titlePhase == TitlePhase.None && _session.Player != null && !_session.DoorTransitionActive && _session.LifeState == PlayerLifeState.Alive;
+    private bool CanSaveState => _session != null && _lab && !_attractDemo && _titlePhase == TitlePhase.None && _session.Player != null && !_session.DoorTransitionActive && !_session.Scrolling && _session.LifeState == PlayerLifeState.Alive;
 
     private void RefreshSaveSlots()
     {
@@ -958,7 +959,13 @@ internal sealed partial class RoomViewerGame : Game
                     else _session.PrepareFatalContact();
                 }
             }
-            if (_session.StepPlayer(input)) dirty = true;
+            // The original takes several frames per scroll call: hold the view, as it does.
+            if (_stepHold > 0) _stepHold--;
+            else
+            {
+                if (_session.StepPlayer(input)) dirty = true;
+                _stepHold = _session.LastStepFrames - 1;
+            }
             DemoTrace.Write(_session, input);
             if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.GameComplete))
             { EndTest("Level cleared! Back in the editor."); _previous = keys; base.Update(gameTime); return; }
@@ -1257,7 +1264,7 @@ internal sealed partial class RoomViewerGame : Game
         if (_guide < 0 && _lab && _session.RoomActorsVisible)
             foreach (var knife in _session.Knives.Reverse().Where(k => k.SpriteVisible && k.SpriteX / 256 == _session.Room))
                 _batch.Draw(_knifePoses[knife.SpritePattern], new Rectangle(viewport.X + (knife.SpriteX & 255) * viewport.Scale, viewport.Y + knife.SpriteY * viewport.Scale, 16 * viewport.Scale, 16 * viewport.Scale), Color.White);
-        if (_guide < 0 && _lab && _session.FrontDoorPosition is { } door && door.Room == _session.Room)
+        if (_guide < 0 && _lab && !_session.Scrolling && _session.FrontDoorPosition is { } door && door.Room == _session.Room)
             _batch.Draw(_doorFront, new Rectangle(viewport.X + (door.X + 16) * viewport.Scale, viewport.Y + (door.Y - 16) * viewport.Scale, 16 * viewport.Scale, 32 * viewport.Scale), Color.White);
         if (_guide < 0 && _lab && _session.MapSequence?.MapVisible == true)
         {

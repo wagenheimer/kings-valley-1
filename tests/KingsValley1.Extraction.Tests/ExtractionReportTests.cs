@@ -45,7 +45,7 @@ public sealed class ExtractionReportTests : IDisposable
         string[] notices = report.GetProperty("Notices").EnumerateArray().Select(n => n.GetString()!).ToArray();
         Assert.Contains($"Found 1 of {expectedPyramids} pyramids.", notices);
         Assert.Contains(notices, n => n.Contains("not passed", StringComparison.Ordinal) || n.Contains("did not pass", StringComparison.Ordinal));
-        Assert.Contains(notices, n => n.Contains(sha1 == ExpandedDisk.Sha1 ? "level editor" : "smooth room scrolling", StringComparison.Ordinal));
+        Assert.Contains(notices, n => n.Contains(sha1 == ExpandedDisk.Sha1 ? "level editor" : "title presentation", StringComparison.Ordinal));
         var checks = report.GetProperty("Checks").EnumerateArray().ToDictionary(c => c.GetProperty("Component").GetString()!, c => c.GetProperty("State").GetString());
         Assert.Equal("invalid", checks["content-manifest"]);
         Assert.Equal("valid", checks["room-audit"]);

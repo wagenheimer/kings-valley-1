@@ -28,14 +28,24 @@ public static class NativeRoomRenderer
     /// <summary>Builds a native SCREEN 2 name table from layered map data, preserving source patterns, colors, HUD and footer.</summary>
     public static byte[] BuildVram(byte[] template, byte[] registers, int[][] map, int room, IReadOnlyDictionary<int, byte> tileTable)
     {
-        if (template.Length < 16384 || registers.Length < 8 || room < 0 || room > 2 || map.Length != 24 || map.Any(row => row.Length != 96))
+        if (room < 0 || room > 2) throw new InvalidDataException("Invalid native room render input.");
+        return BuildVramAt(template, registers, map, room * 32, tileTable);
+    }
+
+    /// <summary>
+    /// Draws 32 map columns starting at <paramref name="firstColumn"/>, like native <c>drawRoom</c>: a room
+    /// starts at a multiple of 32, and <c>tickScroll</c> draws the views in between while the screen scrolls.
+    /// </summary>
+    public static byte[] BuildVramAt(byte[] template, byte[] registers, int[][] map, int firstColumn, IReadOnlyDictionary<int, byte> tileTable)
+    {
+        if (template.Length < 16384 || registers.Length < 8 || firstColumn < 0 || firstColumn > 64 || map.Length != 24 || map.Any(row => row.Length != 96))
             throw new InvalidDataException("Invalid native room render input.");
         byte[] result = template[..16384].ToArray();
         int names = (registers[2] & 15) << 10;
         for (int y = 1; y <= 22; y++)
             for (int x = 0; x < 32; x++)
             {
-                if (!tileTable.TryGetValue(map[y][room * 32 + x], out byte pattern))
+                if (!tileTable.TryGetValue(map[y][firstColumn + x], out byte pattern))
                     throw new InvalidDataException("No authentic pattern exists for a map tile.");
                 result[names + y * 32 + x] = pattern;
             }

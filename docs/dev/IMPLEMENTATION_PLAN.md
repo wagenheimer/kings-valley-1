@@ -130,7 +130,9 @@ Next milestone: locate a user-supplied supported cartridge, measure boot/VRAM st
 - [x] Check controlled linked-pyramid round trips and actual MonoGame GPU captures.
 - [x] Reconstruct native map travel and the cartridge ending presentation.
 - [x] Play the cartridge title demo from its recorded controls ([title demo](../ATTRACT_DEMO.md)).
-- [ ] Reconstruct smooth scrolling and the initial-title flow.
+- [x] Reconstruct the cartridge room scroll ([room scrolling](../ROOM_SCROLL.md)).
+- [x] Replay the native entry after a lost life.
+- [ ] Reconstruct the initial-title flow.
 - [ ] Finish manual campaign playthroughs and independent reference validation.
 
 ## Expanded disk campaign milestone

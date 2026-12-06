@@ -37,6 +37,8 @@ public sealed class PlayerMotion
     {
         X=x; Y=y; Fraction=fraction; Frame=frame; Facing=facing; Status=0;
     }
+    /// <summary>Native <c>ScrollPantalla</c> end: only the X coordinate changes; the pose and the motion state are kept.</summary>
+    public void ScrollTo(int x) => X = x;
     public void RestorePose(int x,int y,int fraction,int status,int facing,int frame)
     {
         X=x; Y=y; Fraction=fraction; Status=status; Facing=facing; Frame=frame;
