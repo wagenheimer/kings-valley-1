@@ -69,14 +69,14 @@ Everything below was compared against the cartridge's own routines, not against 
 | Exits | Closed exit, lever jump, opening animation, completion bonus and linked-pyramid travel. | [Exit progression](docs/EXIT_PROGRESSION.md) |
 | Ending | The cartridge's native ending after the GOAL map: night scene, Vick's high jump, CONGRATULATIONS / SPECIAL BONUS (+10,000 and a life), then a second, harder loop from pyramid 1. | 420 native calls recorded from each of four revisions ([ending](docs/ENDING.md)) |
 | Title demo | An idle cartridge title plays the original demo: pyramid 5 through the right door, the recorded controls, no score, back to the title when Vick dies or a key is pressed. | 1,995 gameplay calls matched with 0 differences on four revisions ([title demo](docs/ATTRACT_DEMO.md)) |
-| Room scrolling | Leaving a room on the cartridge scrolls the screen like the original: sprites hidden, eight views four columns apart at three frames each, then Vick at X 04 of the next room (or F0 of the previous one). | 49 injected edge cases in all seven two-room pyramids, every call compared with native VRAM, on four revisions ([room scrolling](docs/ROOM_SCROLL.md)) |
+| Room scrolling | Leaving a room on the cartridge or the disk scrolls the screen like the original: sprites hidden, eight views four columns apart at three frames each, then Vick at X 04 of the next room (or F0 of the previous one). | 49 injected edge cases in all seven two-room pyramids on four revisions, plus 210 disk cases, every call compared with native VRAM ([room scrolling](docs/ROOM_SCROLL.md)) |
 | Trap walls | Falling walls in seven cartridge pyramids, with the first program's and the corrected program's own rules; a grounded Vick under one is crushed. | 39 cases (31,200 updates) per revision on four revisions, plus 90 disk cases ([trap walls](docs/TRAP_WALLS.md)) |
 | Rotating doors | Sixteen-step push, one-way turn and native animation on the cartridge and the disk. | 80 cartridge cases across four revisions + 172 disk cases ([rotating doors](docs/ROTATING_DOORS.md)) |
 | Expanded disk | 95 room backgrounds, player updates, rotating doors and falling walls. | 68,400 player updates + 72,000 fall updates ([expanded disk](docs/EXPANDED_DISK.md)) |
 
 | Title presentation | The cartridge's KONAMI logo, title drawing, PLAY START and demo wipes are replayed from native frames captured from the user's ROM; a new game starts its entry stairs on the native timer; Game Over returns to the title after the native 368-frame wait. | Every captured frame replayed against native VRAM, new-game entry 212 calls with 0 differences on four revisions ([title presentation](docs/TITLE_PRESENTATION.md)) |
 
-**Still unfinished:** room scrolling on the expanded disk, the expanded disk's own ending, demo and editor, and part of
+**Still unfinished:** the expanded disk's own ending, demo and editor, and part of
 the inter-stage presentation. The remake keeps its own main menu between the title and PLAY START.
 
 **Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or

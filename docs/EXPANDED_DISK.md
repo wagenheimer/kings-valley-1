@@ -58,7 +58,7 @@ Controlled comparisons are not a manual playthrough of all sixty levels. A preli
 
 Arrows move/use stairs. Space jumps with empty hands or uses the held tool. R starts a fresh run. In the expanded player lab, Page Up and Page Down start the neighboring pyramid for testing; this resets the run. P switches between the player lab and room viewer; F1 explains the editions.
 
-The disk's native editor is identified and retained as source evidence, but an editor UI is not implemented. Native title/inter-stage/ending presentation, smooth room scrolling and a complete campaign playthrough remain work in progress. This is a playable expanded campaign milestone, not a claim of complete original-game fidelity.
+The disk's native editor is identified and retained as source evidence, but an editor UI is not implemented. Room scrolling now follows the disk's own `chkScroll` and state 9 ([room scrolling](ROOM_SCROLL.md)). Native title/inter-stage/ending presentation and a complete campaign playthrough remain work in progress. This is a playable expanded campaign milestone, not a claim of complete original-game fidelity.
 
 ## Gameplay backdrop correction and falling walls
 

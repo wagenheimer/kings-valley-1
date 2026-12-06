@@ -105,6 +105,8 @@ public sealed class RoomViewerSession
     private ExitDoor? _activeExit;
     public IReadOnlyList<ExitDoor> Exits=>_exits;
     public int CompletedPyramidCount=>_completedPyramids.Count;
+    /// <summary>The live map of the attempt (items taken, knives placed); null outside the player lab.</summary>
+    public IReadOnlyList<int[]>? LiveMap=>_items?.Map;
     public bool DoorTransitionActive=>_doorTransit!=null || _worldMap!=null;
     public bool RoomActorsVisible=>(_life?.ActorsVisible??true) && _worldMap==null && _ending==null && _scroll==null;
     private (int Direction,int Counter,int FromRoom)? _scroll;
@@ -643,11 +645,11 @@ public sealed class RoomViewerSession
     /// <summary>
     /// Native <c>chkScroll</c>, called in <c>tickGame</c> before anything moves: facing right at X <c>F4</c> or more,
     /// or facing left below X 2, the cartridge hides the sprites, starts the scroll (state 9) and leaves the
-    /// rest of that call. The expanded disk has its own program and is not covered.
+    /// rest of that call. The expanded disk runs its own copy ($979B) with the same rule.
     /// </summary>
     private bool StartScroll()
     {
-        if(IsExpanded || Player==null) return false;
+        if(Player==null) return false;
         int x=Player.X&255, room=Player.X/256;
         int target=Player.Facing==2 && x>=0xF4 ? room+1 : Player.Facing==1 && x<2 ? room-1 : -1;
         if(target<0 || target>=RoomCount) return false;
