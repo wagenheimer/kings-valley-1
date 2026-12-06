@@ -101,6 +101,11 @@ public sealed class EndingSequence(EndingPresentation data)
     public byte[] Registers => _registers;
     public bool MusicStarted => Calls == data.MusicFrame + 1;
     public bool BonusAwarded => Calls == data.BonusFrame + 1;
+    /// <summary>
+    /// The native timer stands still while the wipe draws the scene and Vick is placed (sub-states 0 and 1) and
+    /// advances on every call from sub-state 2 on, two calls after the music starts.
+    /// </summary>
+    public bool TimerRunning => Calls >= data.MusicFrame + 3;
 
     public void Step()
     {

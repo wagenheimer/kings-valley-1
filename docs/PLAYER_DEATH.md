@@ -40,7 +40,7 @@ After a lost life the cartridge replays its entry, and so does the remake. Nativ
 
 `KingsValley1.Probe <rom> <new-directory> --audit-entry` checks this: it kills Vick in the native first stage the way `NativeDeathAudit` does, records every logic call from the restart until 32 calls of play, and compares Vick's position, the game state and the timer with the managed session. All four cartridge revisions pass with 214 calls and no differences.
 
-The second loop, after the ending, still starts at the verified post-entry pose. At Game Over, the lab waits for R rather than reproducing the original title-return/menu sequence. These are presentation-flow limits, not claims of a complete original startup loop.
+The second loop, after the ending, uses the same wipe and entry (see [ENDING.md](ENDING.md)). At Game Over, the lab waits for R rather than reproducing the original title-return/menu sequence. These are presentation-flow limits, not claims of a complete original startup loop.
 
 ## Verification
 

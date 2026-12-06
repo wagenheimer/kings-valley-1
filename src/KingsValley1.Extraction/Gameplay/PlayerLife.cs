@@ -58,6 +58,11 @@ public sealed class PlayerLifeCycle(DeathProfile profile)
     public void Restore(LifeSnapshot s) { State=s.State; Reserves=s.Reserves; MusicRemaining=s.MusicRemaining; WipeColumns=s.WipeColumns; Version=s.Version; }
     public void AwardExtraLife() { Reserves=(Reserves+1)&255; Version++; }
     public void RestoreReserves(int reserves) { Reserves=Math.Clamp(reserves,0,99); State=PlayerLifeState.Alive; WipeColumns=0; MusicRemaining=0; Version++; }
+    /// <summary>
+    /// Native stage clear after the ending: one more life, then InitStage's column wipe, which takes that life
+    /// again when it ends (the original's Vidas go up by one and back down).
+    /// </summary>
+    public void BeginStageClearWipe() { Reserves=(Reserves+1)&255; State=PlayerLifeState.Wiping; WipeColumns=0; MusicRemaining=0; Version++; }
     public bool TryDie()
     {
         if(State!=PlayerLifeState.Alive) return false;

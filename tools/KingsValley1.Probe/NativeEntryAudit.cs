@@ -21,7 +21,93 @@ internal static class NativeEntryAudit
         // Once with the death of a mummy contact, once with the player's own F2 key (native suicide check).
         int contact = Run(image, output, suicide: false);
         int suicide = Run(image, Path.Combine(output, "F2"), suicide: true);
-        return contact | suicide;
+        int loop = RunLoop(image, Path.Combine(output, "Loop"));
+        return contact | suicide | loop;
+    }
+
+    /// <summary>
+    /// The second loop: native GOAL map, ending (state 10), stage clear and InitStage into pyramid 1 through the door
+    /// pyramid 15's exit names. The managed session plays the stored ending from the same timer, then both are
+    /// compared call by call from the end of the wipe, with the absolute timer, until 32 calls into play.
+    /// </summary>
+    private static int RunLoop(byte[] image, string output)
+    {
+        Directory.CreateDirectory(output);
+        string rooms = Path.Combine(output, "Rooms"), presentation = Path.Combine(output, "Presentation");
+        RoomCaptureExtractor.Extract(image, rooms);
+        EndingCaptureExtractor.Extract(image, presentation);
+        var session = new RoomViewerSession(image, rooms);
+        session.StartPlayerLab(14, enterThroughDoor: true);
+        var exit = session.Exits.Select(e => e.Door).Single(d => d.DestinationPyramid == 1);
+
+        var native = new MiniMsx(image) { CapturePsg = false, CaptureScc = false };
+        native.Boot(200_000);
+        for (int frame = 0; frame <= 900; frame++) { native.PressKey(8, 0, frame >= 420 && frame < 480); native.Frame(30_000); }
+        native.ReleaseAllKeys();
+        native.Write(0xE054, 15); native.Write(0xE055, 1);
+        native.Write(0xE056, (byte)exit.Direction!.Value); native.Write(0xE057, 8);
+        native.Write(0xE000, 8); native.Write(0xE001, 0);
+        int guard = 0;
+        while (native.Memory(0xE000) != 10 && guard++ < 4000) native.Frame(30_000);
+        int endingTimer = native.Memory(0xE003), livesBefore = native.Memory(0xE050);
+        var nativeCalls = new List<(int State, int Sub, int X, int Y, int Room, int Timer)>();
+        bool started = false; int livesAtEntry = -1;
+        while (guard++ < 8000)
+        {
+            byte timer = native.Memory(0xE003);
+            native.Frame(30_000);
+            if (!started && native.Memory(0xE000) == 4 && native.Memory(0xE001) == 1) { started = true; livesAtEntry = native.Memory(0xE050); }
+            if (!started || native.Memory(0xE003) == timer) continue;
+            nativeCalls.Add((native.Memory(0xE000), native.Memory(0xE001), native.Memory(0xE139), native.Memory(0xE137), native.Memory(0xE13A), native.Memory(0xE003)));
+            if (nativeCalls.Count(c => c.State == 5) >= AfterCalls) break;
+        }
+        int nativeEntryCalls = nativeCalls.FindIndex(c => c.State == 5);
+        if (!started || nativeEntryCalls < 0) { Console.Error.WriteLine("The native second loop did not return to play."); return 1; }
+
+        // The managed GOAL map ends where native state 10 begins: start the stored ending from the same timer.
+        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var data = EndingPresentation.Load(presentation, session.SourceSha1);
+        typeof(RoomViewerSession).GetField("_ending", flags)!.SetValue(session, new EndingSequence(data));
+        typeof(RoomViewerSession).GetField("_worldTick", flags)!.SetValue(session, endingTimer);
+        int reservesBefore = session.Reserves, wipes = 0;
+        while (guard++ < 12000)
+        {
+            var state = session.LifeState;
+            session.StepPlayer(0);
+            if (session.LifeState == PlayerLifeState.Wiping) wipes++;
+            if (state == PlayerLifeState.Wiping && session.LifeState == PlayerLifeState.Alive) break;
+        }
+        var differences = new List<string>();
+        var trace = new List<string>();
+        int managedEntryCalls = -1;
+        for (int call = 0; call < nativeCalls.Count; call++)
+        {
+            if (call > 0) session.StepPlayer(0);
+            var n = nativeCalls[call];
+            var p = session.Player!;
+            bool playing = !session.DoorTransitionActive;
+            if (call < 4 || call > nativeEntryCalls - 3 && call < nativeEntryCalls + 3)
+                trace.Add($"{call}: N {n.State}.{n.Sub} {n.X:X2},{n.Y} t{n.Timer:X2} | M {p.X & 255:X2},{p.Y} t{session.WorldTick:X2} {(playing ? "play" : "door")}");
+            if (playing && managedEntryCalls < 0) managedEntryCalls = call;
+            if ((n.State == 5) != playing) differences.Add($"call {call}: native state {n.State}.{n.Sub}, managed {(playing ? "playing" : "entering")}");
+            if ((p.X & 255) != n.X || p.Y != n.Y || p.X / 256 != n.Room)
+                differences.Add($"call {call}: native {n.Room}:{n.X:X2},{n.Y}, managed {p.X / 256}:{p.X & 255:X2},{p.Y}");
+            if (n.Timer != session.WorldTick) differences.Add($"call {call}: timer {n.Timer:X2} vs {session.WorldTick:X2}");
+        }
+        // Native lives (Vidas) count the life in play; the managed reserves do not.
+        int nativeLivesDelta = livesAtEntry - livesBefore, managedLivesDelta = session.Reserves - reservesBefore;
+        if (nativeLivesDelta != managedLivesDelta) differences.Add($"lives +{nativeLivesDelta} native, +{managedLivesDelta} managed");
+        if (session.Pyramid != 0 || session.Loop != 1) differences.Add($"managed pyramid {session.Pyramid + 1}, loop {session.Loop}");
+        bool passed = differences.Count == 0 && managedEntryCalls == nativeEntryCalls;
+        File.WriteAllText(Path.Combine(output, "loop-entry-audit.json"), JsonSerializer.Serialize(new
+        {
+            Passed = passed, session.SourceSha1, EntryDirection = exit.Direction, EndingTimer = endingTimer, NativeEntryCalls = nativeEntryCalls,
+            ManagedEntryCalls = managedEntryCalls, ManagedWipeSteps = wipes, NativeLivesDelta = nativeLivesDelta, ManagedLivesDelta = managedLivesDelta,
+            ComparedCalls = nativeCalls.Count, Differences = differences.Take(20).ToArray(), Trace = trace, DifferenceCount = differences.Count,
+            Evidence = "Native GOAL map, ending, stage clear and StartGame entry inside MiniMsx; the managed session plays the stored ending and its own wipe and entry."
+        }, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Native second-loop entry: {nativeEntryCalls} calls native, {managedEntryCalls} managed, lives +{nativeLivesDelta}/+{managedLivesDelta}, {differences.Count} differences.");
+        return passed ? 0 : 1;
     }
 
     private static int Run(byte[] image, string output, bool suicide)

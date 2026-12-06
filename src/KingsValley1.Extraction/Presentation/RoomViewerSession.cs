@@ -347,6 +347,11 @@ public sealed class RoomViewerSession
             // The native frame already holds Vick and the text; only the HUD numbers are the player's own.
             byte[] endingVram=_ending.Vram.ToArray(),endingRegs=_ending.Registers;
             WriteHud(endingVram,endingRegs);
+            if(LifeState==PlayerLifeState.Wiping)
+            {
+                int names=(endingRegs[2]&15)<<10;
+                for(int row=0;row<24;row++) Array.Clear(endingVram,names+row*32,WipeColumns);
+            }
             byte[] screen=Tms9918.DecodeScreen2(endingVram,endingRegs,true),sprites=Tms9918.DecodeSprites(endingVram,endingRegs);
             for(int i=0;i<screen.Length;i++) if(sprites[i]!=0) screen[i]=sprites[i];
             return screen;
@@ -509,7 +514,7 @@ public sealed class RoomViewerSession
             // Native tickMuerto: in the demo, once the death music ends the game returns to the logo.
             if(_demo!=null && LifeState==PlayerLifeState.Wiping) { DemoFinished=true; return false; }
             if(LifeState!=PlayerLifeState.Wiping) _worldTick=(_worldTick+1)&255;
-            if(_life.Step()) { RestartAttempt(); return true; }
+            if(_life.Step()) { if(_ending?.Complete==true) StartNextLoop(); else RestartAttempt(); return true; }
             if(_demo!=null && LifeState==PlayerLifeState.Wiping) { DemoFinished=true; return true; }
             if (LifeState == PlayerLifeState.GameOver && lifeVersion != _life.Version) _sounds.Enqueue(26);
             return lifeVersion!=_life.Version;
@@ -694,7 +699,17 @@ public sealed class RoomViewerSession
     private bool StepEnding()
     {
         var ending=_ending!;
+        if(ending.Complete)
+        {
+            // Two native calls in one step: the call that leaves state 10 and stage clear, which silences the music
+            // and adds a life. Both advance the timer. InitStage then wipes the screen and takes that life back.
+            _worldTick=(_worldTick+2)&255;
+            _sounds.Enqueue(0);
+            _life!.BeginStageClearWipe();
+            return true;
+        }
         ending.Step();
+        if(ending.TimerRunning) _worldTick=(_worldTick+1)&255;
         if(ending.MusicStarted) _sounds.Enqueue(11);
         if(ending.BonusAwarded)
         {
@@ -704,23 +719,26 @@ public sealed class RoomViewerSession
             if(_extraLife.ObserveScore(_items.Score)) { _life.AwardExtraLife(); _sounds.Enqueue(10); }
             HighScore=Math.Max(HighScore,Score);
         }
-        if(ending.Complete) StartNextLoop();
         return true;
     }
     /// <summary>
-    /// After the ending the original goes to stage clear (silence, one more life) and starts pyramid 1 again
-    /// with numFinishGame raised. This second loop starts at the verified post-entry pose, not through a door.
+    /// After the ending and the stage-clear wipe the original starts pyramid 1 again with numFinishGame raised.
+    /// Like any other StartGame it goes through InitStage: Vick enters through the door named by the exit that led
+    /// to GOAL (pyramid 15's exit records pyramid 1 and the entry direction), after the same 16-call wait as a retry.
     /// </summary>
     private void StartNextLoop()
     {
-        int score=Score;
+        int score=Score,tick=_worldTick;
+        int direction=_inventory.Stages[Pyramid].Doors.FirstOrDefault(d=>d.Exists && d.DestinationPyramid==1)?.Direction ?? 0;
         _ending=null; Loop++;
-        _life!.AwardExtraLife();
         _completedPyramids.Clear();
         ChangePyramid(-Pyramid);
         InitializeItems();
         _items!.RestoreScore(score); _extraLife.RestoreScore(score);
-        PlaceAtStageStart(_capture.Read("first-room-native-sat.bin"));
+        int? slot=direction switch {1=>0,2=>1,4=>2,8=>3,_=>null};
+        if(slot is not int entry || _exits.All(d=>d.Door.Slot!=entry)) entry=_exits[0].Door.Slot;
+        _worldTick=(tick+1)&255;
+        EnterThroughDoor(entry,delay:15);
     }
     private void StartDestination(NativeDoor source)
     {

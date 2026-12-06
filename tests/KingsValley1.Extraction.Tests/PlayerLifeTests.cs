@@ -61,4 +61,17 @@ public class PlayerLifeTests
         Assert.Throws<InvalidDataException>(()=>DeathProfile.ReadToneDuration([0x26,0xE1]));
         Assert.Throws<InvalidDataException>(()=>DeathProfile.ReadToneDuration([0xFE,0xFF]));
     }
+
+    [Fact]
+    public void StageClearWipeShowsOneMoreLifeAndTakesItBackLikeNativeInitStage()
+    {
+        // After the ending native stage clear raises Vidas and InitStage lowers it again when the wipe ends.
+        var life=new PlayerLifeCycle(Profile());
+        life.BeginStageClearWipe();
+        Assert.Equal((PlayerLifeState.Wiping,5),(life.State,life.Reserves));
+        int steps=1;
+        while(!life.Step()) steps++;
+        Assert.Equal(33,steps);
+        Assert.Equal((PlayerLifeState.Alive,4),(life.State,life.Reserves));
+    }
 }
