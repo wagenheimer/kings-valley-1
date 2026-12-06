@@ -25,6 +25,10 @@ internal sealed partial class RoomViewerGame : Game
     private readonly bool _stairSmoke;
     private readonly string? _itemSmoke;
     private bool _lab, _combatShot, _deathRestarted;
+    // Native menu wait before SetDemo: 256 logic calls on the title screen.
+    private const int AttractDemoDelay = 256;
+    private static readonly Buttons[] AllButtons = Enum.GetValues<Buttons>();
+    private bool _attractDemo, _attractPending;
     private int _gameOverAt = -1, _newRunAt = -1, _lastWipeCapture = -1;
     private PlayerLifeState? _lastLifeCapture;
     private readonly Dictionary<(HeldTool, int, int), Texture2D> _poses = [];
@@ -275,7 +279,7 @@ internal sealed partial class RoomViewerGame : Game
         _startupMenu?.SetEditions(_editions);
     }
 
-    private bool CanSaveState => _session != null && _lab && _titlePhase == TitlePhase.None && _session.Player != null && !_session.DoorTransitionActive && _session.LifeState == PlayerLifeState.Alive;
+    private bool CanSaveState => _session != null && _lab && !_attractDemo && _titlePhase == TitlePhase.None && _session.Player != null && !_session.DoorTransitionActive && _session.LifeState == PlayerLifeState.Alive;
 
     private void RefreshSaveSlots()
     {
@@ -354,6 +358,7 @@ internal sealed partial class RoomViewerGame : Game
         if (_evidence != null) File.WriteAllBytes(Path.Combine(_evidence, $"background-{_frame:000}.indices.bin"), background);
         if (_titlePhase == TitlePhase.KonamiLogo) { Window.Title = "King's Valley I | KONAMI"; return; }
         if (_titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) { Window.Title = $"King's Valley I - {_session.EditionName}"; return; }
+        if (_attractDemo) { Window.Title = "King's Valley I - DEMO | Any key: title"; return; }
         if (_session.Ending != null) { Window.Title = "King's Valley I - CONGRATULATIONS | R: new run"; return; }
         if (_session.GameComplete) { Window.Title = _session.IsExpanded ? "King's Valley I - GOAL | R: new run | Disk ending not implemented yet" : "King's Valley I - GOAL | R: new run"; return; }
         if (_session.MapSequence is { } map) { Window.Title = $"King's Valley I - PYRAMID MAP | {map.SourcePyramid:00} to {map.Door.DestinationPyramid:00} | R: new run"; return; }
@@ -447,8 +452,40 @@ internal sealed partial class RoomViewerGame : Game
         Refresh();
     }
 
+    /// <summary>
+    /// Plays one call of the cartridge's title demo. Any key, button or click returns to the title screen,
+    /// like the original; when Vick dies the demo ends on the KONAMI logo, as native state 0 does.
+    /// </summary>
+    private void UpdateAttractDemo(KeyboardState keys, GamePadState pad, MouseState mouse)
+    {
+        bool anyKey = keys.GetPressedKeys().Any(k => !_previous.IsKeyDown(k));
+        bool anyButton = pad.IsConnected && AllButtons.Any(b => pad.IsButtonDown(b) && !_prevPad.IsButtonDown(b));
+        bool clicked = mouse.LeftButton == ButtonState.Released && _prevMouse.LeftButton == ButtonState.Pressed;
+        if (anyKey || anyButton || clicked) { EndAttractDemo(toLogo: false); return; }
+        _session!.StepPlayer(0);
+        if (_session.DemoFinished) { EndAttractDemo(toLogo: true); return; }
+        // The demo has no stage music: effects never hand back to it.
+        foreach (int id in _session.DrainSounds()) _audio?.Play(id, resumeAfterMusic: false);
+        _audio?.Update();
+        Refresh();
+    }
+
+    private void EndAttractDemo(bool toLogo)
+    {
+        _attractDemo = false;
+        _session!.EndPlayerLab();
+        _lab = false;
+        if (toLogo) { StartTitleSequence(); return; }
+        _titlePhase = TitlePhase.TitleScreen;
+        _titleFrames = 0;
+        _titleSelection = 0;
+        DispatchAudio();
+        Refresh();
+    }
+
     private void StartTitleSequence()
     {
+        _attractPending = false;
         if (_session == null) return;
         if (_session.HasKonamiLogo || _session.HasTitleScreen)
         {
@@ -674,7 +711,7 @@ internal sealed partial class RoomViewerGame : Game
                 _preferences = _preferences with { MusicEnabled = !_preferences.MusicEnabled };
                 _preferences.Save(_cacheRoot);
                 _audio?.SetMusicEnabled(_preferences.MusicEnabled);
-                if (_preferences.MusicEnabled && _lab && _session != null && !_session.DoorTransitionActive) _audio?.Play(11);
+                if (_preferences.MusicEnabled && _lab && !_attractDemo && _session != null && !_session.DoorTransitionActive) _audio?.Play(11);
                 break;
             case MenuAction.ToggleSoundEffects:
                 _preferences = _preferences with { SoundEffectsEnabled = !_preferences.SoundEffectsEnabled };
@@ -689,7 +726,7 @@ internal sealed partial class RoomViewerGame : Game
                     _editorScreen?.Dispose();
             _audio?.Dispose();
                     _audio = new GameAudio(_audioPath, _session.SourceSha1, _preferences.NormalizedAudioProfile, _preferences.MusicEnabled, _preferences.SoundEffectsEnabled);
-                    if (_preferences.MusicEnabled && _lab && !_session.DoorTransitionActive) _audio.Play(11);
+                    if (_preferences.MusicEnabled && _lab && !_attractDemo && !_session.DoorTransitionActive) _audio.Play(11);
                 }
                 break;
             case MenuAction.ToggleFullscreen:
@@ -765,6 +802,14 @@ internal sealed partial class RoomViewerGame : Game
             return;
         }
 
+        if (_attractDemo && _session != null)
+        {
+            UpdateAttractDemo(keys, pad, mouse);
+            _previous = keys; _prevPad = pad; _prevMouse = mouse;
+            base.Update(gameTime);
+            return;
+        }
+
         if (_systemMenu.IsOpen)
         {
             UpdateSystemMenu(keys, pad, mouse, viewport);
@@ -814,7 +859,16 @@ internal sealed partial class RoomViewerGame : Game
                         else if (nx is >= 88 and <= 168 && ny is >= 148 and <= 161) { _titleSelection = 1; }
                     }
                 }
-                if (advance && _startupMenu != null)
+                _titleFrames++;
+                if (!advance && !_session.IsExpanded && _session.AttractDemo != null && _titleFrames >= AttractDemoDelay)
+                {
+                    // Like SetDemo, an idle title starts the recorded demo; the wipe reuses the start transition.
+                    _attractPending = true;
+                    _titlePhase = TitlePhase.Starting;
+                    _titleFrames = 0;
+                    dirty = true;
+                }
+                else if (advance && _startupMenu != null)
                 {
                     // The expanded disk's second title option is its editor: open ours.
                     if (_session.IsExpanded && _titleSelection == 1) OpenEditor();
@@ -831,7 +885,16 @@ internal sealed partial class RoomViewerGame : Game
             else if (_titlePhase == TitlePhase.Starting)
             {
                 _titleFrames++;
-                if (_titleFrames >= 128)
+                if (_titleFrames >= 128 && _attractPending)
+                {
+                    _attractPending = false;
+                    _attractDemo = true;
+                    _titlePhase = TitlePhase.None;
+                    _lab = true;
+                    _session.StartAttractDemo(_session.AttractDemo!);
+                    dirty = true;
+                }
+                else if (_titleFrames >= 128)
                 {
                     _titlePhase = TitlePhase.None;
                     _lab = true;

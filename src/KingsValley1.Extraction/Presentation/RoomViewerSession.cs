@@ -82,6 +82,11 @@ public sealed class RoomViewerSession
     public bool EndingAvailable=>_endingPresentation!=null;
     /// <summary>Times the campaign was finished (native numFinishGame): each loop raises mummy types and the PYRAMID number.</summary>
     public int Loop {get;private set;}
+    private AttractDemoInput? _demo;
+    /// <summary>The title's attract demo is playing (recorded native controls instead of the player).</summary>
+    public bool DemoActive=>_demo!=null;
+    /// <summary>The demo reached the point where the original returns to the KONAMI logo.</summary>
+    public bool DemoFinished {get;private set;}
     public WorldMapSequence? MapSequence=>_worldMap;
     public bool MapAvailable=>_mapPresentation!=null;
     public bool HasKonamiLogo=>_konamiVram!=null && _konamiRegs!=null;
@@ -165,6 +170,7 @@ public sealed class RoomViewerSession
         string presentation=Path.GetFullPath(Path.Combine(captures,"..","Presentation"));
         if(File.Exists(Path.Combine(presentation,"world-map-audit.json"))) _mapPresentation=WorldMapPresentation.Load(presentation,_inventory.SourceSha1);
         if(!IsExpanded && EndingPresentation.Exists(presentation)) _endingPresentation=EndingPresentation.Load(presentation,_inventory.SourceSha1);
+        if(!IsExpanded) AttractDemo=AttractDemoProfile.FromCartridge(cartridge);
         if(File.Exists(Path.Combine(presentation,"konami-logo.vram.bin")) && File.Exists(Path.Combine(presentation,"konami-logo.registers.bin")))
         { _konamiVram=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.vram.bin")); _konamiRegs=File.ReadAllBytes(Path.Combine(presentation,"konami-logo.registers.bin")); }
         if(File.Exists(Path.Combine(presentation,"title.vram.bin")) && File.Exists(Path.Combine(presentation,"title.registers.bin")))
@@ -347,8 +353,10 @@ public sealed class RoomViewerSession
         var map = Player != null && _items != null ? _items.Map : _assembly.Compose(_hidden);
         vram = NativeRoomRenderer.BuildVram(vram, regs, map, Room, _tiles);
         if (_captureTemplates?[Pyramid] is int template && template != Pyramid) PatchPyramidNumber(vram, regs, template + 1, Pyramid + 1);
-        // Native drawPyramidNumber prints numFinishGame * 15 + pyramid.
-        else if (Loop > 0 && !IsExpanded) PatchPyramidNumber(vram, regs, Pyramid + 1, Math.Min(99, Loop * 15 + Pyramid + 1));
+        // Native drawPyramidNumber prints numFinishGame * 15 + pyramid. Every cartridge room capture is taken
+        // with piramideActual still 1, so the captured bottom line always reads PYRAMID-01.
+        else if (!IsExpanded && Math.Min(99, Loop * 15 + Pyramid + 1) is var shown && shown != 1)
+            PatchPyramidNumber(vram, regs, 1, shown);
         if (Player != null)
         {
             int names = (regs[2] & 15) << 10;
@@ -415,7 +423,7 @@ public sealed class RoomViewerSession
     {
         if(pyramid<0 || pyramid>=PyramidCount)throw new ArgumentOutOfRangeException(nameof(pyramid));
         ChangePyramid(pyramid-Pyramid);
-        _completedPyramids.Clear(); GameComplete=false; _ending=null; Loop=0;
+        _completedPyramids.Clear(); GameComplete=false; _ending=null; Loop=0; _demo=null; DemoFinished=false;
         _life=new PlayerLifeCycle(_death); _extraLife.Reset();
         byte[] sat = _capture.Read("first-room-native-sat.bin");
         InitializeItems();
@@ -439,6 +447,28 @@ public sealed class RoomViewerSession
         }
         PlaceAtStageStart(sat);
     }
+    /// <summary>The cartridge's recorded title demo; null on the expanded disk.</summary>
+    public AttractDemoProfile? AttractDemo { get; }
+    /// <summary>
+    /// Native SetDemo: a new game in the demo's pyramid, entered through its door, with the recorded controls.
+    /// The original only starts the in-game music when the player is in control, so the demo is silent apart
+    /// from its effects.
+    /// </summary>
+    public void StartAttractDemo(AttractDemoProfile profile)
+    {
+        if(IsExpanded) throw new InvalidOperationException("The attract demo belongs to the cartridge.");
+        StartPlayerLab(profile.Pyramid-1);
+        int slot=profile.EntryDirection switch {1=>0,2=>1,4=>2,8=>3,_=>throw new InvalidDataException("Invalid demo entry direction.")};
+        var door=_exits.Single(d=>d.Door.Slot==slot); var p=door.Door.Position!;
+        Room=p.Room; _attemptX=p.Room*256+p.X-7; _attemptY=p.Y;
+        Player=CreatePlayer(p.Room*256+p.X+8,p.Y-8);
+        door.StartEntry(); door.ApplyMap(_items!.Map);
+        _activeExit=door; _doorTransit=new ExitTransit(door,Player.X,Player.Y,0,incoming:true);
+        Player.SetDoorPose(Player.X,Player.Y,0,1,1);
+        _demo=new AttractDemoInput(profile);
+        _items!.ScoreLocked=true;
+        _sounds.Clear();
+    }
     private void PlaceAtStageStart(byte[] sat)
     {
         _attemptX=sat[17]; _attemptY=sat[16]+1;
@@ -446,7 +476,7 @@ public sealed class RoomViewerSession
         Room=_attemptX/256;
         Player = CreatePlayer(_attemptX, _attemptY);
     }
-    public void EndPlayerLab() { _worldMap=null; _ending=null; Loop=0; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
+    public void EndPlayerLab() { _worldMap=null; _ending=null; Loop=0; _demo=null; DemoFinished=false; GameComplete=false; _doorTransit=null; _activeExit=null; _sounds.Clear(); _sounds.Enqueue(0); Player = null; _items = null; _life=null; _knives.Clear(); _mummies.Clear(); }
     public bool StepPlayer(int input)
     {
         if (Player == null || _items == null) return false;
@@ -454,8 +484,11 @@ public sealed class RoomViewerSession
         if(LifeState!=PlayerLifeState.Alive)
         {
             int lifeVersion=_life.Version;
+            // Native tickMuerto: in the demo, once the death music ends the game returns to the logo.
+            if(_demo!=null && LifeState==PlayerLifeState.Wiping) { DemoFinished=true; return false; }
             if(LifeState!=PlayerLifeState.Wiping) _worldTick=(_worldTick+1)&255;
             if(_life.Step()) { RestartAttempt(); return true; }
+            if(_demo!=null && LifeState==PlayerLifeState.Wiping) { DemoFinished=true; return true; }
             if (LifeState == PlayerLifeState.GameOver && lifeVersion != _life.Version) _sounds.Enqueue(26);
             return lifeVersion!=_life.Version;
         }
@@ -463,6 +496,12 @@ public sealed class RoomViewerSession
         if(_ending!=null) return StepEnding();
         if(_worldMap!=null) return StepWorldMap();
         if(_doorTransit!=null) return StepDoorTransit();
+        if(_demo!=null)
+        {
+            // Native ControlProtaDemo replaces the controls; the call that reads the end marker still plays.
+            if(_demo.Ended) { DemoFinished=true; return false; }
+            input=_demo.Next();
+        }
         int previousPhase = NativeRoomAnimation.PhaseAt(_animationTick);
         bool rotationChanged=false;
         int version = _items.Version;
@@ -572,7 +611,8 @@ public sealed class RoomViewerSession
             exit.FinishEntry(completed); exit.ApplyMap(_items!.Map,erase:!completed);
             _items.RefreshKnifeBackgrounds();
             Player=CreatePlayer(transit.X,transit.Y);
-            _doorTransit=null; _activeExit=null; _sounds.Enqueue(11);
+            _doorTransit=null; _activeExit=null;
+            if(_demo==null) _sounds.Enqueue(11);
         }
         return true;
     }

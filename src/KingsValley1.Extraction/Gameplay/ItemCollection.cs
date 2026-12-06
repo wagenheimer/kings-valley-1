@@ -32,6 +32,8 @@ public sealed class ItemCollection
     public HeldTool Held { get; private set; }
     public int? HeldKnifeIndex { get; private set; }
     public int Score { get; private set; }
+    /// <summary>Native <c>SumaPuntos</c> adds nothing while the player is not in control (the title demo).</summary>
+    public bool ScoreLocked { get; set; }
     public int GemsCollected { get; private set; }
     public int Version { get; private set; }
     public IReadOnlySet<int> Removed => _removed;
@@ -131,7 +133,7 @@ public sealed class ItemCollection
             Map[p.Y][p.X]=tile is 0x21 or 0x22?tile+16:0x30;
         }
     }
-    public void AddScore(int points) { Score=(Score+points)%1_000_000; Version++; }
+    public void AddScore(int points) { if (ScoreLocked) return; Score=(Score+points)%1_000_000; Version++; }
     public void ConsumeHeldTool() { Held = HeldTool.None; HeldKnifeIndex = null; Version++; }
     public void ReturnKnife(int index, int x, int y, int backing)
     {
@@ -150,7 +152,7 @@ public sealed class ItemCollection
                 if (!_rules.Touches(x, y, obj.Position.X, obj.Position.Y)) continue;
                 Version++;
                 SoundRequested?.Invoke(kind == "gem" ? 9 : 4);
-                if (kind == "gem") { _pending.Add(i); Score = (Score+500)%1_000_000; }
+                if (kind == "gem") { _pending.Add(i); if (!ScoreLocked) Score = (Score+500)%1_000_000; }
                 else
                 {
                     Held = kind == "knife" ? HeldTool.Knife : HeldTool.Pickaxe;
