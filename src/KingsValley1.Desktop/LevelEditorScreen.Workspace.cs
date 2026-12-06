@@ -129,6 +129,7 @@ internal sealed partial class LevelEditorScreen
             batch.Draw(TileTexture(id), new Rectangle(area.X + 2, area.Y + 2, size, size), Color.White);
             bool chosen = _editor.PaintTile == id && !_objectsCategory;
             Outline(batch, area, chosen ? Accent : area.Contains(_pointer) ? Color.White : PanelBorder);
+            _demoTargets["tile:" + id.ToString("X2")] = area;
             _panelHits.Add((area, () => { _editor.PaintTile = (byte)id; if (_editor.Tool is not (EditorTool.Paint or EditorTool.Fill)) SetTool(EditorTool.Paint); }));
         }
         return y + (_palette.Count + columns - 1) / columns * cell;
@@ -368,7 +369,7 @@ internal sealed partial class LevelEditorScreen
         Outline(batch, area, selected ? Accent : hot ? Color.White * 0.7f : PanelBorder);
         var color = !enabled ? new Color(90, 90, 110) : selected ? Accent : Color.White;
         _font.DrawCentered(batch, Fit(label, CharsFor(area.Width - 4)), area.Center.X, area.Y + (area.Height - PixelFont.GlyphHeight) / 2, color);
-        if (enabled) _panelHits.Add((area, click));
+        if (enabled) { _panelHits.Add((area, click)); _demoTargets.TryAdd("button:" + label, area); }
     }
 
     private void NewLevel() => Guard("start a new level", () => { Replace(BlankLevel(), null); Say("New blank level."); });

@@ -108,14 +108,41 @@ internal sealed partial class RoomViewerGame : Game
             PreferredBackBufferWidth = WindowSizing.DefaultWidth,
             PreferredBackBufferHeight = WindowSizing.DefaultHeight,
             SynchronizeWithVerticalRetrace = true,
-            IsFullScreen = evidence == null && _preferences.Fullscreen
+            IsFullScreen = evidence == null && !FrameCapture.Deterministic && _preferences.Fullscreen
         };
         // Evidence and editor smoke runs keep the fixed 1024x848 window they were measured with.
-        if (evidence == null && editorSmoke == null && !_graphics.IsFullScreen) FitWindowToScreen();
+        if (evidence == null && editorSmoke == null && !_graphics.IsFullScreen && !ApplyRequestedWindowSize()) FitWindowToScreen();
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
         IsFixedTimeStep = true;
         TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 60);
+        if (FrameCapture.Deterministic)
+        {
+            // One tick per drawn frame: a capture plays back at exactly 60 fps however slowly it was saved.
+            IsFixedTimeStep = false;
+            _graphics.SynchronizeWithVerticalRetrace = false;
+        }
+    }
+
+    /// <summary><c>KV1_START=pyramid</c> (1-based, entering through the door) or <c>pyramid,room,x,y</c> (standing there).</summary>
+    private static (int Pyramid, (int Room, int X, int Y)? At)? StartAtRequest()
+    {
+        string? text = Environment.GetEnvironmentVariable("KV1_START");
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        int[] parts = text.Split(',').Select(int.Parse).ToArray();
+        return parts.Length == 4 ? (parts[0] - 1, (parts[1], parts[2], parts[3])) : (parts[0] - 1, null);
+    }
+
+    /// <summary><c>KV1_WINDOW=WIDTHxHEIGHT</c> fixes the window size, for captures and screenshots.</summary>
+    private bool ApplyRequestedWindowSize()
+    {
+        string? requested = Environment.GetEnvironmentVariable("KV1_WINDOW");
+        var parts = requested?.Split('x', 'X');
+        if (parts is not { Length: 2 } || !int.TryParse(parts[0], out int width) || !int.TryParse(parts[1], out int height)) return false;
+        _graphics.PreferredBackBufferWidth = width;
+        _graphics.PreferredBackBufferHeight = height;
+        Console.WriteLine($"[Video] KV1_WINDOW -> window {width}x{height}");
+        return true;
     }
 
     /// <summary>
@@ -201,7 +228,15 @@ internal sealed partial class RoomViewerGame : Game
             texture.SetData(Colors(session.KnifePoseIndices(pattern), transparent: true));
             _knifePoses[pattern] = texture;
         }
-        if (_motionSmoke || _startLab)
+        if (_evidence == null && !_inStartup && StartAtRequest() is { } start)
+        {
+            // KV1_START: straight into a pyramid, for captures of a single scene.
+            _titlePhase = TitlePhase.None;
+            _lab = true;
+            session.StartPlayerLab(start.Pyramid, enterThroughDoor: start.At == null, startAt: start.At);
+            Console.WriteLine($"[Demo] KV1_START pyramid {start.Pyramid + 1} at {start.At?.ToString() ?? "the entry door"}");
+        }
+        else if (_motionSmoke || _startLab)
         {
             if (_evidence == null && !_inStartup && (session.HasKonamiLogo || session.HasTitleScreen))
             {
@@ -279,7 +314,7 @@ internal sealed partial class RoomViewerGame : Game
         _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         DrawSessionScene(new NativeViewport(0, 0, 256, 192, 1));
         _batch.End();
-        GraphicsDevice.SetRenderTarget(null);
+        FrameCapture.BindScreen(GraphicsDevice);
         var pixels = new Color[256 * 192];
         _shotTarget.GetData(pixels);
         using var ms = new MemoryStream();
@@ -619,7 +654,12 @@ internal sealed partial class RoomViewerGame : Game
                 RefreshSaveSlots();
                 break;
             case MenuAction.LoadSaveStateSlot when _session != null:
-                _session.RestoreSaveState(_saveStates.Load(_session.SourceSha1, _systemMenu.SelectedSaveSlot));
+                try { _session.RestoreSaveState(_saveStates.Load(_session.SourceSha1, _systemMenu.SelectedSaveSlot)); }
+                catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or IOException)
+                {
+                    Console.WriteLine($"[SaveState] slot {_systemMenu.SelectedSaveSlot} not loaded: {error.Message}");
+                    break;
+                }
                 _titlePhase = TitlePhase.None;
                 _lab = true;
                 DispatchAudio();
@@ -687,14 +727,18 @@ internal sealed partial class RoomViewerGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        var keys = Keyboard.GetState();
-        var pad = GamePad.GetState(PlayerIndex.One);
-        var mouse = Mouse.GetState();
+        // A recording counts only the ticks the game runs: an unfocused window pauses the game, and its replay.
+        if (DemoInput.Active || IsActive || _evidence != null || _editorSmoke != null) DemoInput.Tick();
+        if (DemoInput.Finished) { Exit(); return; }
+        DemoInput.Resolver = ResolveDemoTarget;
+        var keys = DemoInput.Keyboard();
+        var pad = DemoInput.Pad();
+        var mouse = DemoInput.Mouse();
         var viewport = NativeViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
         bool Pressed(Keys key) => keys.IsKeyDown(key) && !_previous.IsKeyDown(key);
         bool dirty = false;
         if (_editorSmoke != null) StepEditorSmoke();
-        if (!IsActive && _evidence == null && _editorSmoke == null) { _audio?.Update(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
+        if (!IsActive && _evidence == null && _editorSmoke == null && !FrameCapture.Deterministic) { _audio?.Update(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
         if (_editorScreen != null && !Playing && !_inStartup)
         {
             _editorScreen.Update(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
@@ -851,6 +895,7 @@ internal sealed partial class RoomViewerGame : Game
                 }
             }
             if (_session.StepPlayer(input)) dirty = true;
+            DemoTrace.Write(_session, input);
             if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.GameComplete))
             { EndTest("Level cleared! Back in the editor."); _previous = keys; base.Update(gameTime); return; }
             if (_customPlaying && _session.GameComplete)
@@ -898,6 +943,27 @@ internal sealed partial class RoomViewerGame : Game
     }
 
     protected override void Draw(GameTime gameTime)
+    {
+        FrameCapture.BeginFrame(GraphicsDevice);
+        DrawFrame(gameTime);
+        DemoInput.DrawCursor(GraphicsDevice, _batch);
+        GameAudio.RenderCaptureFrame(_audio);
+        FrameCapture.Capture(GraphicsDevice, _batch);
+    }
+
+    /// <summary>A demo target in window pixels: the editor's named controls, or <c>game:x,y</c> in native pixels.</summary>
+    private Point? ResolveDemoTarget(string target)
+    {
+        if (target.StartsWith("game:", StringComparison.Ordinal))
+        {
+            var parts = target[5..].Split(',');
+            var viewport = NativeViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
+            return new Point(viewport.X + int.Parse(parts[0]) * viewport.Width / 256, viewport.Y + int.Parse(parts[1]) * viewport.Height / 192);
+        }
+        return _editorScreen != null && !Playing && !_inStartup ? _editorScreen.ResolveDemoTarget(target) : null;
+    }
+
+    private void DrawFrame(GameTime gameTime)
     {
         int width = GraphicsDevice.PresentationParameters.BackBufferWidth;
         int height = GraphicsDevice.PresentationParameters.BackBufferHeight;
@@ -964,7 +1030,7 @@ internal sealed partial class RoomViewerGame : Game
             if (_systemMenu.IsOpen || _titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) _batch.Draw(_uiTarget, target, Color.White);
         }
         _batch.End();
-        GraphicsDevice.SetRenderTarget(null);
+        FrameCapture.BindScreen(GraphicsDevice);
         GraphicsDevice.Clear(Color.Black);
         _batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
         _batch.Draw(_sceneTarget, new Rectangle(0, 0, width, height), Color.White);
@@ -1195,6 +1261,8 @@ internal sealed partial class RoomViewerGame : Game
     protected override void OnExiting(object sender, ExitingEventArgs args)
     {
         _editorScreen?.FlushRecovery();
+        DemoInput.SaveRecording();
+        GameAudio.SaveCaptureMix();
         base.OnExiting(sender, args);
     }
 

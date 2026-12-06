@@ -132,6 +132,7 @@ internal sealed partial class LevelEditorScreen
             Outline(batch, hit, PanelBorder);
             _font.DrawString(batch, label, x, y, Color.White);
             _panelHits.Add((hit, action));
+            _demoTargets["button:" + label] = hit;
             x += PixelFont.MeasureWidth(label) + 18;
         }
     }

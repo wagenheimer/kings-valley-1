@@ -74,14 +74,14 @@ internal sealed partial class LevelEditorScreen : IDisposable
     /// <summary>Takes the current keys and buttons as already handled, so a key that left another screen does not act here.</summary>
     public void ResyncInput()
     {
-        _previousKeys = Keyboard.GetState();
-        _previousMouse = Mouse.GetState();
+        _previousKeys = DemoInput.Keyboard();
+        _previousMouse = DemoInput.Mouse();
     }
 
     public void Update(int backBufferWidth, int backBufferHeight)
     {
-        var keys = Keyboard.GetState();
-        var mouse = Mouse.GetState();
+        var keys = DemoInput.Keyboard();
+        var mouse = DemoInput.Mouse();
         Resize(backBufferWidth, backBufferHeight);
         if (_modal != Modal.None) HandleModalKeys(keys);
         else HandleKeys(keys);

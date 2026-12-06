@@ -22,7 +22,7 @@ internal sealed partial class LevelEditorScreen
 
     private void HandlePad()
     {
-        var pad = GamePad.GetState(PlayerIndex.One);
+        var pad = DemoInput.Pad();
         if (!pad.IsConnected) { _previousPad = pad; return; }
         var direction = Direction(pad);
         _padHeld = direction == Point.Zero ? 0 : _padHeld + 1;

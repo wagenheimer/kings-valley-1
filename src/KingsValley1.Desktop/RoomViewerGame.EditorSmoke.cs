@@ -190,7 +190,9 @@ internal sealed partial class RoomViewerGame
     }
 
     /// <summary>The smoke run keeps its levels and recovery copy in its own folder, never the player's.</summary>
-    private string EditorDataRoot => _editorSmoke != null ? Path.Combine(_editorSmoke, "user-data") : _cacheRoot;
+    /// <remarks><c>KV1_USER_DATA</c> gives captures their own level folder too.</remarks>
+    private string EditorDataRoot => _editorSmoke != null ? Path.Combine(_editorSmoke, "user-data")
+        : Environment.GetEnvironmentVariable("KV1_USER_DATA") is { Length: > 0 } userData ? userData : _cacheRoot;
 
     /// <summary>D-pad or left stick moves and climbs, A jumps or uses the held tool, as the keyboard's arrows and space do.</summary>
     private static int PadGameInput(GamePadState pad)

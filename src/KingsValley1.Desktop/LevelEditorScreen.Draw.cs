@@ -16,6 +16,8 @@ internal sealed partial class LevelEditorScreen
     private RenderTarget2D _target;
     private readonly Dictionary<int, Texture2D> _tileTextures = [];
     private readonly List<(Rectangle Area, Action Click)> _panelHits = [];
+    // Named controls of the last frame, in logical pixels, for scripted demos (button:LABEL, tile:HEX, row:N).
+    private readonly Dictionary<string, Rectangle> _demoTargets = new(StringComparer.OrdinalIgnoreCase);
     private bool _help;
     private Point? _flash;
 
@@ -34,6 +36,7 @@ internal sealed partial class LevelEditorScreen
         _device.SetRenderTarget(_target);
         _device.Clear(Color.Black);
         _panelHits.Clear();
+        _demoTargets.Clear();
         _sharpQueue.Clear();
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         DrawWorkspace(batch);
@@ -53,7 +56,7 @@ internal sealed partial class LevelEditorScreen
             }
             batch.End();
         }
-        _device.SetRenderTarget(null);
+        FrameCapture.BindScreen(_device);
         _device.Clear(Color.Black);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
         batch.Draw(_target, _screen, Color.White);
@@ -137,6 +140,7 @@ internal sealed partial class LevelEditorScreen
         var area = new Rectangle(x - 1, y - 1, 70, 9);
         if (selected) batch.Draw(_font.Pixel, area, new Color(60, 60, 120));
         _font.DrawString(batch, label, x + 1, y, selected ? Accent : Color.White);
+        _demoTargets.TryAdd("button:" + label, area);
         _panelHits.Add((area, click));
     }
 

@@ -365,6 +365,7 @@ internal sealed partial class LevelEditorScreen
             var hit = new Rectangle(x - 2, y - 1, 182, 10);
             if (r == _browserCursor) batch.Draw(_font.Pixel, hit, new Color(60, 60, 120));
             _font.DrawString(batch, Fit(row.Label, 30), x, y, RowColor(row, r == _browserCursor));
+            _demoTargets["row:" + r] = hit;
             _panelHits.Add((hit, () => { if (_browserCursor == r) ActivateHighlighted(); else _browserCursor = r; }));
             y += 11;
         }
@@ -397,6 +398,7 @@ internal sealed partial class LevelEditorScreen
                 ? $"{level.Rooms} ROOM(S)  {level.Objects.Count(o => o.Kind == ObjectKinds.Gem)} GEMS  {level.Objects.Count(o => o.Kind == ObjectKinds.Mummy)} MUMMIES"
                 : "";
             _font.DrawString(batch, Fit(summary, 34), card.X + 4, card.Y + 102, Dim);
+            _demoTargets["row:" + r] = card;
             _panelHits.Add((card, () => { if (_browserCursor == r) ActivateHighlighted(); else _browserCursor = r; }));
         }
     }
