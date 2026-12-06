@@ -48,7 +48,8 @@ public static class ExpandedContentExtractor
   Directory.CreateDirectory(presentation);
   ExtractTitleScreens(disk,presentation);
   ExpandedMapExtractor.Extract(disk,presentation,log);
-  File.WriteAllText(Path.Combine(output,"expanded-profile.json"),JsonSerializer.Serialize(new{SourceSha1=ExpandedDisk.Sha1,GraphicsRevision=7,NativeGameplayVideoRoutine=0x8466,GameplayBackdropRegister=disk.Program[0x8467],NativeFontRoutine=0x86C0,NativeHudRoutine=0x85EC}));
+  ExpandedEndingExtractor.Extract(disk,presentation,log);
+  File.WriteAllText(Path.Combine(output,"expanded-profile.json"),JsonSerializer.Serialize(new{SourceSha1=ExpandedDisk.Sha1,GraphicsRevision=8,NativeGameplayVideoRoutine=0x8466,GameplayBackdropRegister=disk.Program[0x8467],NativeFontRoutine=0x86C0,NativeHudRoutine=0x85EC}));
   File.WriteAllText(Path.Combine(output,"expanded-stage-inventory.json"),JsonSerializer.Serialize(disk.Stages));
   if(failures!=0)throw new InvalidDataException($"Expanded native room comparisons failed in {failures} rooms.");
   void Write(string name,byte[] bytes)=>File.WriteAllBytes(Path.Combine(rooms,name),bytes);

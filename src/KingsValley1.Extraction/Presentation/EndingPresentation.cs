@@ -9,15 +9,22 @@ public sealed record EndingSpan(int Address, byte[] Bytes);
 public sealed record EndingFrame(EndingSpan[] Spans, byte[] Registers);
 
 /// <summary>
+/// Per-call extras of an ending whose program differs from the cartridge's: the first frame on which the native
+/// timer advances, and the sounds started on each frame (remake sound ids).
+/// </summary>
+public sealed record EndingEvents(int TimerFrame, Dictionary<int, int[]> Sounds);
+
+/// <summary>
 /// The cartridge's native ending, captured from the user's ROM by the bootstrap: the VRAM when the ending
 /// starts (the GOAL map) and the changes of each following native logic call. Playback applies one frame per
 /// session step. <see cref="MusicFrame"/> is the call that starts the in-game music; <see cref="BonusFrame"/>
-/// is the call that shows SPECIAL BONUS, adds a life and awards 10,000 points.
+/// is the call that shows SPECIAL BONUS, adds a life and awards 10,000 points; −1 when the ending has no bonus
+/// (the expanded disk). <see cref="Events"/> holds the disk's per-call timer and sounds.
 /// </summary>
 public sealed class EndingPresentation(byte[] start, byte[] registers, EndingFrame[] frames, int musicFrame, int bonusFrame)
 {
     public const string VramName = "ending.vram.bin", RegistersName = "ending.registers.bin";
-    public const string FramesName = "ending.frames.bin", AuditName = "ending-audit.json";
+    public const string FramesName = "ending.frames.bin", AuditName = "ending-audit.json", EventsName = "ending-events.json";
     private const int VramSize = 16384;
 
     public byte[] Start => start;
@@ -25,6 +32,7 @@ public sealed class EndingPresentation(byte[] start, byte[] registers, EndingFra
     public IReadOnlyList<EndingFrame> Frames => frames;
     public int MusicFrame => musicFrame;
     public int BonusFrame => bonusFrame;
+    public EndingEvents? Events { get; init; }
 
     /// <summary>Rebuilds the VRAM after <paramref name="frame"/> (−1 is the starting screen).</summary>
     public byte[] VramAt(int frame)
@@ -52,6 +60,7 @@ public sealed class EndingPresentation(byte[] start, byte[] registers, EndingFra
             writer.Write((ushort)frame.Spans.Length);
             foreach (var span in frame.Spans) { writer.Write((ushort)span.Address); writer.Write((ushort)span.Bytes.Length); writer.Write(span.Bytes); }
         }
+        if (Events != null) File.WriteAllText(Path.Combine(directory, EventsName), JsonSerializer.Serialize(Events));
     }
 
     public static bool Exists(string directory) =>
@@ -69,7 +78,7 @@ public sealed class EndingPresentation(byte[] start, byte[] registers, EndingFra
         if (start.Length != VramSize || regs.Length != 8) throw new InvalidDataException("The native ending capture is incomplete.");
         using var reader = new BinaryReader(File.OpenRead(Path.Combine(directory, FramesName)));
         int count = reader.ReadInt32(), music = reader.ReadInt32(), bonus = reader.ReadInt32();
-        if (count <= 0 || count > 4000 || music < 0 || bonus <= music || bonus >= count) throw new InvalidDataException("The native ending stream header is invalid.");
+        if (count <= 0 || count > 4000 || music < 0 || music >= count || (bonus != -1 && (bonus <= music || bonus >= count))) throw new InvalidDataException("The native ending stream header is invalid.");
         var frames = new EndingFrame[count];
         for (int f = 0; f < count; f++)
         {
@@ -84,7 +93,14 @@ public sealed class EndingPresentation(byte[] start, byte[] registers, EndingFra
             frames[f] = new EndingFrame(spans, frameRegs);
         }
         if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("The native ending stream has trailing data.");
-        return new EndingPresentation(start, regs, frames, music, bonus);
+        EndingEvents? events = null;
+        string eventsPath = Path.Combine(directory, EventsName);
+        if (File.Exists(eventsPath))
+        {
+            events = JsonSerializer.Deserialize<EndingEvents>(File.ReadAllBytes(eventsPath)) ?? throw new InvalidDataException("The native ending events are empty.");
+            if (events.TimerFrame < 0 || events.TimerFrame >= count || events.Sounds.Keys.Any(f => f < 0 || f >= count)) throw new InvalidDataException("The native ending events are out of range.");
+        }
+        return new EndingPresentation(start, regs, frames, music, bonus) { Events = events };
     }
 }
 
@@ -99,13 +115,16 @@ public sealed class EndingSequence(EndingPresentation data)
     public bool Complete => Calls >= data.Frames.Count;
     public byte[] Vram => _vram;
     public byte[] Registers => _registers;
+    public EndingPresentation Data => data;
     public bool MusicStarted => Calls == data.MusicFrame + 1;
     public bool BonusAwarded => Calls == data.BonusFrame + 1;
     /// <summary>
-    /// The native timer stands still while the wipe draws the scene and Vick is placed (sub-states 0 and 1) and
-    /// advances on every call from sub-state 2 on, two calls after the music starts.
+    /// The cartridge's timer stands still while the wipe draws the scene and Vick is placed (sub-states 0 and 1) and
+    /// advances on every call from sub-state 2 on, two calls after the music starts. The disk records its own first frame.
     /// </summary>
-    public bool TimerRunning => Calls >= data.MusicFrame + 3;
+    public bool TimerRunning => Calls >= (data.Events?.TimerFrame ?? data.MusicFrame + 2) + 1;
+    /// <summary>The sounds the last played call started (only for endings captured with <see cref="EndingEvents"/>).</summary>
+    public int[] Sounds => Calls > 0 && data.Events?.Sounds.TryGetValue(Calls - 1, out var ids) == true ? ids : [];
 
     public void Step()
     {

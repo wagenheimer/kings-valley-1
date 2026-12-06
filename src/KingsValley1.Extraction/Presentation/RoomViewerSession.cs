@@ -191,7 +191,7 @@ public sealed class RoomViewerSession
         _worldMapProfile=IsExpanded?disk!.WorldMap:WorldMapProfile.FromCartridge(cartridge);
         string presentation=Path.GetFullPath(Path.Combine(captures,"..","Presentation"));
         if(File.Exists(Path.Combine(presentation,"world-map-audit.json"))) _mapPresentation=WorldMapPresentation.Load(presentation,_inventory.SourceSha1);
-        if(!IsExpanded && EndingPresentation.Exists(presentation)) _endingPresentation=EndingPresentation.Load(presentation,_inventory.SourceSha1);
+        if(EndingPresentation.Exists(presentation)) _endingPresentation=EndingPresentation.Load(presentation,_inventory.SourceSha1);
         if(!IsExpanded) AttractDemo=AttractDemoProfile.FromCartridge(cartridge);
         if(!IsExpanded && new[]{"title-intro","title-start","title-demo"}.All(stem=>NativeFrameStream.Exists(presentation,stem)))
         {
@@ -352,9 +352,10 @@ public sealed class RoomViewerSession
     {
         if(_ending!=null)
         {
-            // The native frame already holds Vick and the text; only the HUD numbers are the player's own.
+            // The native frame already holds Vick and the text; only the HUD numbers are the player's own. Frames
+            // without the HUD (the disk keeps the GOAL map, which has none, while its palace is drawn) stay as they are.
             byte[] endingVram=_ending.Vram.ToArray(),endingRegs=_ending.Registers;
-            WriteHud(endingVram,endingRegs);
+            if(endingVram[((endingRegs[2]&15)<<10)+28]!=0) WriteHud(endingVram,endingRegs);
             if(LifeState==PlayerLifeState.Wiping)
             {
                 int names=(endingRegs[2]&15)<<10;
@@ -722,7 +723,7 @@ public sealed class RoomViewerSession
             if(map.IsGoal)
             {
                 _doorTransit=null;_activeExit=null;_sounds.Enqueue(0);
-                // A custom level and the disk edition stop at GOAL; the cartridge plays its native ending.
+                // A custom level stops at GOAL; the cartridge and the disk play their native endings.
                 if(_customLevel || _endingPresentation==null) GameComplete=true;
                 else { _worldMap=null; _ending=new EndingSequence(_endingPresentation); }
             }
@@ -744,7 +745,8 @@ public sealed class RoomViewerSession
         }
         ending.Step();
         if(ending.TimerRunning) _worldTick=(_worldTick+1)&255;
-        if(ending.MusicStarted) _sounds.Enqueue(11);
+        if(ending.Data.Events!=null) foreach(int sound in ending.Sounds) _sounds.Enqueue(sound);
+        else if(ending.MusicStarted) _sounds.Enqueue(11);
         if(ending.BonusAwarded)
         {
             // Native showSpecialBonus: VidaExtra (life + sound 8A), then SumaPuntos twice with 5,000.

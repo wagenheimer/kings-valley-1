@@ -80,8 +80,33 @@ All four revisions (`dda0`, `bbbb`, `43dc`, `a438`) give 215 entry calls on both
 
 Saves keep the loop number and the ending position. A save made during the ending resumes it at the same call.
 
+## The expanded disk's ending
+
+The 1988 disk has its own ending: state 10 runs `$C83F` (reached through the jump table at `$B939`), a palace interior where figures appear in the doorways and walk, in eight sub-states. It has no SPECIAL BONUS and does not change the score.
+
+**Capture.** `ExpandedEndingExtractor` loads the disk program in MiniMsx, runs the disk's own GOAL map of pyramid 60 until the program enters state 10, then calls the disk's per-frame routine (`$81B6`: timer, state dispatch through the table at `$81CD`, post-frame sprite and sound work) once per logic call until the game leaves for stage clear. Each call is stored as VRAM changes, like the cartridge capture. A small trampoline in free RAM in front of the sound routine `$8EB5` logs every sound request without changing the routine. The capture is accepted only if:
+
+- the sub-states run 0 to 7 in order;
+- the music starts and the timer then runs;
+- every requested sound exists in the disk's audio package;
+- replaying the stored frames rebuilds the final VRAM.
+
+| Measure | Value |
+| --- | --- |
+| Calls in state 10 | 912 |
+| Sub-states start on call | 1, 33, 34, 162, 690, 722, 817, 849 |
+| Music (native `93h`, remake id 19) | call 33 |
+| Timer runs from | call 34 |
+| Other sounds | the pickaxe thud (`45h`) 30 times as the figures walk, a chime (`16h`, remake id 22) on call 754 |
+
+The disk's audio package gained those two sounds (19 entries instead of 17), and the disk graphics revision went to 8, so older disk caches are regenerated.
+
+**Playback.** The session plays the disk's ending exactly as it plays the cartridge's, with the sounds and the timer start read from the capture (`ending-events.json`). The HUD numbers are only written on frames where the native picture shows the HUD, so the GOAL map frames before the palace stay clean. After the last call come stage clear, the wipe and the second loop from pyramid 1.
+
+**Verification.** `KingsValley1.Probe <disk> <new-directory> --audit-expanded-ending` replays the stored ending through `RoomViewerSession`. After every step the game timer equals the native timer of that call and the queued sounds equal the native requests (912 calls, 0 differences). The session then plays the 33-step wipe and starts loop 2 in pyramid 1.
+
 ## Not covered yet
 
 - **Custom levels.** Finishing a custom level from the level editor still ends at GOAL.
-- **The expanded disk.** The 1988 disk keeps the GOAL hold. Its state-10 routine lives at disk address `$C83F` and is a different, longer sequence: a palace interior with walking figures, eight sub-states and about 880 calls in an isolated run. It needs its own capture, driven by the disk's real game loop, before it can be played.
+- **The disk's second-loop entry.** The disk's state 4 reads files from the disk, which the isolated program run does not provide, so the disk's entry into loop 2 is not compared call by call; it follows the cartridge's verified order.
 - **Independent verification.** The capture is native code inside MiniMsx. Comparison against openMSX or real hardware is still separate work.

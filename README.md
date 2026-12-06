@@ -67,7 +67,7 @@ Everything below was compared against the cartridge's own routines, not against 
 | Mummies | All five native types: thinking, chasing, jumps, falls, stairs, appearance and disappearance. | 342,000 AI updates ([mummies](docs/MUMMY_GAMEPLAY.md)) |
 | Death and retries | Mummy contact, trap walls and the F2 key; freeze, native delay and column wipe, score kept, reserve lost, the native entry replayed through the door, native Game Over. | 12,600 contact cases, plus the retry entry after contact and after F2 compared call by call on four revisions ([death](docs/PLAYER_DEATH.md)) |
 | Exits | Closed exit, lever jump, opening animation, completion bonus and linked-pyramid travel. | [Exit progression](docs/EXIT_PROGRESSION.md) |
-| Ending | The cartridge's native ending after the GOAL map: night scene, Vick's high jump, CONGRATULATIONS / SPECIAL BONUS (+10,000 and a life), then a second, harder loop from pyramid 1. | 420 native calls recorded from each of four revisions ([ending](docs/ENDING.md)) |
+| Ending | The cartridge's native ending after the GOAL map: night scene, Vick's high jump, CONGRATULATIONS / SPECIAL BONUS (+10,000 and a life), then a second, harder loop from pyramid 1. The disk plays its own palace ending with its music. | 420 native calls recorded from each of four revisions; 912 disk calls with timer and sounds compared ([ending](docs/ENDING.md)) |
 | Title demo | An idle cartridge title plays the original demo: pyramid 5 through the right door, the recorded controls, no score, back to the title when Vick dies or a key is pressed. | 1,995 gameplay calls matched with 0 differences on four revisions ([title demo](docs/ATTRACT_DEMO.md)) |
 | Room scrolling | Leaving a room on the cartridge or the disk scrolls the screen like the original: sprites hidden, eight views four columns apart at three frames each, then Vick at X 04 of the next room (or F0 of the previous one). | 49 injected edge cases in all seven two-room pyramids on four revisions, plus 210 disk cases, every call compared with native VRAM ([room scrolling](docs/ROOM_SCROLL.md)) |
 | Trap walls | Falling walls in seven cartridge pyramids, with the first program's and the corrected program's own rules; a grounded Vick under one is crushed. | 39 cases (31,200 updates) per revision on four revisions, plus 90 disk cases ([trap walls](docs/TRAP_WALLS.md)) |
@@ -76,7 +76,7 @@ Everything below was compared against the cartridge's own routines, not against 
 
 | Title presentation | The cartridge's KONAMI logo, title drawing, PLAY START and demo wipes are replayed from native frames captured from the user's ROM; a new game starts its entry stairs on the native timer; Game Over returns to the title after the native 368-frame wait. | Every captured frame replayed against native VRAM, new-game entry 212 calls with 0 differences on four revisions ([title presentation](docs/TITLE_PRESENTATION.md)) |
 
-**Still unfinished:** the expanded disk's own ending, demo and editor, and part of
+**Still unfinished:** the expanded disk's own title demo and native editor, and part of
 the inter-stage presentation. The remake keeps its own main menu between the title and PLAY START.
 
 **Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or

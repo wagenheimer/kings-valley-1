@@ -97,12 +97,14 @@ public static class GameContentExtractor
         {
             Require("expanded-profile.json");
             using var expandedProfile=JsonDocument.Parse(File.ReadAllBytes(Resolve(directory,"expanded-profile.json")));
-            if(expandedProfile.RootElement.GetProperty("GraphicsRevision").GetInt32()!=7 || expandedProfile.RootElement.GetProperty("SourceSha1").GetString()!=sourceSha1 || expandedProfile.RootElement.GetProperty("GameplayBackdropRegister").GetInt32()!=0xE0)throw new InvalidDataException("Incompatible expanded graphics profile.");
+            if(expandedProfile.RootElement.GetProperty("GraphicsRevision").GetInt32()!=8 || expandedProfile.RootElement.GetProperty("SourceSha1").GetString()!=sourceSha1 || expandedProfile.RootElement.GetProperty("GameplayBackdropRegister").GetInt32()!=0xE0)throw new InvalidDataException("Incompatible expanded graphics profile.");
             Require("Presentation/konami-logo.vram.bin",16384);Require("Presentation/konami-logo.registers.bin",8);
             Require("Presentation/title.vram.bin",16384);Require("Presentation/title.registers.bin",8);
             Require("Presentation/world-map-audit.json");
             for(int page=1;page<=4;page++){Require($"Presentation/world-map-page-{page:D2}.vram.bin",16384);Require($"Presentation/world-map-page-{page:D2}.registers.bin",8);}
             WorldMapPresentation.Load(Resolve(directory,"Presentation"),sourceSha1);
+            foreach(string name in new[]{EndingPresentation.VramName,EndingPresentation.RegistersName,EndingPresentation.FramesName,EndingPresentation.AuditName,EndingPresentation.EventsName})Require("Presentation/"+name);
+            if(EndingPresentation.Load(Resolve(directory,"Presentation"),sourceSha1).Events==null)throw new InvalidDataException("The disk's ending is missing its sound and timer events.");
             Require("expanded-stage-inventory.json");Require("Rooms/room-audit.json");Require("Audio/native.msxaudio");Require("Audio/native.msxaudio.diagnostics.json");
             var stages=JsonSerializer.Deserialize<ExpandedStage[]>(File.ReadAllBytes(Resolve(directory,"expanded-stage-inventory.json")))??throw new InvalidDataException("Missing expanded inventory.");
             if(stages.Length!=60 || !stages.Select(s=>s.Number).SequenceEqual(Enumerable.Range(1,60)) || stages.Sum(s=>s.RoomCount)!=95)throw new InvalidDataException("Expanded inventory must cover all 60 pyramids and 95 rooms.");
@@ -119,10 +121,10 @@ public static class GameContentExtractor
             }
             Require("Rooms/first-room-native-sat.bin",128);Require("Rooms/first-room-native-sprite-patterns.bin",2048);
             using var diskAudio=MsxAudioLibrary.Load(Resolve(directory,"Audio/native.msxaudio"));
-            if(diskAudio.Manifest.Identity is not {Complete:true} diskIdentity || diskIdentity.RomSha1!=sourceSha1 || diskIdentity.ProfileId!="kv1-disk-native-psg" || diskIdentity.ProfileVersion!="1" || diskAudio.Songs.Count+diskAudio.Clips.Count!=17 || diskAudio.FindByOriginalId(1) is not {Loop:true,Music:false})throw new InvalidDataException("Expanded audio is incomplete or mismatched.");
+            if(diskAudio.Manifest.Identity is not {Complete:true} diskIdentity || diskIdentity.RomSha1!=sourceSha1 || diskIdentity.ProfileId!="kv1-disk-native-psg" || diskIdentity.ProfileVersion!="1" || diskAudio.Songs.Count+diskAudio.Clips.Count!=19 || diskAudio.FindByOriginalId(1) is not {Loop:true,Music:false})throw new InvalidDataException("Expanded audio is incomplete or mismatched.");
             using var soundReport=JsonDocument.Parse(File.ReadAllBytes(Resolve(directory,"Audio/native.msxaudio.diagnostics.json")));
             var sounds=soundReport.RootElement.GetProperty("Sounds").EnumerateArray().ToArray();
-            if(!soundReport.RootElement.GetProperty("Complete").GetBoolean() || soundReport.RootElement.GetProperty("SourceSha1").GetString()!=sourceSha1 || sounds.Length!=17 || sounds.Any(r=>r.GetProperty("Peak").GetDouble()<=0 || !r.GetProperty("LandingStopsChannel").GetBoolean()))throw new InvalidDataException("Expanded audio diagnostics failed.");
+            if(!soundReport.RootElement.GetProperty("Complete").GetBoolean() || soundReport.RootElement.GetProperty("SourceSha1").GetString()!=sourceSha1 || sounds.Length!=19 || sounds.Any(r=>r.GetProperty("Peak").GetDouble()<=0 || !r.GetProperty("LandingStopsChannel").GetBoolean()))throw new InvalidDataException("Expanded audio diagnostics failed.");
             return;
         }
         Require("Presentation/title.vram.bin", 16384);

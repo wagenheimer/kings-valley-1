@@ -12,7 +12,7 @@ public static class ExpandedAudioExtractor
   using var library=new MsxAudioLibrary("King's Valley expanded disk PSG audio");
   library.Manifest.Identity=new MsxAudioIdentity {GameId="kings-valley-1",Variant="expanded-disk",RomSha1=ExpandedDisk.Sha1,ProfileId="kv1-disk-native-psg",ProfileVersion="1",Complete=false};
   library.Manifest.Source="User disk; isolated original Z80 PSG sequencer at 60 Hz";
-  var names=new Dictionary<int,string>{{1,"fall"},{3,"door_spin"},{4,"pickup"},{5,"pickaxe"},{6,"knife_throw"},{7,"mummy_appear"},{8,"mummy_hit"},{9,"gem"},{10,"extra_life"},{11,"ingame"},{13,"door_close"},{15,"pyramid_bell"},{17,"map_fanfare"},{20,"stage_clear"},{23,"start_game"},{26,"game_over"},{29,"death"}};
+  var names=new Dictionary<int,string>{{1,"fall"},{3,"door_spin"},{4,"pickup"},{5,"pickaxe"},{6,"knife_throw"},{7,"mummy_appear"},{8,"mummy_hit"},{9,"gem"},{10,"extra_life"},{11,"ingame"},{13,"door_close"},{15,"pyramid_bell"},{17,"map_fanfare"},{20,"stage_clear"},{23,"start_game"},{26,"game_over"},{29,"death"},{19,"ending"},{22,"ending_chime"}};
   var diagnostics=new List<object>();
   foreach(var (id,name) in names)
   {
@@ -20,7 +20,7 @@ public static class ExpandedAudioExtractor
    foreach(ushort address in new ushort[]{0xD812,0xD820,0xD82E})m.Write(address,0);
    m.Write(0xD83B,0);m.ResetCapture(includeChipState:true);
    int nativeId=id switch {15=>17,17=>28,20=>31,23=>28,26=>37,29=>40,_=>id};
-   int command=nativeId|(id==5?0x40:id is 7 or 10 or 11 or 13 or 15 or 17 or 20 or 23 or 26?0x80:0);
+   int command=nativeId|(id==5?0x40:id is 7 or 10 or 11 or 13 or 15 or 17 or 19 or 20 or 23 or 26?0x80:0);
    m.CallRoutine(0x8EB5,a:(byte)command);
    var observer=new DriverStateObserver(new DriverObservationOptions{Required=true,ActiveAddresses=[0xD812,0xD820,0xD82E],StateRanges=[new DriverMemoryRange{Address=0xD810,Length=47}]});
    DriverLoop? loop=null;bool finished=false;int ticks=0;
@@ -42,7 +42,7 @@ public static class ExpandedAudioExtractor
    if(pcm.Peak<=0)throw new InvalidDataException($"Expanded sound {id} was silent.");
    bool landing=true;
    if(id==1){m.CallRoutine(0x8EB5,a:2);m.CallAddress(0x8F4E);landing=m.Memory(0xD82E)==0;if(!landing || loop==null)throw new InvalidDataException("Expanded native falling/landing contract failed.");}
-   bool music=id is 11 or 13 or 15 or 17 or 20 or 23 or 26 or 29;
+   bool music=id is 11 or 13 or 15 or 17 or 19 or 20 or 23 or 26 or 29;
    if(music)library.AddSong(name,name,vgm,loop!=null,vgm.LoopStartSeconds,vgm.LoopSeconds,id,"native-disk-psg");else library.AddClip(name,name,vgm,id,"native-disk-psg");
    diagnostics.Add(new{Id=id,Command=command,Ticks=ticks,Peak=pcm.Peak,Loop=loop!=null,LandingStopsChannel=landing,Termination=finished?"driver-stopped":"driver-cycle"});
    log?.Invoke(FormattableString.Invariant($"Expanded audio {name}: {ticks} native calls; peak {pcm.Peak:F4}."));
