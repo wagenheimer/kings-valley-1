@@ -52,6 +52,89 @@ its **F1 edition guide**. Do not assume the two campaigns hold 75 unique stages.
 | ![Pyramid 01 with gems, mummies and the score HUD](docs/media/gameplay.png) | ![Mummy contact scenario from the motion audit](docs/media/gameplay-combat.gif) |
 | *Pyramid 01 with gems, mummies and the native score HUD.* | *A mummy contact scenario run by the motion audit.* |
 
+### Title, pause menu and help
+
+| Title | Pause menu (Escape) |
+| :---: | :---: |
+| ![The cartridge's own title screen, drawn from the user's ROM](docs/media/title.png) | ![The pause menu with three save-state slots, a GAME column and a ROM / APP column](docs/media/pause-menu.png) |
+| *The cartridge's own title, replayed from native frames. **GAME** (or Space) starts the game exactly as the cartridge does; on the disk edition **EDIT** opens the level editor.* | *Three save-state slots with a picture of the moment, the **GAME** column (continue, restart pyramid, new game, options, help) and the **ROM / APP** column (switch edition, change ROM or disk, level editor, custom levels, quit).* |
+
+| Help: goal and controls | Help: items |
+| :---: | :---: |
+| ![Help page with the goal, keyboard and joystick controls](docs/media/help-controls.png) | ![Help page with soul gems, the knife and the pickaxe](docs/media/help-items.png) |
+| *F1 opens an illustrated help drawn with the game's own sprites. The first page has the goal and every control, for keyboard and joystick.* | *Soul gems, the knife and the pickaxe, with what each one does and the extra-life scores.* |
+
+| Help: dangers and doors | Help: remake, ROM and shortcuts |
+| :---: | :---: |
+| ![Help page with mummies, the exit door, rotating doors and trap walls](docs/media/help-dangers.png) | ![Help page with the pause menu, ROM and extraction notes and the optional developer shortcuts](docs/media/help-app.png) |
+| *The five mummy colours, the exit door and its lever, rotating doors and trap walls.* | *The last page covers the remake itself: save states, the two editions, where ROMs go and the optional developer shortcuts.* |
+
+## Level editor
+
+<p align="center">
+  <img src="docs/media/editor-workspace.png" alt="The level editor with the object list, a cartridge pyramid copy in the middle and the inspector on the right" width="900">
+</p>
+
+*Pyramid 02 of the cartridge opened as a copy. Left: the toolbox with every object the edition can hold, each with
+its picture. Middle: the room, drawn with the pyramid's own art, with the doors and their plates. Right: the
+inspector (here choosing the gem colour before placing), the rooms of the level, the clipboard and the checks.*
+
+The remake has its own level editor for both editions. It reads all its art from your extraction, so what you
+see is what the game will draw, and every level can be played straight away with the game's measured rules.
+
+**Start from anything.** Open a copy of any of the 15 cartridge pyramids or 60 disk pyramids, or a blank level.
+The originals are never changed. Levels are saved as `.kv1level` files in your user folder, with undo/redo and a
+recovery copy of unsaved work.
+
+**Paint the terrain.** The tile palette shows the pyramid's own tiles at double size. Paint with the brush,
+fill an area, erase with the right button, and copy and paste whole areas between rooms or levels.
+
+**Place objects, and see them before you click.**
+- The object list shows each object as the game draws it: mummies, soul gems, knives, pickaxes, rotating
+  doors, trap walls, stairs (cartridge) and exit doors.
+- The inspector shows what the next click will put down. **PREV / NEXT** (or **,** and **.**) choose the **gem
+  colour**, the **mummy type**, the **stair direction** (UP RIGHT or UP LEFT) or the **rotating door's shape**
+  before you place it. Change an object you already placed and the next ones match it.
+- A faint preview follows the mouse, exactly where the click would place the object. A stair is drawn climbing
+  to the terrain it would reach, the way the game builds it.
+
+**Doors that read at a glance.** Doors are drawn with the game's own door art. The entry door is open and has an
+**IN** plate; the others are closed and say **OUT**. Every door has a **TO nn** plate with the pyramid it leads
+to. As in the original, every door, the entry included, opens as an exit once all the gems are taken. Trap
+walls, invisible in the game until they spring, show as a brick with a red frame.
+
+**See the whole pyramid.** **WHOLE** (or **Z**) puts every room side by side and stays editable. **MAP** (or
+**M**) shows the level at a glance and pages through the game's own pyramids. The **ROOMS** list shows each
+room's real picture; **+** and **−** add and remove rooms.
+
+**Check, then play.** CHECK lists errors and warnings; click one to jump to its room and cell. **HINTS** marks gems
+that walking, jumps and stairs may not reach. **TEST** (or **F5**) plays the level at once, **F6** starts from the
+cell under the mouse, and Escape returns to the editor with your work intact. **CUSTOM LEVELS** in the pause
+menu plays saved levels, and **Ctrl+K** links several levels into a campaign through their doors.
+
+| Level browser | Whole level |
+| :---: | :---: |
+| ![The level browser with picture cards of a blank level and the game's pyramids](docs/media/editor-levels.png) | ![Both rooms of pyramid 02 side by side in the level view](docs/media/editor-whole.png) |
+| *FROM GAME lists the game's pyramids with cards drawn from your extraction; Enter opens a copy.* | *WHOLE shows every room side by side, still editable.* |
+
+| Level map | Reachability hints |
+| :---: | :---: |
+| ![The level map with both rooms, gem and mummy counts and doors](docs/media/editor-map.png) | ![Warnings listed under the room after running the reachability hints](docs/media/editor-hints.png) |
+| *MAP: the level's rooms with their doors outlined, the gem, mummy and door counts; Page Up/Down shows the game's own pyramids.* | *HINTS reports gems that may be out of reach. The pickaxe is not taken into account, so they are warnings, not errors.* |
+
+| Stair preview | Exit door preview |
+| :---: | :---: |
+| ![A faint stair climbing from the cursor to a platform before it is placed](docs/media/editor-stair-preview.png) | ![A faint closed exit door under the cursor before it is placed](docs/media/editor-door-preview.png) |
+| *Placing a stair: the preview climbs to the platform it would reach. The inspector chooses UP RIGHT or UP LEFT first.* | *Placing an exit door: the door appears faintly where it would stand. The first door of a level is its entry (**IN**).* |
+
+<p align="center">
+  <img src="docs/media/editor-test.png" alt="Test-playing the edited pyramid 02 copy" width="560">
+</p>
+
+*TEST plays the copy right away, rotating doors included. Escape returns to the editor.*
+
+The full design, the `.kv1level` format and every key are in [LEVEL_EDITOR.md](docs/LEVEL_EDITOR.md).
+
 ## What works today
 
 Everything below was compared against the cartridge's own routines, not against a description of them.
@@ -73,13 +156,14 @@ Everything below was compared against the cartridge's own routines, not against 
 | Trap walls | Falling walls in seven cartridge pyramids, with the first program's and the corrected program's own rules; a grounded Vick under one is crushed. | 39 cases (31,200 updates) per revision on four revisions, plus 90 disk cases ([trap walls](docs/TRAP_WALLS.md)) |
 | Rotating doors | Sixteen-step push, one-way turn and native animation on the cartridge and the disk. | 80 cartridge cases across four revisions + 172 disk cases ([rotating doors](docs/ROTATING_DOORS.md)) |
 | Expanded disk | 95 room backgrounds, player updates, rotating doors and falling walls. | 68,400 player updates + 72,000 fall updates ([expanded disk](docs/EXPANDED_DISK.md)) |
-
 | Title presentation | The cartridge's KONAMI logo, title drawing, PLAY START and demo wipes are replayed from native frames captured from the user's ROM; a new game starts its entry stairs on the native timer; Game Over returns to the title after the native 368-frame wait. | Every captured frame replayed against native VRAM, new-game entry 212 calls with 0 differences on four revisions ([title presentation](docs/TITLE_PRESENTATION.md)) |
+| Menus, pause and help | The title starts the game as the cartridge does; a main menu under the game's logo lists the editions already extracted; the pause menu has three save-state slots and the app commands; F1 opens an illustrated help. Every menu follows the D-pad and the left stick. | [Desktop runtime](docs/DESKTOP_VIEWER.md) |
+| Level editor | Copies of all 15 cartridge and 60 disk pyramids or blank levels; terrain, every native object with its variants, doors, up to the edition's room limit; checks, reachability hints, instant test-play and campaigns. | 102 editor tests ([level editor](docs/LEVEL_EDITOR.md)) |
 
 **Still unfinished:** the expanded disk's native editor screens (the remake opens its own editor instead), a call-by-call audit of the disk demo, and part of
-the inter-stage presentation. On the title, **GAME** starts the game as the cartridge does and **EDIT** opens the
-remake's level editor; **Escape** opens the menu with the custom levels, the other edition and the ROM setup.
-Menus follow the D-pad and the left stick.
+the inter-stage presentation. On the title, **GAME** starts the game as the cartridge does; on the disk edition
+**EDIT** opens the remake's level editor. **Escape** opens the pause menu with the custom levels, the other edition
+and the ROM setup. Menus follow the D-pad and the left stick.
 
 **Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or
 tap a destination and let the character find the path) and, once that exists, a **mobile build**.

@@ -188,6 +188,17 @@ ffmpeg -framerate 12 -start_number 0 -i frame-%03d.png \
 
 The palette step keeps pixel art crisp and the file small (the gameplay GIF is under 100 KB).
 
+**Scripted captures (current method).** The menu, help and level editor screenshots are produced by the
+game itself. `KV1_DEMO=<script.json>` replaces the keyboard, mouse and gamepad with a timeline of steps (wait, key,
+hold, move, click, drag, mark), `KV1_CAPTURE_DIR=<folder>` writes every drawn frame as PNG,
+`KV1_DEMO_MARKERS=<file.json>` records the frame of each `mark` step, `KV1_WINDOW=1440x900` fixes the window size
+and `KV1_USER_DATA=<folder>` keeps the editor's levels out of your own folder. Editor targets such as
+`button:GEM`, `tile:12`, `row:2` and `cell:10,20` are resolved by the editor, so a script survives layout changes.
+The step list is documented in `src/KingsValley1.Desktop/DemoInput.cs`. The PNGs are cropped and reduced to a
+64-colour palette before they are committed.
+
+The older captures below predate the scripted input.
+
 **Synthetic keyboard input is not used** for these captures: the SDL window ignores injected
 `keybd_event`/`PostMessage` sequences, so a scripted walk cannot be driven from outside. The animated
 sequences therefore come from two sources that animate on their own:

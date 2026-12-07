@@ -34,6 +34,96 @@ e todos os meus projetos MSX ficam em [msx.wagenheimer.com](https://msx.wagenhei
 
 Os hashes exatos e as diferenças entre as edições estão no [guia de ROMs](docs/ROM_GUIDE.md).
 
+## Imagens
+
+<p align="center">
+  <img src="docs/media/gameplay.gif" alt="Pirâmide 01 no laboratório de jogo, com múmias animadas, gemas e o placar" width="640">
+</p>
+
+*A pirâmide 01 rodando as regras medidas sobre os dados nativos das salas.*
+
+| Título | Menu de pausa (Esc) |
+| :---: | :---: |
+| ![A tela de título do próprio cartucho, desenhada a partir da sua ROM](docs/media/title.png) | ![O menu de pausa com três slots de save state, a coluna GAME e a coluna ROM / APP](docs/media/pause-menu.png) |
+| *O título do próprio cartucho, reproduzido dos quadros nativos. **GAME** (ou Espaço) começa o jogo como no cartucho; na edição em disquete, **EDIT** abre o editor de fases.* | *Três slots de save state com a imagem do momento, a coluna **GAME** (continuar, reiniciar a pirâmide, novo jogo, opções, ajuda) e a coluna **ROM / APP** (trocar de edição, trocar ROM ou disquete, editor de fases, fases personalizadas, sair).* |
+
+| Ajuda: objetivo e controles | Ajuda: itens |
+| :---: | :---: |
+| ![Página de ajuda com o objetivo e os controles de teclado e joystick](docs/media/help-controls.png) | ![Página de ajuda com as gemas, a faca e a picareta](docs/media/help-items.png) |
+| *O F1 abre uma ajuda ilustrada com os sprites do próprio jogo. A primeira página traz o objetivo e todos os controles, de teclado e de joystick.* | *As gemas, a faca e a picareta, com o que cada uma faz e as pontuações de vida extra.* |
+
+| Ajuda: perigos e portas | Ajuda: remake, ROM e atalhos |
+| :---: | :---: |
+| ![Página de ajuda com as múmias, a porta de saída, as portas giratórias e as paredes-armadilha](docs/media/help-dangers.png) | ![Página de ajuda com o menu de pausa, as edições e os atalhos de desenvolvimento](docs/media/help-app.png) |
+| *As cinco cores de múmia, a porta de saída e a alavanca dela, as portas giratórias e as paredes-armadilha.* | *A última página fala do próprio remake: save states, as duas edições, onde colocar as ROMs e os atalhos opcionais de desenvolvimento.* |
+
+## Editor de fases
+
+<p align="center">
+  <img src="docs/media/editor-workspace.png" alt="O editor de fases com a lista de objetos, uma cópia de pirâmide do cartucho no meio e o inspetor à direita" width="900">
+</p>
+
+*A pirâmide 02 do cartucho aberta como cópia. À esquerda, a caixa de ferramentas com todos os objetos que a edição
+aceita, cada um com a sua imagem. No meio, a sala desenhada com a arte da própria pirâmide, com as portas e as
+placas delas. À direita, o inspetor (aqui escolhendo a cor da gema antes de colocar), as salas da fase, a área de
+transferência e as verificações.*
+
+O remake tem o próprio editor de fases, para as duas edições. Toda a arte vem da sua extração, então o que você
+vê é o que o jogo vai desenhar, e qualquer fase pode ser jogada na hora com as regras medidas do jogo.
+
+**Comece de qualquer lugar.** Abra uma cópia de qualquer uma das 15 pirâmides do cartucho ou das 60 do disquete,
+ou uma fase em branco. As originais nunca mudam. As fases são gravadas como arquivos `.kv1level` na sua pasta de
+usuário, com desfazer/refazer e uma cópia de recuperação do trabalho não salvo.
+
+**Pinte o terreno.** A paleta mostra os tiles da própria pirâmide em tamanho dobrado. Pinte com o pincel, preencha
+uma área, apague com o botão direito, e copie e cole áreas inteiras entre salas ou fases.
+
+**Coloque objetos, e veja antes de clicar.**
+- A lista de objetos mostra cada um como o jogo o desenha: múmias, gemas, facas, picaretas, portas giratórias,
+  paredes-armadilha, escadas (cartucho) e portas de saída.
+- O inspetor mostra o que o próximo clique vai pôr. **PREV / NEXT** (ou **,** e **.**) escolhem a **cor da gema**,
+  o **tipo da múmia**, a **direção da escada** (UP RIGHT ou UP LEFT) ou o **formato da porta giratória** antes de
+  colocar. Mude um objeto já colocado e os próximos saem iguais a ele.
+- Uma prévia translúcida acompanha o mouse, exatamente onde o clique poria o objeto. A escada aparece subindo até
+  o terreno que vai alcançar, do jeito que o jogo a monta.
+
+**Portas fáceis de ler.** As portas aparecem com a arte do próprio jogo. A de entrada fica aberta e tem a placa
+**IN**; as outras ficam fechadas e dizem **OUT**. Toda porta tem a placa **TO nn** com a pirâmide para onde leva.
+Como no original, todas as portas, inclusive a de entrada, se abrem como saída quando todas as gemas são pegas.
+As paredes-armadilha, invisíveis no jogo até dispararem, aparecem como um tijolo com moldura vermelha.
+
+**Veja a pirâmide inteira.** **WHOLE** (ou **Z**) põe todas as salas lado a lado, e dá para editar ali mesmo.
+**MAP** (ou **M**) mostra a fase num relance e folheia as pirâmides do próprio jogo. A lista **ROOMS** mostra a
+imagem real de cada sala; **+** e **−** adicionam e removem salas.
+
+**Verifique e jogue.** O CHECK lista erros e avisos; clique num para ir à sala e à célula dele. **HINTS** marca
+gemas que andar, pular e subir escadas talvez não alcancem. **TEST** (ou **F5**) joga a fase na hora, **F6** começa
+da célula sob o mouse, e o Esc volta ao editor com o trabalho intacto. **CUSTOM LEVELS** no menu de pausa joga as
+fases gravadas, e **Ctrl+K** liga várias fases numa campanha pelas portas.
+
+| Navegador de fases | Fase inteira |
+| :---: | :---: |
+| ![O navegador de fases com cartões de uma fase em branco e das pirâmides do jogo](docs/media/editor-levels.png) | ![As duas salas da pirâmide 02 lado a lado](docs/media/editor-whole.png) |
+| *FROM GAME lista as pirâmides do jogo com cartões desenhados a partir da sua extração; Enter abre uma cópia.* | *WHOLE mostra todas as salas lado a lado, ainda editáveis.* |
+
+| Mapa da fase | Dicas de alcance |
+| :---: | :---: |
+| ![O mapa da fase com as duas salas e as contagens de gemas, múmias e portas](docs/media/editor-map.png) | ![Avisos listados sob a sala depois das dicas de alcance](docs/media/editor-hints.png) |
+| *MAP: as salas da fase com as portas marcadas e as contagens; Page Up/Down mostra as pirâmides do próprio jogo.* | *HINTS aponta gemas que talvez estejam fora de alcance. A picareta não entra na conta, então são avisos, não erros.* |
+
+| Prévia da escada | Prévia da porta de saída |
+| :---: | :---: |
+| ![Uma escada translúcida subindo do cursor até uma plataforma antes de ser colocada](docs/media/editor-stair-preview.png) | ![Uma porta de saída fechada e translúcida sob o cursor antes de ser colocada](docs/media/editor-door-preview.png) |
+| *Colocando uma escada: a prévia sobe até a plataforma que vai alcançar. O inspetor escolhe UP RIGHT ou UP LEFT antes.* | *Colocando uma porta de saída: ela aparece translúcida onde ficaria. A primeira porta da fase é a de entrada (**IN**).* |
+
+<p align="center">
+  <img src="docs/media/editor-test.png" alt="Testando a cópia editada da pirâmide 02" width="560">
+</p>
+
+*O TEST joga a cópia na hora, com as portas giratórias. O Esc volta ao editor.*
+
+O design completo, o formato `.kv1level` e todas as teclas estão em [LEVEL_EDITOR.pt-BR.md](docs/LEVEL_EDITOR.pt-BR.md).
+
 ## O que já funciona
 
 Tudo foi comparado com as rotinas do próprio cartucho: 88 fundos de sala refeitos a partir dos bytes nativos,
@@ -87,8 +177,8 @@ a coluna **GAME** (continuar, reiniciar a pirâmide, novo jogo, opções, ajuda)
 **Page Up/Down**, **R**) ficam desligados até você ligar **DEV SHORTCUTS** em **OPTIONS**. No controle, a
 diagonal continua andando e sobe a escada quando chega nela.
 
-Na tela de título, **GAME** começa o jogo como no cartucho e **EDIT** abre o editor de fases do remake; o
-**Esc** abre o menu com as fases customizadas, a outra edição e a troca de ROM. Os menus aceitam o
+Na tela de título, **GAME** começa o jogo como no cartucho; na edição em disquete, **EDIT** abre o editor de
+fases do remake. O **Esc** abre o menu de pausa com as fases personalizadas, a outra edição e a troca de ROM. Os menus aceitam o
 direcional e o analógico esquerdo (segurando, ele repete).
 
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em
