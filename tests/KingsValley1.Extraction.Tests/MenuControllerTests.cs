@@ -103,7 +103,7 @@ public sealed class MenuControllerTests : IDisposable
             [MenuAction.Resume, MenuAction.RestartPyramid, MenuAction.RestartGame, MenuAction.OpenOptions, MenuAction.OpenHelp],
             items.Where(i => i.Section == MenuSection.Game).Select(i => i.Action));
         Assert.Equal(
-            [MenuAction.SwitchEdition, MenuAction.OpenRomSetup, MenuAction.OpenLevelEditor, MenuAction.Quit],
+            [MenuAction.SwitchEdition, MenuAction.OpenRomSetup, MenuAction.OpenLevelEditor, MenuAction.PlayCustomLevels, MenuAction.Quit],
             items.Where(i => i.Section == MenuSection.App).Select(i => i.Action));
         // Without an entry snapshot there is nothing to restart the pyramid from.
         Assert.DoesNotContain(SystemMenuController.MainItems(context with { CanRestartPyramid = false }), i => i.Action == MenuAction.RestartPyramid);

@@ -452,16 +452,6 @@ internal sealed partial class RoomViewerGame : Game
         }
     }
 
-    /// <summary>After the logo and the title, the main menu chooses between playing, the editor and custom levels.</summary>
-    private void ShowMainMenu()
-    {
-        _titlePhase = TitlePhase.None;
-        _lab = false;
-        _inStartup = true;
-        _startupMenu!.CompleteExtraction(_session?.EditionName ?? "");
-        Window.Title = "King's Valley I";
-    }
-
     /// <summary>
     /// PLAY from the main menu (or a restart from the pause menu): straight to the first pyramid, never back through
     /// the cartridge's title. On the main menu PLAY flashes while the start tune plays, as the title's option did.
@@ -833,14 +823,13 @@ internal sealed partial class RoomViewerGame : Game
                     _titleFrames = _session.TitleDemo?.Marker ?? 0;
                     dirty = true;
                 }
-                else if (advance && _startupMenu != null)
+                else if (advance && _session.IsExpanded && _titleSelection == 1)
                 {
                     // The expanded disk's second title option is its editor: open ours.
-                    if (_session.IsExpanded && _titleSelection == 1) OpenEditor();
-                    else ShowMainMenu();
+                    if (_startupMenu != null) OpenEditor();
                     dirty = true;
                 }
-                else if (advance && !(_session.IsExpanded && _titleSelection == 1))
+                else if (advance)
                 {
                     _titlePhase = TitlePhase.Starting;
                     _titleFrames = 0;

@@ -214,7 +214,7 @@ internal static class MenuRenderer
         if (selected)
         {
             batch.Draw(font.Pixel, rect, SelectedBg);
-            font.DrawString(batch, ">", rect.X + 4, rect.Y + 2, TitleColor);
+            DrawPointer(batch, font.Pixel, rect.X + 4, rect.Y + 2, TitleColor);
         }
         font.DrawCentered(batch, label, rect.X + rect.Width / 2, rect.Y + 2, selected ? TitleColor : TextColor);
     }

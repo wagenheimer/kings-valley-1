@@ -77,9 +77,9 @@ Everything below was compared against the cartridge's own routines, not against 
 | Title presentation | The cartridge's KONAMI logo, title drawing, PLAY START and demo wipes are replayed from native frames captured from the user's ROM; a new game starts its entry stairs on the native timer; Game Over returns to the title after the native 368-frame wait. | Every captured frame replayed against native VRAM, new-game entry 212 calls with 0 differences on four revisions ([title presentation](docs/TITLE_PRESENTATION.md)) |
 
 **Still unfinished:** the expanded disk's native editor screens (the remake opens its own editor instead), a call-by-call audit of the disk demo, and part of
-the inter-stage presentation. After the title the remake shows its own main menu, under the game's logo: **PLAY** goes
-straight to the first pyramid, **SWITCH TO** changes to the other edition already extracted, and **ADD ROM / DISK...**
-extracts a new file. Menus follow the D-pad and the left stick.
+the inter-stage presentation. On the title, **GAME** starts the game as the cartridge does and **EDIT** opens the
+remake's level editor; **Escape** opens the menu with the custom levels, the other edition and the ROM setup.
+Menus follow the D-pad and the left stick.
 
 **Next steps:** the same ideas planned for the sequel apply here — **mouse and touch control** (click or
 tap a destination and let the character find the path) and, once that exists, a **mobile build**.
@@ -159,7 +159,7 @@ during viewing.
 | Viewer | Left/Right change room, Page Up/Down change pyramid, **G** hides the next item, **R** restores items, **A** toggles the first-room actor snapshot, **F1** opens the edition guide, **Escape** closes the guide or exits |
 | Player lab (**P** in the viewer, or `--player-lab`) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **F2** gives up the life (as the original), **R** restarts |
 | In game | Arrows/joystick move (a diagonal keeps walking and takes the stair when it reaches it), **Space** jumps or uses the held tool, **F2** gives up the life (as the original), **F1** illustrated help (game pages first, then the app and ROM page), **Escape** pause menu; in menus the D-pad or the left stick moves (held, it repeats) |
-| Pause menu (**Escape**) | Three save-state slots with thumbnails on top; **GAME** column (continue, restart pyramid, new game, options, help) apart from the **ROM / APP** column (switch edition, change ROM/disk, level editor, quit). **OPTIONS** holds music, sound effects, audio profile, display and **DEV SHORTCUTS** (off by default: when on, **P** room viewer, **Page Up/Down** skip pyramid and **R** new game work during play) |
+| Pause menu (**Escape**) | Three save-state slots with thumbnails on top; **GAME** column (continue, restart pyramid, new game, options, help) apart from the **ROM / APP** column (switch edition, change ROM/disk, level editor, custom levels, quit). **OPTIONS** holds music, sound effects, audio profile, display and **DEV SHORTCUTS** (off by default: when on, **P** room viewer, **Page Up/Down** skip pyramid and **R** new game work during play) |
 | Level editor (**LEVEL EDITOR** in the menu, or `--editor`) | **1–5** paint/erase/place/select/fill, left button uses the tool, right button erases, **Ctrl+C/V** copy/paste areas, **Ctrl+Z/Y** undo/redo, **Ctrl+S** save, **Ctrl+O** level browser, **F5** test-play, **F6** test from the cursor, **Z** whole level, **M** level map, **H** reachability hints, gamepad supported, **F1** all keys. Unsaved work is kept in a recovery copy. **CUSTOM LEVELS** in the menu plays saved levels. Phases 1–3 of the [level editor design](docs/LEVEL_EDITOR.md) |
 
 The player lab is the measured gameplay slice: native sprite poses, fractional motion, jump data from the

@@ -82,14 +82,14 @@ campanhas gravadas. O design e as próximas fases estão em
 
 **Durante o jogo** a tela fica limpa. **Esc** abre a pausa: três espaços de save state com miniatura no topo,
 a coluna **GAME** (continuar, reiniciar a pirâmide, novo jogo, opções, ajuda) separada da coluna **ROM / APP**
-(trocar de edição, trocar ROM/disco, editor de fases, sair). **F1** abre a ajuda ilustrada: primeiro o jogo
+(trocar de edição, trocar ROM/disco, editor de fases, fases customizadas, sair). **F1** abre a ajuda ilustrada: primeiro o jogo
 (objetivo, controles, itens, inimigos e portas), depois o app e a ROM. Os atalhos de depuração (**P**,
 **Page Up/Down**, **R**) ficam desligados até você ligar **DEV SHORTCUTS** em **OPTIONS**. No controle, a
 diagonal continua andando e sobe a escada quando chega nela.
 
-Depois da tela de título vem o menu principal do remake, sob o logo do jogo: **PLAY** vai direto para a
-primeira pirâmide, **SWITCH TO** troca para a outra edição já extraída e **ADD ROM / DISK...** extrai um
-arquivo novo. Os menus aceitam o direcional e o analógico esquerdo (segurando, ele repete).
+Na tela de título, **GAME** começa o jogo como no cartucho e **EDIT** abre o editor de fases do remake; o
+**Esc** abre o menu com as fases customizadas, a outra edição e a troca de ROM. Os menus aceitam o
+direcional e o analógico esquerdo (segurando, ele repete).
 
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em
 [Releases](https://github.com/wagenheimer/kings-valley-1/releases), marcados como prévia.

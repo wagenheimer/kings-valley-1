@@ -242,6 +242,12 @@ internal sealed partial class RoomViewerGame
                 _inStartup = false;
                 OpenEditor();
                 break;
+            case MenuAction.PlayCustomLevels when _session != null:
+                _audio?.Play(0);
+                _inStartup = false;
+                OpenEditor();
+                _editorScreen!.OpenPlayBrowser();
+                break;
             case MenuAction.OpenRomSetup:
                 _audio?.Play(0);
                 ResetEntrySnapshot();

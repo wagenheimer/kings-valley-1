@@ -140,7 +140,7 @@ internal static class PauseMenuRenderer
             if (selected)
             {
                 batch.Draw(font.Pixel, rect, SelectedBg);
-                font.DrawString(batch, ">", rect.X + 2, rect.Y + 2, TitleColor);
+                MenuRenderer.DrawPointer(batch, font.Pixel, rect.X + 2, rect.Y + 2, TitleColor);
                 color = TitleColor;
             }
             else if (!interactive) color *= 0.45f;

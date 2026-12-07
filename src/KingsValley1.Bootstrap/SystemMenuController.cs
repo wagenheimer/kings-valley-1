@@ -12,6 +12,7 @@ public enum SystemMenuPhase
     ConfirmRomSetup,
     ConfirmQuit,
     ConfirmLevelEditor,
+    ConfirmCustomLevels,
     ConfirmDeleteSlot
 }
 
@@ -42,7 +43,7 @@ public sealed class SystemMenuController
     public bool IsOpen => Phase != SystemMenuPhase.Closed;
     public bool IsConfirming => Phase is SystemMenuPhase.ConfirmRestartPyramid or SystemMenuPhase.ConfirmRestart
         or SystemMenuPhase.ConfirmSwitchEdition or SystemMenuPhase.ConfirmRomSetup or SystemMenuPhase.ConfirmQuit
-        or SystemMenuPhase.ConfirmLevelEditor or SystemMenuPhase.ConfirmDeleteSlot;
+        or SystemMenuPhase.ConfirmLevelEditor or SystemMenuPhase.ConfirmCustomLevels or SystemMenuPhase.ConfirmDeleteSlot;
 
     public IReadOnlyList<MenuItem> Items(SystemMenuContext context) => Phase switch
     {
@@ -68,6 +69,7 @@ public sealed class SystemMenuController
             list.Add(new(context.SwitchEditionLabel, MenuAction.SwitchEdition, MenuSection.App));
         list.Add(new("CHANGE ROM / DISK", MenuAction.OpenRomSetup, MenuSection.App));
         list.Add(new("LEVEL EDITOR", MenuAction.OpenLevelEditor, MenuSection.App));
+        list.Add(new("CUSTOM LEVELS", MenuAction.PlayCustomLevels, MenuSection.App));
         list.Add(new("QUIT", MenuAction.Quit, MenuSection.App));
         return [.. list];
     }
@@ -104,6 +106,7 @@ public sealed class SystemMenuController
         SystemMenuPhase.ConfirmSwitchEdition => MenuAction.SwitchEdition,
         SystemMenuPhase.ConfirmRomSetup => MenuAction.OpenRomSetup,
         SystemMenuPhase.ConfirmLevelEditor => MenuAction.OpenLevelEditor,
+        SystemMenuPhase.ConfirmCustomLevels => MenuAction.PlayCustomLevels,
         SystemMenuPhase.ConfirmDeleteSlot => MenuAction.DeleteSaveStateSlot,
         _ => MenuAction.Quit
     };
@@ -116,6 +119,7 @@ public sealed class SystemMenuController
         SystemMenuPhase.ConfirmRomSetup => "LEAVE RUN TO CHANGE ROM?",
         SystemMenuPhase.ConfirmQuit => "QUIT KING'S VALLEY I?",
         SystemMenuPhase.ConfirmLevelEditor => "LEAVE RUN FOR LEVEL EDITOR?",
+        SystemMenuPhase.ConfirmCustomLevels => "LEAVE RUN FOR CUSTOM LEVELS?",
         SystemMenuPhase.ConfirmDeleteSlot => $"DELETE SLOT {SelectedSaveSlot}?",
         _ => ""
     };
@@ -214,6 +218,7 @@ public sealed class SystemMenuController
             case MenuAction.SwitchEdition: return Confirm(SystemMenuPhase.ConfirmSwitchEdition);
             case MenuAction.OpenRomSetup: return Confirm(SystemMenuPhase.ConfirmRomSetup);
             case MenuAction.OpenLevelEditor: return Confirm(SystemMenuPhase.ConfirmLevelEditor);
+            case MenuAction.PlayCustomLevels: return Confirm(SystemMenuPhase.ConfirmCustomLevels);
             case MenuAction.Quit: return Confirm(SystemMenuPhase.ConfirmQuit);
             default: return item.Action;
         }
