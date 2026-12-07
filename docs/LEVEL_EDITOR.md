@@ -147,14 +147,22 @@ docks move to the sides and the level view in the middle grows:
 - **Toolbar:** NEW, OPEN, SAVE, FROM GAME (the browser at the game's pyramids), UNDO and REDO on the
   left; CHECK (next problem) and TEST on the right. Below it, the level name with *UNSAVED CHANGES* or *SAVED*,
   and KEYS and BACK.
-- **Toolbox (left):** TERRAIN or OBJECTS, the tile palette at double size or the object list, and the paint mode:
-  SELECT, BRUSH (PLACE for objects), FILL and ERASE.
+- **Toolbox (left):** TERRAIN or OBJECTS, the tile palette at double size or the object list (each object with
+  its picture, in the colour, type or direction it will be placed with), and the paint mode: SELECT, BRUSH (PLACE
+  for objects), FILL and ERASE.
 - **Level view (middle):** the room being edited, as large as the space allows, with GRID, WHOLE and MAP, and the
   level's problems under it; click a problem to see its room and cell. **WHOLE** (or **Z**) zooms out to every room side by side; click in any room to edit it
-  there. The view is drawn at the window's own resolution, so it stays sharp at any size.
-- **Inspector (right):** the selected object or door with PREV/NEXT (variant or destination), DIR and DELETE, or
-  the level's counts and what a click does with the current tool; ROOMS with a clickable picture of each room, ADD and REMOVE; CLIPBOARD with COPY and PASTE;
-  CHECK with NEXT PROBLEM and REACH HINTS.
+  there. The view is drawn at the window's own resolution, so it stays sharp at any size. Doors are drawn with the
+  game's own door art: the entry door open, with an **IN** plate, the others closed with **OUT**; each has a
+  **TO nn** plate with its destination. While placing, the object under the mouse is shown faintly where a click
+  would put it (a stair climbs to the terrain it would reach).
+- **Inspector (right):** the selected object or door with its picture, PREV/NEXT (variant or destination), DIR and
+  DELETE. While placing with nothing selected, it shows what the next click puts down: PREV/NEXT choose the gem
+  colour, the mummy type, the stair direction (UP RIGHT or UP LEFT) or the rotating door's shape before placing.
+  Changing a placed object also makes the next ones match. Otherwise it shows the level's counts and what a click
+  does with the current tool. ROOMS shows each room's own picture, two to a row, drawn sharp at the window's
+  resolution (click one to edit it; **+** and **−** add and remove rooms); CLIPBOARD has COPY and PASTE; CHECK has
+  PROBLEM (next problem) and HINTS (reachability).
 - **Status line:** the last message, the room and cell under the mouse with what is on it (a tile, an object or a
   door), and the current room.
 
@@ -168,12 +176,12 @@ Every command is a button; the keys below remain shortcuts.
 | **1–5** | Paint, erase, place, select, fill |
 | Left / right button | Use the tool / erase |
 | **Tab**, wheel | Next tile or object kind |
-| **,** **.** | Change the selected object's variant or the selected door's destination |
+| **,** **.** | Change the selected object's variant or the selected door's destination; with nothing selected while placing, the variant the next object gets |
 | **D**, **Shift+D** | Change the selected door's direction |
 | **Del** | Delete the selection or clear the selected area |
 | **Ctrl+C / Ctrl+V** | Copy the selected area (or object) / paste it at the mouse |
 | **Q E**, arrows | Previous / next room; or click a room under **ROOMS** |
-| **Ctrl+Ins / Ctrl+Del** | Add a room after this one / remove this room (also **Ctrl++ / Ctrl+-**, or **ADD** / **REMOVE**) |
+| **Ctrl+Ins / Ctrl+Del** | Add a room after this one / remove this room (also **Ctrl++ / Ctrl+-**, or **+** / **−** next to ROOMS) |
 | **PgUp PgDn** | Start a new level from another original pyramid |
 | **Ctrl+Z / Ctrl+Y** | Undo / redo |
 | **Ctrl+S** | Save |

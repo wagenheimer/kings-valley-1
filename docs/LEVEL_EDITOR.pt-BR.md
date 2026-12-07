@@ -151,14 +151,21 @@ ampliado para a janela:
   REDO à esquerda; CHECK (próximo problema) e TEST à direita. Embaixo, o nome da fase com *UNSAVED CHANGES*
   ou *SAVED*, e KEYS e BACK.
 - **Caixa de ferramentas (esquerda):** TERRAIN ou OBJECTS, a paleta de tiles em tamanho dobrado ou a lista de
-  objetos, e o modo: SELECT, BRUSH (PLACE para objetos), FILL e ERASE.
+  objetos (cada um com a sua imagem, na cor, tipo ou direção com que será colocado), e o modo: SELECT, BRUSH
+  (PLACE para objetos), FILL e ERASE.
 - **Área da fase (centro):** a sala em edição, do maior tamanho que o espaço permite, com GRID, WHOLE e MAP, e os
   problemas da fase abaixo dela; clique num problema para ver a sala e a célula dele. **WHOLE** (ou **Z**) afasta o zoom e mostra todas as salas lado a lado; clique em
   qualquer sala para editá-la ali mesmo. A área é desenhada na resolução da própria janela, nítida em qualquer
-  tamanho.
-- **Inspetor (direita):** o objeto ou a porta selecionada com PREV/NEXT (variante ou destino), DIR e DELETE, ou
-  as contagens da fase e o que um clique faz com a ferramenta atual; ROOMS com uma imagem clicável de cada sala, ADD e REMOVE; CLIPBOARD com COPY e PASTE;
-  CHECK com NEXT PROBLEM e REACH HINTS.
+  tamanho. As portas aparecem com a arte do próprio jogo: a de entrada aberta, com a placa **IN**, as outras
+  fechadas, com **OUT**; cada uma tem a placa **TO nn** com o destino. Ao colocar, o objeto sob o mouse aparece
+  translúcido onde o clique o poria (a escada sobe até o terreno que alcançaria).
+- **Inspetor (direita):** o objeto ou a porta selecionada com a sua imagem, PREV/NEXT (variante ou destino), DIR
+  e DELETE. Ao colocar, sem nada selecionado, mostra o que o próximo clique põe: PREV/NEXT escolhem a cor da gema,
+  o tipo da múmia, a direção da escada (UP RIGHT ou UP LEFT) ou o formato da porta giratória antes de colocar.
+  Trocar a variante de um objeto já colocado faz os próximos saírem iguais. Fora isso, mostra as contagens da fase
+  e o que um clique faz com a ferramenta atual. ROOMS mostra a imagem de cada sala, duas por linha, nítida na
+  resolução da janela (clique numa para editá-la; **+** e **−** adicionam e removem salas); CLIPBOARD tem COPY e
+  PASTE; CHECK tem PROBLEM (próximo problema) e HINTS (alcance).
 - **Linha de status:** a última mensagem, a sala e a célula sob o mouse com o que há nela (um tile, um objeto ou
   uma porta), e a sala atual.
 
@@ -172,12 +179,12 @@ Todo comando é um botão; as teclas abaixo continuam como atalhos.
 | **1–5** | Pintar, apagar, colocar, selecionar, balde de tinta |
 | Botão esquerdo / direito | Usar a ferramenta / apagar |
 | **Tab**, roda | Próximo tile ou tipo de objeto |
-| **,** **.** | Trocar a variante do objeto selecionado ou o destino da porta selecionada |
+| **,** **.** | Trocar a variante do objeto selecionado ou o destino da porta selecionada; sem nada selecionado ao colocar, a variante do próximo objeto |
 | **D**, **Shift+D** | Trocar a direção da porta selecionada |
 | **Del** | Excluir a seleção ou limpar a área selecionada |
 | **Ctrl+C / Ctrl+V** | Copiar a área (ou o objeto) selecionada / colar no ponto do mouse |
 | **Q E**, setas | Sala anterior / próxima; ou clique numa sala em **ROOMS** |
-| **Ctrl+Ins / Ctrl+Del** | Adicionar sala depois desta / remover esta sala (também **Ctrl++ / Ctrl+-**, ou **ADD** / **REMOVE**) |
+| **Ctrl+Ins / Ctrl+Del** | Adicionar sala depois desta / remover esta sala (também **Ctrl++ / Ctrl+-**, ou **+** / **−** ao lado de ROOMS) |
 | **PgUp PgDn** | Começar uma fase nova a partir de outra pirâmide original |
 | **Ctrl+Z / Ctrl+Y** | Desfazer / refazer |
 | **Ctrl+S** | Gravar |

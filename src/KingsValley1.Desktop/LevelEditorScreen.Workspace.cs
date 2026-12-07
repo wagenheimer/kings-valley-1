@@ -108,11 +108,15 @@ internal sealed partial class LevelEditorScreen
             Button(batch, area, label, () => SetTool(tool), selected: _editor.Tool == tool);
         }
 
-        int hints = LeftDock.Bottom - 41;
-        _font.DrawString(batch, "1-5  MODES", x, hints, Dim);
-        _font.DrawString(batch, "TAB  NEXT ITEM", x, hints + 10, Dim);
-        _font.DrawString(batch, "RIGHT  ERASES", x, hints + 20, Dim);
-        _font.DrawString(batch, "F1   ALL KEYS", x, hints + 30, Dim);
+        // Key hints fill what space the palette leaves.
+        string[] hints = ["1-5  MODES", "TAB  NEXT ITEM", "RIGHT  ERASES", "F1   ALL KEYS"];
+        int hintY = Math.Max(LeftDock.Bottom - 41, y + 30);
+        foreach (string hint in hints)
+        {
+            if (hintY + PixelFont.GlyphHeight > LeftDock.Bottom - 2) break;
+            _font.DrawString(batch, hint, x, hintY, Dim);
+            hintY += 10;
+        }
     }
 
     /// <summary>The terrain tiles at double size, four to a row; picking one switches to the brush.</summary>
@@ -135,16 +139,29 @@ internal sealed partial class LevelEditorScreen
         return y + (_palette.Count + columns - 1) / columns * cell;
     }
 
-    /// <summary>Every object the edition allows, one per row; picking one switches to placing it.</summary>
+    /// <summary>
+    /// Every object the edition allows, one per row with its picture (in the variant it will be placed with);
+    /// picking one switches to placing it.
+    /// </summary>
     private int DrawObjectPalette(SpriteBatch batch, int x, int y, int width)
     {
-        y = Section(batch, LeftDock, y, "OBJECTS");
+        const int rowHeight = 18;
         foreach (string kind in _editor.PlaceableKinds)
         {
-            string k = kind;
-            Button(batch, new Rectangle(x, y, width, 11), KindLabel(kind), () => { _editor.PlaceKind = k; SetTool(EditorTool.Place); },
-                selected: _editor.PlaceKind == kind && _editor.Tool == EditorTool.Place);
-            y += 12;
+            string k = kind, label = KindLabel(kind);
+            var area = new Rectangle(x, y, width, rowHeight);
+            bool selected = _editor.PlaceKind == kind && _editor.Tool == EditorTool.Place, hot = area.Contains(_pointer);
+            batch.Draw(_font.Pixel, area, selected ? SelectedFill : hot ? ButtonHot : ButtonFill);
+            var icon = new Rectangle(area.X + 1, area.Y + 1, 26, rowHeight - 2);
+            batch.Draw(_font.Pixel, icon, Color.Black);
+            int variant = _editor.PlaceVariantFor(kind);
+            DrawObjectIcon(batch, icon, kind, variant);
+            Outline(batch, area, selected ? Accent : hot ? Color.White * 0.7f : PanelBorder);
+            _font.DrawString(batch, Fit(label, CharsFor(area.Right - icon.Right - 6)), icon.Right + 4, area.Y + (rowHeight - PixelFont.GlyphHeight) / 2,
+                selected ? Accent : Color.White);
+            _panelHits.Add((area, () => { _editor.PlaceKind = k; _editor.ClearSelection(); SetTool(EditorTool.Place); }));
+            _demoTargets.TryAdd("button:" + label, area);
+            y += rowHeight;
         }
         return y;
     }
@@ -205,20 +222,30 @@ internal sealed partial class LevelEditorScreen
         _font.DrawCentered(batch, ToolName(), RightDock.Center.X, y, Accent);
         DrawInspector(batch, x, y + 13, width);
 
-        y = Section(batch, RightDock, RightDock.Y + 104, "ROOMS");
+        int roomsTop = RightDock.Y + 104;
+        y = Section(batch, RightDock, roomsTop, "ROOMS");
+        // Add and remove sit in the section bar, so the pictures get the space.
+        var remove = new Rectangle(RightDock.Right - 4 - 12, roomsTop, 12, 10);
+        var add = new Rectangle(remove.X - 2 - 12, roomsTop, 12, 10);
+        Button(batch, add, "+", () => { _editor.AddRoom(); Say(_editor.Status); }, enabled: _editor.CanAddRoom);
+        Button(batch, remove, "-", () => { _editor.RemoveRoom(); Say(_editor.Status); }, enabled: _editor.CanRemoveRoom);
+        _demoTargets["button:ADD"] = add;
+        _demoTargets["button:REMOVE"] = remove;
         y = DrawRooms(batch, x, y, width);
         int half = width / 2 - 1;
-        Button(batch, new Rectangle(x, y, half, 12), "ADD", () => { _editor.AddRoom(); Say(_editor.Status); }, enabled: _editor.CanAddRoom);
-        Button(batch, new Rectangle(x + half + 2, y, half, 12), "REMOVE", () => { _editor.RemoveRoom(); Say(_editor.Status); }, enabled: _editor.CanRemoveRoom);
 
-        y = Section(batch, RightDock, y + 18, "CLIPBOARD");
+        y = Section(batch, RightDock, y + 1, "CLIPBOARD");
         Button(batch, new Rectangle(x, y, half, 12), "COPY", () => { _editor.Copy(); Say(_editor.Status); },
             enabled: _editor.SelectionArea != null || _editor.SelectedObject != null);
         Button(batch, new Rectangle(x + half + 2, y, half, 12), "PASTE", PasteHere, enabled: _editor.Clipboard != null);
 
-        y = Section(batch, RightDock, y + 18, "CHECK");
-        Button(batch, new Rectangle(x, y, width, 12), "NEXT PROBLEM", JumpToNextIssue, enabled: _issues.Count > 0);
-        Button(batch, new Rectangle(x, y + 14, width, 12), "REACH HINTS", RunReachabilityHints);
+        y = Section(batch, RightDock, y + 16, "CHECK");
+        var next = new Rectangle(x, y, half, 12);
+        var reach = new Rectangle(x + half + 2, y, half, 12);
+        Button(batch, next, "PROBLEM", JumpToNextIssue, enabled: _issues.Count > 0);
+        Button(batch, reach, "HINTS", RunReachabilityHints);
+        _demoTargets["button:NEXT PROBLEM"] = next;
+        _demoTargets["button:REACH HINTS"] = reach;
     }
 
     private string ToolName() => _editor.Tool switch
@@ -238,9 +265,12 @@ internal sealed partial class LevelEditorScreen
         if (_editor.SelectedObject is { } index && index < level.Objects.Length)
         {
             var o = level.Objects[index];
+            var icon = new Rectangle(x + width - 34, y - 1, 34, 28);
+            batch.Draw(_font.Pixel, icon, Color.Black);
+            DrawObjectIcon(batch, icon, o.Kind, o.Variant);
             _font.DrawString(batch, KindLabel(o.Kind), x, y, Color.White);
-            foreach (var (line, i) in Wrap(LevelEditor.DescribeVariant(o.Kind, o.Variant), CharsFor(width), 2).Select((l, i) => (l, i)))
-                _font.DrawString(batch, line, x, y + 10 + i * 9, Dim);
+            foreach (var (line, i) in Wrap(LevelEditor.DescribeVariant(o.Kind, o.Variant), CharsFor(width - 38), 2).Select((l, i) => (l, i)))
+                _font.DrawString(batch, line, x, y + 10 + i * 9, Accent);
             DrawStepper(batch, x, y + 30, width);
             Button(batch, new Rectangle(x, y + 44, width, 12), "DELETE", () => { _editor.DeleteSelection(); Say(_editor.Status); });
         }
@@ -251,6 +281,8 @@ internal sealed partial class LevelEditorScreen
             DrawStepper(batch, x, y + 20, width);
             Button(batch, new Rectangle(x, y + 34, half, 12), $"DIR {door.Direction}".ToUpperInvariant(), () => { _editor.CycleDirection(1); Say(_editor.Status); });
             Button(batch, new Rectangle(x + half + 2, y + 34, half, 12), "DELETE", () => { _editor.DeleteSelection(); Say(_editor.Status); });
+            // Every door opens as an exit once all the gems are taken, the one Vick came in through as well.
+            _font.DrawString(batch, slot == EntrySlot ? "ALSO AN EXIT" : "OPENS: ALL GEMS", x, y + 50, Dim);
         }
         else if (_editor.SelectionArea is { } area)
         {
@@ -258,6 +290,7 @@ internal sealed partial class LevelEditorScreen
             Button(batch, new Rectangle(x, y + 12, half, 12), "COPY", () => { _editor.Copy(); Say(_editor.Status); });
             Button(batch, new Rectangle(x + half + 2, y + 12, half, 12), "CLEAR", () => { _editor.DeleteSelection(); Say(_editor.Status); });
         }
+        else if (_editor.Tool == EditorTool.Place) DrawPlaceInspector(batch, x, y, width);
         else
         {
             _font.DrawString(batch, Counted(level.Rooms, "ROOM"), x, y, Dim);
@@ -267,6 +300,21 @@ internal sealed partial class LevelEditorScreen
             foreach (var (line, i) in Wrap(ToolHint(), CharsFor(width), 4).Select((l, i) => (l, i)))
                 _font.DrawString(batch, line, x, y + 43 + i * 9, Color.White * 0.8f);
         }
+    }
+
+    /// <summary>What the next click puts down, with its picture and, where it has one, the choice of colour, type or direction.</summary>
+    private void DrawPlaceInspector(SpriteBatch batch, int x, int y, int width)
+    {
+        string kind = _editor.PlaceKind;
+        var icon = new Rectangle(x, y, width, 36);
+        batch.Draw(_font.Pixel, icon, Color.Black);
+        DrawObjectIcon(batch, icon, kind, _editor.PlaceVariant);
+        Outline(batch, icon, PanelBorder);
+        string describe = kind == LevelEditor.DoorKind ? "FIRST DOOR = IN" : LevelEditor.DescribeVariant(kind, _editor.PlaceVariant);
+        if (describe.Length > 0) _font.DrawCentered(batch, Fit(describe, CharsFor(width)), x + width / 2, y + 39, Accent);
+        if (LevelEditor.NextVariant(kind, _editor.PlaceVariant, 1) != _editor.PlaceVariant) DrawStepper(batch, x, y + 49, width);
+        else foreach (var (line, i) in Wrap(ToolHint(), CharsFor(width), 3).Select((l, i) => (l, i)))
+            _font.DrawString(batch, line, x, y + 50 + i * 9, Color.White * 0.8f);
     }
 
     /// <summary>"1 GEM", "2 GEMS", "0 MUMMIES".</summary>
@@ -288,33 +336,6 @@ internal sealed partial class LevelEditorScreen
         int half = width / 2 - 1;
         Button(batch, new Rectangle(x, y, half, 12), "PREV", () => StepSelection(-1));
         Button(batch, new Rectangle(x + half + 2, y, half, 12), "NEXT", () => StepSelection(1));
-    }
-
-    /// <summary>One pixel per cell for each room, with gems, mummies and doors marked. Click a room to edit it.</summary>
-    private int DrawRooms(SpriteBatch batch, int x, int y, int width)
-    {
-        var level = _editor.Level;
-        const int frameWidth = 34, frameHeight = 24;
-        int columns = Math.Max(1, (width + 4) / (frameWidth + 4));
-        for (int room = 0; room < level.Rooms; room++)
-        {
-            int r = room;
-            var frame = new Rectangle(x + room % columns * (frameWidth + 4), y + room / columns * (frameHeight + 4), frameWidth, frameHeight);
-            batch.Draw(_font.Pixel, frame, Color.Black);
-            for (int cy = 1; cy <= 21; cy++)
-                for (int cx = 0; cx < 32; cx++)
-                    if (level.Terrain[r * 32 + cx, cy] != 0)
-                        batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + cx, frame.Y + 1 + cy, 1, 1), Dim * 0.8f);
-            foreach (var o in level.Objects.Where(o => o.Room == r))
-                batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + o.CellX, frame.Y + 1 + o.CellY, 2, 2),
-                    o.Kind == ObjectKinds.Gem ? Accent : o.Kind == ObjectKinds.Mummy ? ErrorColor : Color.White);
-            foreach (var d in level.Doors.Where(d => d.Room == r))
-                batch.Draw(_font.Pixel, new Rectangle(frame.X + 1 + d.Left, frame.Y + 1 + d.Top, 3, 3), DoorColor);
-            Outline(batch, frame, r == _editor.Room ? Accent : frame.Contains(_pointer) ? Color.White : PanelBorder);
-            _font.DrawString(batch, $"{r + 1}", frame.X + 2, frame.Y + 2, r == _editor.Room ? Accent : Color.White);
-            _panelHits.Add((frame, () => _editor.SetRoom(r)));
-        }
-        return y + (level.Rooms + columns - 1) / columns * (frameHeight + 4);
     }
 
     // ---- Bottom: status ----

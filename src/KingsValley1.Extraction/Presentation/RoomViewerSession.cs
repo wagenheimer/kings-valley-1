@@ -323,6 +323,12 @@ public sealed class RoomViewerSession
         return null;
     }
 
+    /// <summary>
+    /// The 5 x 3 map tiles of an exit door, row by row: frame 0 is the closed door that appears when every gem is
+    /// taken, frame 2 the open door Vick walks in and out of.
+    /// </summary>
+    public IReadOnlyList<byte> ExitDoorTiles(int frame) => _exitProfile.Frames[Math.Clamp(frame, 0, _exitProfile.Frames.Length - 1)];
+
     /// <summary>One 8x8 map tile drawn with a template pyramid's patterns and colours.</summary>
     public byte[] TileIndices(int templatePyramid, int mapId)
     {

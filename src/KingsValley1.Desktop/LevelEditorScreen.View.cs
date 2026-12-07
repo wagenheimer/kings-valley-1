@@ -19,6 +19,7 @@ internal sealed partial class LevelEditorScreen
     private (int Room, Point Cell)? _pointerCell;
     private readonly List<Texture2D> _roomTextures = [];
     private readonly List<CustomLevel?> _roomTextureLevels = [];
+    private readonly List<Color[]> _roomPixels = [];
     /// <summary>One window (or logical) pixel, in game pixels, for the pass being drawn.</summary>
     private float _px = 1;
 
@@ -69,17 +70,27 @@ internal sealed partial class LevelEditorScreen
         return (room, new Point((int)x % RoomWidth / 8, (int)y / 8));
     }
 
-    /// <summary>Rebuilds the game picture of each shown room whose level changed since it was last drawn.</summary>
+    /// <summary>
+    /// Rebuilds the game picture of each room whose level changed since it was last drawn: the view shows some of
+    /// them and the ROOMS list all of them.
+    /// </summary>
     private void RefreshRoomTextures()
     {
         var level = _editor.Level;
         CustomLevel? drawable = null;
-        for (int room = FirstShownRoom; room < FirstShownRoom + ShownRooms; room++)
+        for (int room = 0; room < level.Rooms; room++)
         {
-            while (_roomTextures.Count <= room) { _roomTextures.Add(new Texture2D(_device, RoomWidth, RoomHeight)); _roomTextureLevels.Add(null); }
+            while (_roomTextures.Count <= room)
+            {
+                _roomTextures.Add(new Texture2D(_device, RoomWidth, RoomHeight));
+                _roomTextureLevels.Add(null);
+                _roomPixels.Add([]);
+            }
             if (ReferenceEquals(_roomTextureLevels[room], level)) continue;
             drawable ??= Drawable(level);
-            _roomTextures[room].SetData(Palette(_session.StagePreviewIndices(LevelConverter.ToNative(drawable), level.TemplatePyramid, room)));
+            var pixels = Palette(_session.StagePreviewIndices(LevelConverter.ToNative(drawable), level.TemplatePyramid, room));
+            _roomTextures[room].SetData(pixels);
+            _roomPixels[room] = pixels;
             _roomTextureLevels[room] = level;
         }
     }
@@ -89,6 +100,8 @@ internal sealed partial class LevelEditorScreen
         foreach (var texture in _roomTextures) texture.Dispose();
         _roomTextures.Clear();
         _roomTextureLevels.Clear();
+        _roomPixels.Clear();
+        ReleaseRoomThumbnails();
     }
 
     private void DrawLevelView(SpriteBatch batch, Vector2 origin, float scale)
@@ -129,12 +142,10 @@ internal sealed partial class LevelEditorScreen
         foreach (var o in level.Objects.Where(o => o.Room == room && o.Kind == ObjectKinds.Mummy))
             if (_mummyTexture(o.Variant) is { } mummy)
                 batch.Draw(mummy, new Rectangle(left + o.X, o.Y, 16, 16), Color.White);
-        foreach (var door in level.Doors.Where(d => d.Room == room))
-        {
-            Cells(batch, left, door.Left, door.Top, LevelDoor.Width, LevelDoor.Height, DoorColor, Thick);
-            _font.DrawString(batch, door.Slot == EntrySlot ? "IN" : $"{door.Slot + 1}", left + door.Left * 8 + 2, door.Top * 8 + 2, DoorColor);
-            _font.DrawString(batch, $">{door.Destination:00}", left + door.Left * 8 + 2, door.Top * 8 + 12, DoorColor);
-        }
+        foreach (var o in level.Objects.Where(o => o.Room == room && o.Kind == ObjectKinds.TrapWall))
+            DrawObjectAt(batch, left, 0, o.Kind, o.Variant, o.CellX, o.CellY, Color.White);
+        DrawDoors(batch, room, left);
+        DrawPlacementPreview(batch, room, left);
         foreach (var issue in _issues.Where(i => i.Room == room && (i.CellX, i.CellY) != (0, 0)))
             Cells(batch, left, issue.CellX, issue.CellY, 1, 1, issue.Severity == IssueSeverity.Error ? ErrorColor : WarningColor, Thick);
         if (current)

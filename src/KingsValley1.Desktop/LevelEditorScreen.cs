@@ -256,6 +256,7 @@ internal sealed partial class LevelEditorScreen : IDisposable
     {
         if (_editor.SelectedObject != null) _editor.CycleVariant(delta);
         else if (_editor.SelectedDoor != null) _editor.CycleDestination(delta, _session.PyramidCount);
+        else if (_editor.Tool == EditorTool.Place) _editor.CyclePlaceVariant(delta);
         else return;
         Say(_editor.Status);
     }

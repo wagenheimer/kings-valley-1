@@ -33,6 +33,20 @@ public sealed partial class LevelEditor
     public EditorTool Tool { get; set; } = EditorTool.Paint;
     public byte PaintTile { get; set; } = 0x12;
     public string PlaceKind { get; set; }
+    private readonly Dictionary<string, int> _placeVariants = [];
+
+    /// <summary>The variant the next placed object of <see cref="PlaceKind"/> gets: gem colour, stair direction and so on.</summary>
+    public int PlaceVariant => PlaceVariantFor(PlaceKind);
+
+    /// <summary>The variant objects of <paramref name="kind"/> are placed with: the last one chosen, or the default.</summary>
+    public int PlaceVariantFor(string kind) => _placeVariants.TryGetValue(kind, out int variant) ? variant : DefaultVariant(kind);
+
+    /// <summary>Steps the variant objects of <see cref="PlaceKind"/> are placed with.</summary>
+    public void CyclePlaceVariant(int delta)
+    {
+        _placeVariants[PlaceKind] = NextVariant(PlaceKind, PlaceVariant, delta);
+        Status = $"Place {PlaceKind}: {DescribeVariant(PlaceKind, PlaceVariant).ToLowerInvariant()}";
+    }
     public int? SelectedObject { get; private set; }
     public int? SelectedDoor { get; private set; }
     public string Status { get; private set; } = "";
@@ -136,6 +150,8 @@ public sealed partial class LevelEditor
         var o = Level.Objects[index];
         int variant = NextVariant(o.Kind, o.Variant, delta);
         if (variant == o.Variant) return;
+        // The next one placed matches the one just changed, so a row of red gems needs one change.
+        _placeVariants[o.Kind] = variant;
         Commit(Level with { Objects = Level.Objects.SetItem(index, o with { Variant = variant }) }, "Change " + o.Kind);
     }
 
@@ -238,7 +254,7 @@ public sealed partial class LevelEditor
         if (PlaceKind == DoorKind && DoorAt(cellX, cellY) is { } slot) { PickUp(cellX, cellY, null, slot); return; }
         _strokeLabel = "Place " + PlaceKind;
         if (PlaceKind == DoorKind) { PlaceDoor(cellX, cellY); return; }
-        var placed = new LevelObject(PlaceKind, Room, cellX * 8, cellY * 8, DefaultVariant(PlaceKind));
+        var placed = new LevelObject(PlaceKind, Room, cellX * 8, cellY * 8, PlaceVariant);
         Level = Level with { Objects = Level.Objects.Add(placed) };
         ClearSelection();
         SelectedObject = Level.Objects.Length - 1;
@@ -295,7 +311,7 @@ public sealed partial class LevelEditor
         _dragFrom = (cellX, cellY);
     }
 
-    private static int DefaultVariant(string kind) => kind switch
+    public static int DefaultVariant(string kind) => kind switch
     {
         ObjectKinds.Gem => 0x50,
         ObjectKinds.Stair => 1,

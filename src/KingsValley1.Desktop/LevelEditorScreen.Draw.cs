@@ -14,7 +14,8 @@ internal sealed partial class LevelEditorScreen
     private readonly PixelFont _font;
     private readonly Func<int, Texture2D?> _mummyTexture;
     private RenderTarget2D _target;
-    private readonly Dictionary<int, Texture2D> _tileTextures = [];
+    private readonly Dictionary<(int Template, int Id), Texture2D> _tileTextures = [];
+    private readonly Dictionary<(int Template, int Id), Color[]> _tilePixels = [];
     private readonly List<(Rectangle Area, Action Click)> _panelHits = [];
     // Named controls of the last frame, in logical pixels, for scripted demos (button:LABEL, tile:HEX, row:N).
     private readonly Dictionary<string, Rectangle> _demoTargets = new(StringComparer.OrdinalIgnoreCase);
@@ -38,6 +39,7 @@ internal sealed partial class LevelEditorScreen
         _panelHits.Clear();
         _demoTargets.Clear();
         _sharpQueue.Clear();
+        _sharpRooms.Clear();
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         DrawWorkspace(batch);
         batch.End();
@@ -66,6 +68,7 @@ internal sealed partial class LevelEditorScreen
         {
             var (screenOrigin, screenScale) = ScreenView();
             DrawLevelView(batch, screenOrigin, screenScale);
+            DrawSharpRooms(batch);
         }
         DrawSharpPictures(batch);
     }
@@ -93,12 +96,21 @@ internal sealed partial class LevelEditorScreen
         return new Color(c.R, c.G, c.B);
     }).ToArray();
 
+    /// <summary>One map tile in the current template pyramid's patterns and colours.</summary>
     private Texture2D TileTexture(int mapId)
     {
-        if (_tileTextures.TryGetValue(mapId, out var texture)) return texture;
+        var key = (_editor.Level.TemplatePyramid, mapId);
+        if (_tileTextures.TryGetValue(key, out var texture)) return texture;
         texture = new Texture2D(_device, 8, 8);
-        texture.SetData(Palette(_session.TileIndices(_editor.Level.TemplatePyramid, mapId)));
-        return _tileTextures[mapId] = texture;
+        texture.SetData(TilePixels(mapId));
+        return _tileTextures[key] = texture;
+    }
+
+    private Color[] TilePixels(int mapId)
+    {
+        var key = (_editor.Level.TemplatePyramid, mapId);
+        if (_tilePixels.TryGetValue(key, out var pixels)) return pixels;
+        return _tilePixels[key] = Palette(_session.TileIndices(_editor.Level.TemplatePyramid, mapId));
     }
 
     private void DrawHelp(SpriteBatch batch)
@@ -109,7 +121,7 @@ internal sealed partial class LevelEditorScreen
             "1-5        PAINT ERASE PLACE SELECT FILL",
             "MOUSE      LEFT USES TOOL, RIGHT ERASES",
             "TAB/WHEEL  NEXT TILE OR OBJECT",
-            ", .        CHANGE SELECTED OBJECT/DOOR",
+            ", .        CHANGE COLOUR, TYPE, STAIR WAY, DOOR",
             "D          CHANGE DOOR DIRECTION",
             "DEL        DELETE SELECTION OR AREA",
             "CTRL+C/V   COPY AREA / PASTE AT MOUSE",
