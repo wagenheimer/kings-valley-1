@@ -80,6 +80,13 @@ talvez não dê para alcançar, e o editor também funciona com controle. **CUST
 campanhas gravadas. O design e as próximas fases estão em
 [LEVEL_EDITOR.pt-BR.md](docs/LEVEL_EDITOR.pt-BR.md).
 
+**Durante o jogo** a tela fica limpa. **Esc** abre a pausa: três espaços de save state com miniatura no topo,
+a coluna **GAME** (continuar, reiniciar a pirâmide, novo jogo, opções, ajuda) separada da coluna **ROM / APP**
+(trocar de edição, trocar ROM/disco, editor de fases, sair). **F1** abre a ajuda ilustrada: primeiro o jogo
+(objetivo, controles, itens, inimigos e portas), depois o app e a ROM. Os atalhos de depuração (**P**,
+**Page Up/Down**, **R**) ficam desligados até você ligar **DEV SHORTCUTS** em **OPTIONS**. No controle, a
+diagonal continua andando e sobe a escada quando chega nela.
+
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em
 [Releases](https://github.com/wagenheimer/kings-valley-1/releases), marcados como prévia.
 

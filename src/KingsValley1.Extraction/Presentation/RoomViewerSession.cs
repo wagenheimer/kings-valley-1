@@ -296,6 +296,33 @@ public sealed class RoomViewerSession
         return Tms9918.DecodeScreen2(NativeRoomRenderer.BuildVram(vram, regs, map, room, _tiles), regs, true);
     }
 
+    /// <summary>
+    /// A picture of the first object of <paramref name="kind"/> in the edition's own pyramids, cropped from the room it
+    /// sits in, for the help screen: <c>width</c> x <c>height</c> palette indices starting <c>dx</c>,<c>dy</c> from the
+    /// object's position. Null when no pyramid holds one.
+    /// </summary>
+    public byte[]? ObjectPictureIndices(string kind, int width, int height, int dx = 0, int dy = 0, int skip = 0)
+    {
+        for (int pyramid = 0; pyramid < _originalInventory.Stages.Length; pyramid++)
+        {
+            var stage = _originalInventory.Stages[pyramid];
+            foreach (var item in stage.Objects.Where(o => o.Kind == kind))
+            {
+                if (skip-- > 0) continue;
+                byte[] screen = StagePreviewIndices(stage, pyramid, item.Position.Room);
+                var picture = new byte[width * height];
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                    {
+                        int sx = item.Position.X + dx + x, sy = item.Position.Y + dy + y;
+                        if (sx is >= 0 and < 256 && sy is >= 0 and < 192) picture[y * width + x] = screen[sy * 256 + sx];
+                    }
+                return picture;
+            }
+        }
+        return null;
+    }
+
     /// <summary>One 8x8 map tile drawn with a template pyramid's patterns and colours.</summary>
     public byte[] TileIndices(int templatePyramid, int mapId)
     {

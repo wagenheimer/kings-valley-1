@@ -150,7 +150,8 @@ The capture directory must contain a successful `room-audit.json` whose source i
 | --- | --- |
 | Viewer | Left/Right change room, Page Up/Down change pyramid, **G** hides the next item, **R** restores items, **A** toggles the first-room actor snapshot, **F1** opens the edition guide, **Escape** closes the guide or exits |
 | Player lab (**P** in the viewer) | Left/Right walk, Up/Down take stairs, **Space** jumps or uses the held tool, **F2** gives up the life (as the original), **R** restarts |
-| System menu (**Escape**) | Save/load slots, graphics, audio, window and edition options |
+| In game | Arrows/joystick move (a diagonal keeps walking and takes the stair when it reaches it), **Space** jumps or uses the held tool, **F2** gives up the life (as the original), **F1** illustrated help (game pages first, then the app and ROM page), **Escape** pause menu |
+| Pause menu (**Escape**) | Three save-state slots with thumbnails on top; **GAME** column (continue, restart pyramid, new game, options, help) apart from the **ROM / APP** column (switch edition, change ROM/disk, level editor, quit). **OPTIONS** holds music, sound effects, audio profile, display and **DEV SHORTCUTS** (off by default: when on, **P** room viewer, **Page Up/Down** skip pyramid and **R** new game work during play) |
 
 ## 7. Audio
 

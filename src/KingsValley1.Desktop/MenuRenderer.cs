@@ -6,14 +6,14 @@ namespace KingsValley1.Desktop;
 
 internal static class MenuRenderer
 {
-    private static readonly Color Bg = new(10, 12, 22);
-    private static readonly Color Panel = new(20, 24, 42);
-    private static readonly Color Border = new(218, 178, 72);
-    private static readonly Color TitleColor = new(245, 212, 92);
-    private static readonly Color TextColor = new(226, 230, 240);
-    private static readonly Color MutedColor = new(156, 166, 186);
-    private static readonly Color SelectedBg = new(56, 48, 22);
-    private static readonly Color ErrorColor = new(235, 96, 96);
+    internal static readonly Color Bg = new(10, 12, 22);
+    internal static readonly Color Panel = new(20, 24, 42);
+    internal static readonly Color Border = new(218, 178, 72);
+    internal static readonly Color TitleColor = new(245, 212, 92);
+    internal static readonly Color TextColor = new(226, 230, 240);
+    internal static readonly Color MutedColor = new(156, 166, 186);
+    internal static readonly Color SelectedBg = new(56, 48, 22);
+    internal static readonly Color ErrorColor = new(235, 96, 96);
 
     /// <summary>The startup panel's inner bottom edge and where the ready screen's menu starts.</summary>
     private const int PanelBottom = 181, ReadyItemsTop = 76;
@@ -34,24 +34,6 @@ internal static class MenuRenderer
         startY = Math.Min(startY, PanelBottom - 2 - (items.Count - 1) * step - 12);
         for (int i = 0; i < items.Count; i++)
             bounds[i] = new Rectangle(24, startY + i * step, 208, 12);
-        return bounds;
-    }
-
-    public static Rectangle[] SystemItemBounds(SystemMenuController menu, UserPreferences prefs, SaveStateSummary[]? slots = null, bool canSave = true, string? switchEditionLabel = null)
-    {
-        var items = menu.Items(prefs, slots, canSave, switchEditionLabel);
-        var bounds = new Rectangle[items.Count];
-        // The main list tightens to 10 px rows once it holds more than 12 items, so it stays inside the panel.
-        int step = menu.Phase == SystemMenuPhase.Main ? (items.Count > 12 ? 10 : 11) : 12;
-        int startY = menu.Phase switch
-        {
-            SystemMenuPhase.Main => 42,
-            SystemMenuPhase.SaveSlots or SystemMenuPhase.LoadSlots => 48,
-            SystemMenuPhase.Guide => 162,
-            _ => 98
-        };
-        for (int i = 0; i < items.Count; i++)
-            bounds[i] = new Rectangle(30, startY + i * step, 196, 10);
         return bounds;
     }
 
@@ -119,44 +101,6 @@ internal static class MenuRenderer
             DrawMenuRow(batch, font, bounds[i], items[i].Label, i == menu.SelectedIndex);
     }
 
-    public static void DrawSystemOverlay(SpriteBatch batch, PixelFont font, SystemMenuController menu, UserPreferences prefs, string editionName, SaveStateSummary[]? slots = null, bool canSave = true, Texture2D?[]? thumbnails = null, string? switchEditionLabel = null)
-    {
-        batch.Draw(font.Pixel, new Rectangle(0, 0, 256, 192), new Color(0, 0, 0, 176));
-        DrawBox(batch, font.Pixel, new Rectangle(20, 14, 216, 166), Panel, Border);
-        font.DrawCentered(batch, menu.Phase switch
-        {
-            SystemMenuPhase.SaveSlots => "SAVE STATE - SELECT SLOT",
-            SystemMenuPhase.LoadSlots => "LOAD STATE - SELECT SLOT",
-            _ => "SYSTEM MENU"
-        }, 128, 22, TitleColor);
-        font.DrawCentered(batch, editionName, 128, 33, MutedColor);
-
-        if (menu.Phase == SystemMenuPhase.Guide)
-        {
-            DrawGuideLines(batch, font, 46);
-        }
-        else if (menu.IsConfirming)
-        {
-            font.DrawCentered(batch, menu.ConfirmPrompt, 128, 74, TextColor);
-        }
-
-        var bounds = SystemItemBounds(menu, prefs, slots, canSave, switchEditionLabel);
-        var items = menu.Items(prefs, slots, canSave, switchEditionLabel);
-        for (int i = 0; i < items.Count; i++)
-            DrawMenuRow(batch, font, bounds[i], items[i].Label, i == menu.SelectedIndex);
-
-        if (menu.Phase is SystemMenuPhase.SaveSlots or SystemMenuPhase.LoadSlots)
-        {
-            int slotIndex = menu.SelectedIndex < SaveStateStore.SlotCount ? menu.SelectedIndex : -1;
-            var previewRect = new Rectangle(80, 102, 96, 72);
-            DrawBox(batch, font.Pixel, previewRect, Bg, Border);
-            if (slotIndex >= 0 && thumbnails != null && slotIndex < thumbnails.Length && thumbnails[slotIndex] is { } tex)
-                batch.Draw(tex, new Rectangle(previewRect.X + 1, previewRect.Y + 1, previewRect.Width - 2, previewRect.Height - 2), Color.White);
-            else if (slotIndex >= 0)
-                font.DrawCentered(batch, "EMPTY SLOT", 128, 134, MutedColor);
-        }
-    }
-
     private static void DrawGuideLines(SpriteBatch batch, PixelFont font, int y)
     {
         string[] lines =
@@ -168,14 +112,14 @@ internal static class MenuRenderer
             "PUT FILES IN GAME OR ROMS\\ FOLDER",
             "",
             "ARROWS: MOVE/STAIRS  SPACE: JUMP",
-            "R: RESTART  ESC: MENU / SAVE",
-            "PGUP/PGDN: SWITCH PYRAMID (LAB)"
+            "ESC: PAUSE / SAVE STATES",
+            "F1 IN GAME: FULL HELP"
         ];
         for (int i = 0; i < lines.Length; i++)
             font.DrawCentered(batch, lines[i], 128, y + i * 11, i is 0 or 2 ? TitleColor : TextColor);
     }
 
-    private static void DrawMenuRow(SpriteBatch batch, PixelFont font, Rectangle rect, string label, bool selected)
+    internal static void DrawMenuRow(SpriteBatch batch, PixelFont font, Rectangle rect, string label, bool selected)
     {
         if (selected)
         {
@@ -185,7 +129,7 @@ internal static class MenuRenderer
         font.DrawCentered(batch, label, rect.X + rect.Width / 2, rect.Y + 2, selected ? TitleColor : TextColor);
     }
 
-    private static void DrawBox(SpriteBatch batch, Texture2D pixel, Rectangle rect, Color fill, Color border)
+    internal static void DrawBox(SpriteBatch batch, Texture2D pixel, Rectangle rect, Color fill, Color border)
     {
         batch.Draw(pixel, rect, fill);
         batch.Draw(pixel, new Rectangle(rect.X, rect.Y, rect.Width, 1), border);
@@ -194,7 +138,7 @@ internal static class MenuRenderer
         batch.Draw(pixel, new Rectangle(rect.Right - 1, rect.Y, 1, rect.Height), border);
     }
 
-    private static IEnumerable<string> Wrap(string text, int maxChars)
+    internal static IEnumerable<string> Wrap(string text, int maxChars)
     {
         if (string.IsNullOrWhiteSpace(text)) yield break;
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);

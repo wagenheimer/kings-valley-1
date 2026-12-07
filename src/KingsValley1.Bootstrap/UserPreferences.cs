@@ -6,8 +6,22 @@ public sealed record UserPreferences(
     bool MusicEnabled = true,
     bool SoundEffectsEnabled = true,
     string AudioProfile = "Original",
-    bool Fullscreen = false)
+    bool Fullscreen = false,
+    bool DevShortcuts = false)
 {
+    /// <summary>
+    /// Keys that change the game in ways the original never allowed. They only work while <see cref="DevShortcuts"/>
+    /// is on (Options in the pause menu); the help screen lists them from here.
+    /// </summary>
+    public static readonly (string Key, string Effect)[] DevShortcutKeys =
+    [
+        ("P", "ROOM VIEWER ON/OFF"),
+        ("PGUP / PGDN", "SKIP PYRAMID"),
+        ("R", "NEW GAME AT ONCE"),
+        ("VIEWER < >", "CHANGE ROOM"),
+        ("VIEWER G R A", "ITEMS / ACTORS")
+    ];
+
     public static readonly string[] SupportedAudioProfiles = ["Original", "Stereo", "Remaster"];
 
     public string NormalizedAudioProfile => SupportedAudioProfiles.FirstOrDefault(

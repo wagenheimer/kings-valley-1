@@ -1,3 +1,4 @@
+using KingsValley1.Bootstrap;
 using KingsValley1.Editor;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -198,9 +199,9 @@ internal sealed partial class RoomViewerGame
     private static int PadGameInput(GamePadState pad)
     {
         var stick = pad.ThumbSticks.Left;
-        bool up = pad.DPad.Up == ButtonState.Pressed || stick.Y > 0.5f, down = pad.DPad.Down == ButtonState.Pressed || stick.Y < -0.5f;
-        bool left = pad.DPad.Left == ButtonState.Pressed || stick.X < -0.5f, right = pad.DPad.Right == ButtonState.Pressed || stick.X > 0.5f;
-        return (up ? 1 : down ? 2 : 0) | (left ? 4 : right ? 8 : 0) | (pad.IsButtonDown(Buttons.A) ? 16 : 0);
+        int direction = PadDirection.Read(stick.X, stick.Y, pad.DPad.Up == ButtonState.Pressed, pad.DPad.Down == ButtonState.Pressed,
+            pad.DPad.Left == ButtonState.Pressed, pad.DPad.Right == ButtonState.Pressed);
+        return direction | (pad.IsButtonDown(Buttons.A) ? 16 : 0);
     }
 
     private void Log(string line) => _smokeLog.Add($"frame {_smokeFrame:000}: {line}");

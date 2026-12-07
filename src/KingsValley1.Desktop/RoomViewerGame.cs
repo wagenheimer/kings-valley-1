@@ -269,12 +269,14 @@ internal sealed partial class RoomViewerGame : Game
         DispatchAudio();
         RefreshEditions();
         RefreshSaveSlots();
+        BuildHelpArt(session);
+        ResetEntrySnapshot();
         Refresh();
         if (_startEditor) { _startEditor = false; OpenEditor(); }
     }
 
     private EditionEntry? OtherEdition => _session == null || _editions.Length != 2 ? null : (_session.IsExpanded ? _editions[0] : _editions[1]);
-    private string? SwitchEditionLabel => OtherEdition is { IsAvailable: true } other ? $"SWITCH TO {other.ShortTitle}" : null;
+    private string? SwitchEditionLabel => OtherEdition is { IsAvailable: true } ? "SWITCH EDITION" : null;
 
     private void RefreshEditions()
     {
@@ -369,10 +371,10 @@ internal sealed partial class RoomViewerGame : Game
         if (_titlePhase == TitlePhase.KonamiLogo) { Window.Title = "King's Valley I | KONAMI"; return; }
         if (_titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) { Window.Title = $"King's Valley I - {_session.EditionName}"; return; }
         if (_attractDemo) { Window.Title = "King's Valley I - DEMO | Any key: title"; return; }
-        if (_session.Ending != null) { Window.Title = "King's Valley I - CONGRATULATIONS | R: new run"; return; }
-        if (_session.GameComplete) { Window.Title = _session.IsExpanded ? "King's Valley I - GOAL | R: new run | Disk ending not implemented yet" : "King's Valley I - GOAL | R: new run"; return; }
-        if (_session.MapSequence is { } map) { Window.Title = $"King's Valley I - PYRAMID MAP | {map.SourcePyramid:00} to {map.Door.DestinationPyramid:00} | R: new run"; return; }
-        if (_lab) { Window.Title = $"King's Valley I - {_session.EditionName} | Pyramid {_session.Pyramid + 1:00} | Gems {_session.GemsCollected}/{_session.TotalGems} | Held: {_session.Held} | Arrows: move/stairs | Lives: {_session.Reserves} spare | {_session.LifeState} | Space: jump/use tool | R: new run | ESC: menu"; return; }
+        // During play the title stays plain: the screen and the title bar carry nothing but the game.
+        if (_session.Ending != null) { Window.Title = "King's Valley I - CONGRATULATIONS"; return; }
+        if (_session.GameComplete) { Window.Title = "King's Valley I - GOAL | R or ESC > NEW GAME"; return; }
+        if (_lab) { Window.Title = "King's Valley I"; return; }
         Window.Title = $"King's Valley I - ROOM VIEWER | Pyramid {_session.Pyramid + 1:00} / Room {_session.Room + 1} | Left/Right: room | PgUp/PgDn: pyramid | P: player lab | ESC: menu";
     }
 
@@ -445,6 +447,7 @@ internal sealed partial class RoomViewerGame : Game
     private void BeginStartingFromMenu()
     {
         if (_session == null) return;
+        ResetEntrySnapshot();
         if (_session.HasTitleScreen)
         {
             _lab = false;
@@ -496,6 +499,7 @@ internal sealed partial class RoomViewerGame : Game
     /// <summary>The menu after the intro: the native timer continues from the intro's last frame.</summary>
     private void EnterTitleScreen()
     {
+        ResetEntrySnapshot();
         _titlePhase = TitlePhase.TitleScreen;
         _titleFrames = 0;
         _titleSelection = 0;
@@ -505,6 +509,7 @@ internal sealed partial class RoomViewerGame : Game
     private void StartTitleSequence()
     {
         _attractPending = false;
+        ResetEntrySnapshot();
         if (_session == null) return;
         if (_session.HasKonamiLogo || _session.HasTitleScreen || _session.TitleIntro != null)
         {
@@ -666,122 +671,6 @@ internal sealed partial class RoomViewerGame : Game
         HandleStartupAction(MenuAction.SelectRom);
     }
 
-    private void UpdateSystemMenu(KeyboardState keys, GamePadState pad, MouseState mouse, NativeViewport viewport)
-    {
-        bool Pressed(Keys k) => keys.IsKeyDown(k) && !_previous.IsKeyDown(k);
-        bool PadPressed(Buttons b) => pad.IsButtonDown(b) && !_prevPad.IsButtonDown(b);
-        bool pointerMoved = mouse.X != _prevMouse.X || mouse.Y != _prevMouse.Y;
-        bool clicked = mouse.LeftButton == ButtonState.Released && _prevMouse.LeftButton == ButtonState.Pressed;
-
-        if (Pressed(Keys.Escape) || PadPressed(Buttons.Start) || PadPressed(Buttons.B)) { _systemMenu.Back(); return; }
-        if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp)) _systemMenu.Move(-1, _preferences, _saveSlots, CanSaveState, SwitchEditionLabel);
-        if (Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown)) _systemMenu.Move(1, _preferences, _saveSlots, CanSaveState, SwitchEditionLabel);
-        if (Pressed(Keys.Left) || Pressed(Keys.A) || PadPressed(Buttons.DPadLeft)) ApplySystemAction(_systemMenu.AdjustHorizontal(-1, _preferences, SwitchEditionLabel), -1);
-        if (Pressed(Keys.Right) || Pressed(Keys.D) || PadPressed(Buttons.DPadRight)) ApplySystemAction(_systemMenu.AdjustHorizontal(1, _preferences, SwitchEditionLabel), 1);
-
-        var bounds = MenuRenderer.SystemItemBounds(_systemMenu, _preferences, _saveSlots, CanSaveState, SwitchEditionLabel);
-        if (viewport.Width > 0 && viewport.Height > 0)
-        {
-            int nx = (mouse.X - viewport.X) * 256 / viewport.Width;
-            int ny = (mouse.Y - viewport.Y) * 192 / viewport.Height;
-            for (int i = 0; i < bounds.Length; i++)
-            {
-                if (bounds[i].Contains(nx, ny))
-                {
-                    _systemMenu.Hover(i, pointerMoved, _preferences, _saveSlots, CanSaveState, SwitchEditionLabel);
-                    if (clicked) { ApplySystemAction(_systemMenu.Activate(_preferences, _saveSlots, CanSaveState, SwitchEditionLabel), 1); return; }
-                }
-            }
-        }
-        if (Pressed(Keys.Enter) || Pressed(Keys.Space) || PadPressed(Buttons.A))
-            ApplySystemAction(_systemMenu.Activate(_preferences, _saveSlots, CanSaveState, SwitchEditionLabel), 1);
-    }
-
-    private void ApplySystemAction(MenuAction action, int delta)
-    {
-        switch (action)
-        {
-            case MenuAction.RestartGame when _session != null:
-                _session.EndPlayerLab();
-                _lab = true;
-                StartTitleSequence();
-                break;
-            case MenuAction.SaveStateSlot when _session != null && CanSaveState:
-                _saveStates.Save(_systemMenu.SelectedSaveSlot, _session.CaptureSaveState(), _pauseScreenshotBmp);
-                RefreshSaveSlots();
-                break;
-            case MenuAction.LoadSaveStateSlot when _session != null:
-                try { _session.RestoreSaveState(_saveStates.Load(_session.SourceSha1, _systemMenu.SelectedSaveSlot)); }
-                catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or IOException)
-                {
-                    Console.WriteLine($"[SaveState] slot {_systemMenu.SelectedSaveSlot} not loaded: {error.Message}");
-                    break;
-                }
-                _titlePhase = TitlePhase.None;
-                _lab = true;
-                DispatchAudio();
-                Refresh();
-                break;
-            case MenuAction.DeleteSaveStateSlot when _session != null:
-                _saveStates.Delete(_session.SourceSha1, _systemMenu.SelectedSaveSlot);
-                RefreshSaveSlots();
-                break;
-            case MenuAction.ToggleMusic:
-                _preferences = _preferences with { MusicEnabled = !_preferences.MusicEnabled };
-                _preferences.Save(_cacheRoot);
-                _audio?.SetMusicEnabled(_preferences.MusicEnabled);
-                if (_preferences.MusicEnabled && _lab && !_attractDemo && _session != null && !_session.DoorTransitionActive) _audio?.Play(11);
-                break;
-            case MenuAction.ToggleSoundEffects:
-                _preferences = _preferences with { SoundEffectsEnabled = !_preferences.SoundEffectsEnabled };
-                _preferences.Save(_cacheRoot);
-                _audio?.SetSoundEffectsEnabled(_preferences.SoundEffectsEnabled);
-                break;
-            case MenuAction.CycleAudioProfile:
-                _preferences = _preferences.CycleAudioProfile(delta);
-                _preferences.Save(_cacheRoot);
-                if (_audioPath != null && _session != null)
-                {
-                    _editorScreen?.Dispose();
-            _audio?.Dispose();
-                    _audio = new GameAudio(_audioPath, _session.SourceSha1, _preferences.NormalizedAudioProfile, _preferences.MusicEnabled, _preferences.SoundEffectsEnabled);
-                    if (_preferences.MusicEnabled && _lab && !_attractDemo && !_session.DoorTransitionActive) _audio.Play(11);
-                }
-                break;
-            case MenuAction.ToggleFullscreen:
-                _preferences = _preferences with { Fullscreen = !_preferences.Fullscreen };
-                _preferences.Save(_cacheRoot);
-                _graphics.IsFullScreen = _preferences.Fullscreen;
-                _graphics.ApplyChanges();
-                break;
-            case MenuAction.SwitchEdition when OtherEdition is { IsAvailable: true } other:
-                _audio?.Play(0);
-                if (other.Availability == EditionAvailability.Ready)
-                    ActivateEdition(other);
-                else
-                {
-                    _inStartup = true;
-                    ActivateEdition(other);
-                }
-                break;
-            case MenuAction.OpenLevelEditor when _session != null:
-                _audio?.Play(0);
-                _inStartup = false;
-                OpenEditor();
-                break;
-            case MenuAction.OpenRomSetup:
-                _audio?.Play(0);
-                RefreshEditions();
-                _inStartup = true;
-                if (_startupMenu != null) _startupMenu.ResetToNeedsRom();
-                Window.Title = "King's Valley I - ROM Setup";
-                break;
-            case MenuAction.Quit:
-                Exit();
-                break;
-        }
-    }
-
     protected override void Update(GameTime gameTime)
     {
         // A recording counts only the ticks the game runs: an unfocused window pauses the game, and its replay.
@@ -795,6 +684,7 @@ internal sealed partial class RoomViewerGame : Game
         bool Pressed(Keys key) => keys.IsKeyDown(key) && !_previous.IsKeyDown(key);
         bool dirty = false;
         if (_editorSmoke != null) StepEditorSmoke();
+        UpdateGameplayChrome(mouse);
         if (!IsActive && _evidence == null && _editorSmoke == null && !FrameCapture.Deterministic) { _audio?.Update(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
         if (_editorScreen != null && !Playing && !_inStartup)
         {
@@ -829,6 +719,15 @@ internal sealed partial class RoomViewerGame : Game
             return;
         }
 
+        if (_help.IsOpen)
+        {
+            UpdateHelp(keys, pad, mouse);
+            _audio?.Update();
+            _previous = keys; _prevPad = pad; _prevMouse = mouse;
+            base.Update(gameTime);
+            return;
+        }
+
         if (_systemMenu.IsOpen)
         {
             UpdateSystemMenu(keys, pad, mouse, viewport);
@@ -841,7 +740,7 @@ internal sealed partial class RoomViewerGame : Game
         if (Pressed(Keys.Escape) || (pad.IsButtonDown(Buttons.Start) && !_prevPad.IsButtonDown(Buttons.Start)))
         {
             if (_guide >= 0) { _guide = -1; dirty = true; }
-            else if (_evidence == null) { _pauseScreenshotBmp = CanSaveState ? CapturePauseScreenshot() : null; RefreshEditions(); RefreshSaveSlots(); _systemMenu.Open(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
+            else if (_evidence == null) { OpenPauseMenu(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
             else Exit();
         }
         if (_titlePhase != TitlePhase.None && _session != null)
@@ -965,18 +864,27 @@ internal sealed partial class RoomViewerGame : Game
             base.Update(gameTime);
             return;
         }
-        if (Pressed(Keys.F1)) { _guide = _guide >= 1 ? -1 : _guide + 1; dirty = true; }
-        if (_guide < 0 && Pressed(Keys.P))
+        // F1 opens the help over the paused game. The research viewer keeps its native edition guide pages.
+        if (Pressed(Keys.F1))
+        {
+            if (_startupMenu != null && _evidence == null) { _help.Open(); _previous = keys; _prevPad = pad; _prevMouse = mouse; base.Update(gameTime); return; }
+            _guide = _guide >= 1 ? -1 : _guide + 1; dirty = true;
+        }
+        // Developer shortcuts (UserPreferences.DevShortcutKeys) only work with Options > DEV SHORTCUTS on.
+        bool dev = DevShortcutsActive;
+        if (_guide < 0 && dev && Pressed(Keys.P))
         {
             _lab = !_lab;
             if (_lab) _session!.StartPlayerLab(); else _session!.EndPlayerLab();
+            ResetEntrySnapshot();
             dirty = true;
         }
         if (_guide < 0 && _lab && _session != null)
         {
-            if (Pressed(Keys.R)) { _session.StartPlayerLab(); dirty = true; }
-            if (_session.IsExpanded && Pressed(Keys.PageDown)) { _session.StartPlayerLab((_session.Pyramid + 1) % _session.PyramidCount); dirty = true; }
-            if (_session.IsExpanded && Pressed(Keys.PageUp)) { _session.StartPlayerLab((_session.Pyramid + _session.PyramidCount - 1) % _session.PyramidCount); dirty = true; }
+            // R starts a new run: a developer shortcut, except once the game is won and only a new run is left.
+            if (Pressed(Keys.R) && (dev || _session.GameComplete)) { _session.StartPlayerLab(); ResetEntrySnapshot(); dirty = true; }
+            if (dev && _session.IsExpanded && Pressed(Keys.PageDown)) { _session.StartPlayerLab((_session.Pyramid + 1) % _session.PyramidCount); ResetEntrySnapshot(); dirty = true; }
+            if (dev && _session.IsExpanded && Pressed(Keys.PageUp)) { _session.StartPlayerLab((_session.Pyramid + _session.PyramidCount - 1) % _session.PyramidCount); ResetEntrySnapshot(); dirty = true; }
             int input = (keys.IsKeyDown(Keys.Up) ? 1 : keys.IsKeyDown(Keys.Down) ? 2 : 0) | (keys.IsKeyDown(Keys.Left) ? 4 : keys.IsKeyDown(Keys.Right) ? 8 : 0) | (keys.IsKeyDown(Keys.Space) ? 16 : 0);
             if (input == 0 && pad.IsConnected) input = PadGameInput(pad);
             if (keys.IsKeyDown(Keys.F2)) input |= RoomViewerSession.SuicideKey;
@@ -1022,6 +930,7 @@ internal sealed partial class RoomViewerGame : Game
                 _stepHold = _session.LastStepFrames - 1;
             }
             DemoTrace.Write(_session, input);
+            TrackPyramidEntry();
             if (_testPlaying && (_session.Pyramid != _testPyramid || _session.MapSequence != null || _session.GameComplete))
             { EndTest("Level cleared! Back in the editor."); _previous = keys; base.Update(gameTime); return; }
             if (_customPlaying && _session.GameComplete)
@@ -1044,7 +953,7 @@ internal sealed partial class RoomViewerGame : Game
             if (_motionSmoke && _session.Player is { } player)
                 _motionStates.Add(new { Step = _motionStates.Count, RenderFrame = _frame, Input = input, player.X, player.Y, player.Fraction, player.Status, player.Frame, player.StairDirection, _session.Held, _session.Score, _session.GemsCollected, DigRemaining = player.Digging?.Remaining, DigWait = player.Digging?.Wait, WorldTick = _session.WorldTick, MapPhase = _session.MapSequence?.Phase, MapCalls = _session.MapSequence?.Calls, MapOutline = _session.MapOutline, MapArrow = _session.MapArrow, Pyramid = _session.Pyramid + 1, Room = _session.Room, _session.DoorTransitionActive, Exits = _session.Exits.Select(d => new { d.Status, d.Frame, d.Door.Slot }).ToArray(), _session.LifeState, _session.Reserves, _session.WipeColumns, Mummies = _session.Mummies.Select(m => new { m.Status, m.X, m.Y, m.Frame, m.Timer, m.Visible, m.Type }).ToArray(), Knives = _session.Knives.Select(k => new { k.Status, k.X, k.Y, k.Facing, k.SpriteVisible }).ToArray() });
         }
-        if (_guide < 0 && !_lab && _session != null)
+        if (_guide < 0 && !_lab && _session != null && dev)
         {
             if (Pressed(Keys.Left)) { _session.ChangeRoom(-1); dirty = true; }
             if (Pressed(Keys.Right)) { _session.ChangeRoom(1); dirty = true; }
@@ -1126,12 +1035,20 @@ internal sealed partial class RoomViewerGame : Game
             MenuRenderer.DrawStartup(_batch, _font, _startupMenu);
             _batch.End();
         }
+        else if (_help.IsOpen && _session != null && _helpArt != null)
+        {
+            GraphicsDevice.SetRenderTarget(_uiTarget);
+            GraphicsDevice.Clear(Color.Black);
+            _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            HelpRenderer.Draw(_batch, _font, _help, _helpArt, _preferences.DevShortcuts);
+            _batch.End();
+        }
         else if (_systemMenu.IsOpen && _session != null)
         {
             GraphicsDevice.SetRenderTarget(_uiTarget);
             GraphicsDevice.Clear(Color.Transparent);
             _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-            MenuRenderer.DrawSystemOverlay(_batch, _font, _systemMenu, _preferences, _session.EditionName, _saveSlots, CanSaveState, _saveThumbnails, SwitchEditionLabel);
+            PauseMenuRenderer.Draw(_batch, _font, _systemMenu, MenuContext, new PauseInfo(_session.EditionName, _session.Pyramid, _session.Score, _toast));
             _batch.End();
         }
         else if (_titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting && _session != null)
@@ -1164,7 +1081,15 @@ internal sealed partial class RoomViewerGame : Game
         else if (_session != null)
         {
             DrawSessionScene(viewport);
-            if (_systemMenu.IsOpen || _titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) _batch.Draw(_uiTarget, target, Color.White);
+            bool helpShown = _help.IsOpen && _helpArt != null;
+            if (helpShown || _systemMenu.IsOpen || _titlePhase is TitlePhase.TitleScreen or TitlePhase.Starting) _batch.Draw(_uiTarget, target, Color.White);
+            if (!helpShown && _systemMenu.IsOpen)
+            {
+                // Save-state pictures at window resolution, smoothed when the window is smaller than 4x.
+                _batch.End();
+                _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, viewport.Scale >= 4 ? SamplerState.PointClamp : SamplerState.LinearClamp);
+                DrawSaveThumbnails(viewport);
+            }
         }
         _batch.End();
         FrameCapture.BindScreen(GraphicsDevice);
@@ -1196,6 +1121,8 @@ internal sealed partial class RoomViewerGame : Game
         _lab = false;
         _titlePhase = TitlePhase.None;
         _guide = -1;
+        _help.Close();
+        ResetEntrySnapshot();
         DispatchAudio();
         if (_editorScreen == null)
         {
@@ -1260,7 +1187,7 @@ internal sealed partial class RoomViewerGame : Game
             _customTitle = title;
             DispatchAudio();
             Refresh();
-            Window.Title = $"King's Valley I - {title} | ESC: back to the levels";
+            Window.Title = $"King's Valley I - {title}";
         }
         catch (InvalidDataException error)
         {
@@ -1409,6 +1336,7 @@ internal sealed partial class RoomViewerGame : Game
         {
             _audio?.Dispose();
             DisposeSessionTextures();
+            DisposeHelpArt();
             _sceneTarget?.Dispose();
             _uiTarget?.Dispose();
             _shotTarget?.Dispose();
