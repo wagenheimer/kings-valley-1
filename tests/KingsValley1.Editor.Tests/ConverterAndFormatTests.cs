@@ -96,10 +96,11 @@ public class ConverterAndFormatTests
     }
 
     [Fact]
-    public void DiskOnlyKindsAreRefusedInCartridgeLevels()
+    public void StairRecordsAreRefusedInDiskLevels()
     {
-        string json = Encoding.UTF8.GetString(CustomLevelFormat.Write(Synthetic.Level()));
-        byte[] broken = Encoding.UTF8.GetBytes(json.Replace("\"kind\": \"gem\"", "\"kind\": \"trapWall\""));
-        Assert.Throws<InvalidDataException>(() => CustomLevelFormat.Read(broken));
+        // The disk draws its stairs into the terrain; a stair record there is not something the game can load.
+        string json = Encoding.UTF8.GetString(CustomLevelFormat.Write(Synthetic.Level() with { Objects = [new LevelObject(ObjectKinds.Gem, 0, 96, 64, 0x50)] }));
+        byte[] broken = Encoding.UTF8.GetBytes(json.Replace("\"kind\": \"gem\"", "\"kind\": \"stair\"").Replace("\"cartridge\"", "\"disk\""));
+        Assert.Contains("stair", Assert.Throws<InvalidDataException>(() => CustomLevelFormat.Read(broken)).Message);
     }
 }

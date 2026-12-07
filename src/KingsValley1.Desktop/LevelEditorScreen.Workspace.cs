@@ -313,7 +313,7 @@ internal sealed partial class LevelEditorScreen
         string describe = kind == LevelEditor.DoorKind ? "FIRST DOOR = IN" : LevelEditor.DescribeVariant(kind, _editor.PlaceVariant);
         if (describe.Length > 0) _font.DrawCentered(batch, Fit(describe, CharsFor(width)), x + width / 2, y + 39, Accent);
         if (LevelEditor.NextVariant(kind, _editor.PlaceVariant, 1) != _editor.PlaceVariant) DrawStepper(batch, x, y + 49, width);
-        else foreach (var (line, i) in Wrap(ToolHint(), CharsFor(width), 3).Select((l, i) => (l, i)))
+        else foreach (var (line, i) in Wrap(ToolHint(), CharsFor(width), 2).Select((l, i) => (l, i)))
             _font.DrawString(batch, line, x, y + 50 + i * 9, Color.White * 0.8f);
     }
 

@@ -75,11 +75,27 @@ public class ValidatorAndStoreTests : IDisposable
     }
 
     [Fact]
-    public void DiskOnlyKindInACartridgeLevelIsAnError()
+    public void StairInADiskLevelIsAnError()
     {
+        var level = Synthetic.Level() with { Edition = LevelEdition.Expanded };
+        Assert.Contains(LevelValidator.Validate(level, Synthetic.Context), i => i.Message == "This edition has no stair.");
+    }
+
+    [Fact]
+    public void CartridgeLevelsKeepRotatingDoorsAndTrapWalls()
+    {
+        // Cartridge pyramid 2 has rotating doors and seven pyramids have trap walls: a copy must stay valid.
         var level = Synthetic.Level();
-        level = level with { Objects = level.Objects.Add(new LevelObject("trapWall", 0, 40, 40, 0)) };
-        Assert.Contains(LevelValidator.Validate(level, Synthetic.Context), i => i.Message == "This edition has no trapWall.");
+        level = level with
+        {
+            Objects = level.Objects.Add(new LevelObject(ObjectKinds.RotatingDoor, 1, 80, 136, 0x02))
+                .Add(new LevelObject(ObjectKinds.TrapWall, 0, 40, 40, 0))
+        };
+        Assert.DoesNotContain(LevelValidator.Validate(level, Synthetic.Context), i => i.Message.StartsWith("This edition has no"));
+        var reloaded = CustomLevelFormat.Read(CustomLevelFormat.Write(level));
+        Assert.Equal(level.Objects.Length, reloaded.Objects.Length);
+        Assert.Contains(ObjectKinds.RotatingDoor, ObjectKinds.For(LevelEdition.Cartridge));
+        Assert.Contains(ObjectKinds.TrapWall, ObjectKinds.For(LevelEdition.Cartridge));
     }
 
     [Fact]

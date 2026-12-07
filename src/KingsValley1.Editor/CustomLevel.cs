@@ -13,8 +13,12 @@ public static class ObjectKinds
     /// <summary>Native record order. Object indices follow it, as in the cartridge and disk tables.</summary>
     public static readonly ImmutableArray<string> NativeOrder = [Mummy, Gem, Knife, Pickaxe, RotatingDoor, TrapWall, Stair];
 
+    /// <summary>
+    /// What each edition's stage tables can hold. The cartridge has rotating doors (pyramid 2 and others) and trap
+    /// walls (seven pyramids) as well as stairs; the disk draws its stairs into the terrain and has no stair records.
+    /// </summary>
     public static ImmutableArray<string> For(LevelEdition edition) => edition == LevelEdition.Cartridge
-        ? [Mummy, Gem, Knife, Pickaxe, Stair]
+        ? [Mummy, Gem, Knife, Pickaxe, RotatingDoor, TrapWall, Stair]
         : [Mummy, Gem, Knife, Pickaxe, RotatingDoor, TrapWall];
 }
 
