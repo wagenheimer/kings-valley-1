@@ -87,6 +87,10 @@ a coluna **GAME** (continuar, reiniciar a pirâmide, novo jogo, opções, ajuda)
 **Page Up/Down**, **R**) ficam desligados até você ligar **DEV SHORTCUTS** em **OPTIONS**. No controle, a
 diagonal continua andando e sobe a escada quando chega nela.
 
+Depois da tela de título vem o menu principal do remake, sob o logo do jogo: **PLAY** vai direto para a
+primeira pirâmide, **SWITCH TO** troca para a outra edição já extraída e **ADD ROM / DISK...** extrai um
+arquivo novo. Os menus aceitam o direcional e o analógico esquerdo (segurando, ele repete).
+
 Os pacotes prontos (Windows x64, Linux x64, macOS Intel e Apple Silicon) ficam em
 [Releases](https://github.com/wagenheimer/kings-valley-1/releases), marcados como prévia.
 

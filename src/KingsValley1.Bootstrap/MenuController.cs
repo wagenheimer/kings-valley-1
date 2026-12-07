@@ -45,6 +45,8 @@ public sealed class StartupMenuController
     public string ErrorMessage { get; private set; } = "";
     public string ReadyEdition { get; private set; } = "";
     public EditionEntry[] Editions { get; private set; } = [];
+    /// <summary>The edition being played, so the ready menu offers the other one instead of a file dialog.</summary>
+    public EditionKind? ActiveEdition { get; set; }
     /// <summary>True when the last extraction attempt wrote an offline report the menu can offer.</summary>
     public bool ReportAvailable { get; set; }
     private StartupPhase _beforeGuide = StartupPhase.NeedsRom;
@@ -84,13 +86,28 @@ public sealed class StartupMenuController
             new("PLAY", MenuAction.Play),
             new("LEVEL EDITOR", MenuAction.OpenLevelEditor),
             new("CUSTOM LEVELS", MenuAction.PlayCustomLevels),
-            new("SELECT ANOTHER ROM / DISK", MenuAction.SelectRom),
-            new("ROM GUIDE", MenuAction.None),
+            .. OtherEditionItems(),
+            new("ADD ROM / DISK...", MenuAction.SelectRom),
             new("QUIT", MenuAction.Quit)
         ]),
         StartupPhase.Guide => [new("BACK", MenuAction.None)],
         _ => []
     };
+
+    /// <summary>
+    /// The editions already extracted (or waiting in the game folder) other than the one being played: switching
+    /// needs no file dialog, and a new file is only asked for by ADD ROM / DISK.
+    /// </summary>
+    private IEnumerable<MenuItem> OtherEditionItems()
+    {
+        for (int i = 0; i < Math.Min(2, Editions.Length); i++)
+        {
+            var edition = Editions[i];
+            if (edition.Kind == ActiveEdition || !edition.IsAvailable) continue;
+            string verb = edition.Availability == EditionAvailability.Ready ? "SWITCH TO" : "EXTRACT";
+            yield return new($"{verb} {edition.ShortTitle}", i == 0 ? MenuAction.ActivateEdition1 : MenuAction.ActivateEdition2);
+        }
+    }
 
     private MenuItem[] WithReport(MenuItem[] items) =>
         ReportAvailable ? [.. items[..^1], new("EXTRACTION REPORT", MenuAction.OpenReport), items[^1]] : items;

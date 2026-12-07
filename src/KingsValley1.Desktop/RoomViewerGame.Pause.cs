@@ -80,8 +80,8 @@ internal sealed partial class RoomViewerGame
         bool clicked = mouse.LeftButton == ButtonState.Released && _prevMouse.LeftButton == ButtonState.Pressed;
         if (Pressed(Keys.Escape) || PadPressed(Buttons.B) || PadPressed(Buttons.Start) || PadPressed(Buttons.Back)) { _help.Close(); return; }
         if (Pressed(Keys.F1) || clicked) { _help.Advance(); return; }
-        if (Pressed(Keys.Right) || Pressed(Keys.D) || Pressed(Keys.PageDown) || PadPressed(Buttons.DPadRight) || PadPressed(Buttons.RightShoulder) || PadPressed(Buttons.A)) _help.Turn(1);
-        if (Pressed(Keys.Left) || Pressed(Keys.A) || Pressed(Keys.PageUp) || PadPressed(Buttons.DPadLeft) || PadPressed(Buttons.LeftShoulder)) _help.Turn(-1);
+        if (Pressed(Keys.Right) || Pressed(Keys.D) || Pressed(Keys.PageDown) || PadPressed(Buttons.DPadRight) || PadPressed(Buttons.RightShoulder) || PadPressed(Buttons.A) || _stick.Right) _help.Turn(1);
+        if (Pressed(Keys.Left) || Pressed(Keys.A) || Pressed(Keys.PageUp) || PadPressed(Buttons.DPadLeft) || PadPressed(Buttons.LeftShoulder) || _stick.Left) _help.Turn(-1);
     }
 
     private void BuildHelpArt(RoomViewerSession session)
@@ -135,10 +135,10 @@ internal sealed partial class RoomViewerGame
 
         if (Pressed(Keys.Escape) || PadPressed(Buttons.Start) || PadPressed(Buttons.B)) { _systemMenu.Back(context); return; }
         if (Pressed(Keys.F1)) { _help.Open(); return; }
-        if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp)) _systemMenu.Move(-1, context);
-        if (Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown)) _systemMenu.Move(1, context);
-        if (Pressed(Keys.Left) || Pressed(Keys.A) || PadPressed(Buttons.DPadLeft)) ApplySystemAction(_systemMenu.AdjustHorizontal(-1, context), -1);
-        if (Pressed(Keys.Right) || Pressed(Keys.D) || PadPressed(Buttons.DPadRight)) ApplySystemAction(_systemMenu.AdjustHorizontal(1, context), 1);
+        if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) || _stick.Up) _systemMenu.Move(-1, context);
+        if (Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown) || _stick.Down) _systemMenu.Move(1, context);
+        if (Pressed(Keys.Left) || Pressed(Keys.A) || PadPressed(Buttons.DPadLeft) || _stick.Left) ApplySystemAction(_systemMenu.AdjustHorizontal(-1, context), -1);
+        if (Pressed(Keys.Right) || Pressed(Keys.D) || PadPressed(Buttons.DPadRight) || _stick.Right) ApplySystemAction(_systemMenu.AdjustHorizontal(1, context), 1);
 
         if (viewport.Width > 0 && viewport.Height > 0)
         {

@@ -42,8 +42,17 @@ internal sealed partial class RoomViewerGame : Game
     private RenderTarget2D? _sceneTarget, _uiTarget, _shotTarget;
     private PixelFont _font = null!;
     private Texture2D? _doorFront, _background, _actors;
+    /// <summary>The cartridge's own title art, shown above the main menu.</summary>
+    private Texture2D? _titleArt;
+    /// <summary>The rows of the title art holding the logo, found per edition.</summary>
+    private Rectangle _logoSource;
+    /// <summary>Updates since PLAY was chosen on the main menu (the start tune plays while PLAY flashes), or -1.</summary>
+    private int _menuStartFrames = -1;
+    private const int MenuStartFrames = 96;
     private KeyboardState _previous;
     private GamePadState _prevPad;
+    /// <summary>The left stick as menu steps, read once per update.</summary>
+    private readonly StickRepeat _stick = new();
     private MouseState _prevMouse;
     private int _frame, _guide = -1;
     private string? _lastExitCapture;
@@ -207,6 +216,14 @@ internal sealed partial class RoomViewerGame : Game
         _actors.SetData(Colors(session.ActorIndices(), transparent: true));
         _doorFront = new Texture2D(GraphicsDevice, 16, 32);
         _doorFront.SetData(Colors(session.DoorFrontIndices(), transparent: true));
+        if (session.HasTitleScreen)
+        {
+            _titleArt = new Texture2D(GraphicsDevice, 256, 192);
+            byte[] title = session.TitleScreenIndices();
+            _titleArt.SetData(Colors(title));
+            _logoSource = TitleLogoBounds(title);
+        }
+        if (_startupMenu != null) _startupMenu.ActiveEdition = session.IsExpanded ? EditionKind.ExpandedDisk : EditionKind.OriginalCartridge;
         SetWindowIconFromPlayerSprite(session);
         if (session.MapAvailable)
             foreach (int pattern in session.MapPatterns)
@@ -341,6 +358,7 @@ internal sealed partial class RoomViewerGame : Game
         _background?.Dispose(); _background = null;
         _actors?.Dispose(); _actors = null;
         _doorFront?.Dispose(); _doorFront = null;
+        _titleArt?.Dispose(); _titleArt = null;
         foreach (var t in _poses.Values) t.Dispose(); _poses.Clear();
         foreach (var t in _mummyPoses.Values) t.Dispose(); _mummyPoses.Clear();
         foreach (var t in _knifePoses.Values) t.Dispose(); _knifePoses.Clear();
@@ -423,6 +441,7 @@ internal sealed partial class RoomViewerGame : Game
         _audioPath = Path.Combine(prepared.GenerationDirectory, "Audio", "native.msxaudio");
         _session = new RoomViewerSession(bytes, Path.Combine(prepared.GenerationDirectory, "Rooms"));
         _lab = _startLab;
+        RefreshEditions();
         LoadSessionResources();
         _startupMenu.CompleteExtraction(_session.EditionName);
         if (_inStartup)
@@ -443,25 +462,31 @@ internal sealed partial class RoomViewerGame : Game
         Window.Title = "King's Valley I";
     }
 
-    /// <summary>PLAY from the main menu: the start jingle and wipe, then the first pyramid.</summary>
+    /// <summary>
+    /// PLAY from the main menu (or a restart from the pause menu): straight to the first pyramid, never back through
+    /// the cartridge's title. On the main menu PLAY flashes while the start tune plays, as the title's option did.
+    /// </summary>
     private void BeginStartingFromMenu()
     {
         if (_session == null) return;
         ResetEntrySnapshot();
-        if (_session.HasTitleScreen)
-        {
-            _lab = false;
-            _titlePhase = TitlePhase.Starting;
-            _titleFrames = 0;
-            _titleSelection = 0;
-            _audio?.Play(20, resumeAfterMusic: true);
-            Refresh();
-            return;
-        }
         _titlePhase = TitlePhase.None;
+        _attractPending = false;
+        if (_session.HasTitleScreen) _audio?.Play(20, resumeAfterMusic: true);
+        if (_inStartup && _session.HasTitleScreen) { _menuStartFrames = 0; return; }
+        EnterFirstPyramid();
+    }
+
+    private void EnterFirstPyramid()
+    {
+        _menuStartFrames = -1;
+        _inStartup = false;
+        _systemMenu.Close();
         _lab = true;
-        _session.StartPlayerLab(0, enterThroughDoor: true);
-        DispatchAudio();
+        _session!.StartPlayerLab(0, enterThroughDoor: true);
+        // The start tune keeps playing into the pyramid; its stage music waits for it.
+        foreach (int id in _session.DrainSounds())
+            if (id != 11 || _audio == null || !_audio.MusicPlaying) _audio?.Play(id, true);
         Refresh();
     }
 
@@ -567,6 +592,11 @@ internal sealed partial class RoomViewerGame : Game
     private void UpdateStartupCore(KeyboardState keys, GamePadState pad, MouseState mouse, NativeViewport viewport)
     {
         if (_browseTask != null) { FinishBrowse(); return; }
+        if (_menuStartFrames >= 0)
+        {
+            if (++_menuStartFrames >= MenuStartFrames) EnterFirstPyramid();
+            return;
+        }
         PollExtraction();
         var menu = _startupMenu!;
         bool Pressed(Keys k) => keys.IsKeyDown(k) && !_previous.IsKeyDown(k);
@@ -576,8 +606,8 @@ internal sealed partial class RoomViewerGame : Game
 
         if (menu.Phase != StartupPhase.Extracting)
         {
-            if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp)) menu.Move(-1);
-            if (Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown)) menu.Move(1);
+            if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) || _stick.Up) menu.Move(-1);
+            if (Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown) || _stick.Down) menu.Move(1);
 
             var bounds = MenuRenderer.StartupItemBounds(menu);
             if (viewport.Width > 0 && viewport.Height > 0)
@@ -606,7 +636,6 @@ internal sealed partial class RoomViewerGame : Game
         switch (action)
         {
             case MenuAction.Play when _session != null:
-                _inStartup = false;
                 _systemMenu.Close();
                 BeginStartingFromMenu();
                 break;
@@ -655,9 +684,16 @@ internal sealed partial class RoomViewerGame : Game
             _audioPath = Path.Combine(prepared.GenerationDirectory, "Audio", "native.msxaudio");
             _session = new RoomViewerSession(bytes, Path.Combine(prepared.GenerationDirectory, "Rooms"));
             _lab = _startLab;
-            _inStartup = false;
             _systemMenu.Close();
             LoadSessionResources();
+            if (_inStartup && _startupMenu?.Phase == StartupPhase.Ready)
+            {
+                // Switching on the main menu stays there: the other edition is ready to play.
+                _startupMenu.CompleteExtraction(_session.EditionName);
+                Window.Title = "King's Valley I";
+                return;
+            }
+            _inStartup = false;
             StartTitleSequence();
             return;
         }
@@ -679,6 +715,7 @@ internal sealed partial class RoomViewerGame : Game
         DemoInput.Resolver = ResolveDemoTarget;
         var keys = DemoInput.Keyboard();
         var pad = DemoInput.Pad();
+        _stick.Step(pad.IsConnected ? StickRepeat.MenuDirection(pad.ThumbSticks.Left.X, pad.ThumbSticks.Left.Y) : 0);
         var mouse = DemoInput.Mouse();
         var viewport = NativeViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
         bool Pressed(Keys key) => keys.IsKeyDown(key) && !_previous.IsKeyDown(key);
@@ -749,7 +786,7 @@ internal sealed partial class RoomViewerGame : Game
             bool pointerMoved = mouse.X != _prevMouse.X || mouse.Y != _prevMouse.Y;
             bool clicked = mouse.LeftButton == ButtonState.Released && _prevMouse.LeftButton == ButtonState.Pressed;
             bool advance = Pressed(Keys.Space) || Pressed(Keys.Enter)
-                || PadPressed(Buttons.A) || clicked;
+                || PadPressed(Buttons.A) || PadPressed(Buttons.Start) || clicked;
             if (_titlePhase == TitlePhase.KonamiLogo && _session.TitleIntro is { } intro)
             {
                 // The cartridge's own boot presentation, one native frame per update; a key skips to the title.
@@ -771,8 +808,8 @@ internal sealed partial class RoomViewerGame : Game
             {
                 if (_session.IsExpanded)
                 {
-                    if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) ||
-                        Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown))
+                    if (Pressed(Keys.Up) || Pressed(Keys.W) || PadPressed(Buttons.DPadUp) || _stick.Up ||
+                        Pressed(Keys.Down) || Pressed(Keys.S) || PadPressed(Buttons.DPadDown) || _stick.Down)
                     {
                         _titleSelection = 1 - _titleSelection;
                     }
@@ -1032,7 +1069,7 @@ internal sealed partial class RoomViewerGame : Game
             GraphicsDevice.SetRenderTarget(_uiTarget);
             GraphicsDevice.Clear(Color.Black);
             _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-            MenuRenderer.DrawStartup(_batch, _font, _startupMenu);
+            MenuRenderer.DrawStartup(_batch, _font, _startupMenu, new StartupArt(_titleArt, _logoSource, _frame, _menuStartFrames));
             _batch.End();
         }
         else if (_help.IsOpen && _session != null && _helpArt != null)
@@ -1059,7 +1096,7 @@ internal sealed partial class RoomViewerGame : Game
             if (_session.IsExpanded && (_titlePhase == TitlePhase.TitleScreen || (_titleFrames < 96 && (_titleFrames / 4) % 2 == 0)))
             {
                 int cursorY = _titleSelection == 0 ? 136 : 152;
-                DrawPointingHand(_batch, _font.Pixel, 92, cursorY, Color.White);
+                MenuRenderer.DrawPointer(_batch, _font.Pixel, TitleCursorX, cursorY, Color.White);
             }
             if (_titlePhase == TitlePhase.Starting && _titleFrames >= 96 && _session.TitleStart == null)
             {
@@ -1211,22 +1248,32 @@ internal sealed partial class RoomViewerGame : Game
         Window.Title = $"King's Valley I - LEVEL EDITOR | {session.EditionName}";
     }
 
-    private static void DrawPointingHand(SpriteBatch batch, Texture2D pixel, int x, int y, Color color)
+    /// <summary>
+    /// The logo on a title screen: from its first drawn row to the last one before the first gap of several blank
+    /// rows, which leaves out the copyright line and the menu below it. The editions place their logos differently.
+    /// </summary>
+    internal static Rectangle TitleLogoBounds(byte[] indices)
     {
-        string[] rows =
-        [
-            "....XXX.....",
-            "..XXXXXXX...",
-            ".XXXXXXXXXXX",
-            ".XXXXXXXXX..",
-            "..XXXXXX....",
-            "...XXXX....."
-        ];
-        for (int r = 0; r < rows.Length; r++)
-            for (int c = 0; c < rows[r].Length; c++)
-                if (rows[r][c] == 'X')
-                    batch.Draw(pixel, new Rectangle(x + c, y + r + 1, 1, 1), color);
+        const int Width = 256, Height = 192, MinLogo = 32, Gap = 5;
+        byte background = indices[0];
+        bool Drawn(int row)
+        {
+            for (int x = 0; x < Width; x++) if (indices[row * Width + x] != background) return true;
+            return false;
+        }
+        int top = 0;
+        while (top < Height && !Drawn(top)) top++;
+        int bottom = top, blank = 0;
+        for (int row = top; row < Height; row++)
+        {
+            if (Drawn(row)) { bottom = row; blank = 0; }
+            else if (++blank >= Gap && bottom - top >= MinLogo) break;
+        }
+        return top >= Height ? new Rectangle(0, 0, Width, 96) : new Rectangle(0, top, Width, bottom - top + 1);
     }
+
+    /// <summary>The pointer's left edge on the title, a character and a half left of GAME and EDIT.</summary>
+    private const int TitleCursorX = 98;
 
     private void DrawSessionScene(NativeViewport viewport)
     {

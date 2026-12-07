@@ -40,6 +40,30 @@ public sealed class MenuControllerTests : IDisposable
     }
 
     [Fact]
+    public void ReadyMenuOffersTheOtherExtractedEditionAndAddsNewFilesSeparately()
+    {
+        static EditionEntry Edition(EditionKind kind, string title, EditionAvailability availability) =>
+            new(kind, title, title, availability, null, null, "", "", "");
+        var editions = new[]
+        {
+            Edition(EditionKind.OriginalCartridge, "ORIGINAL (15)", EditionAvailability.Ready),
+            Edition(EditionKind.ExpandedDisk, "EXPANDED (60)", EditionAvailability.Ready)
+        };
+        var menu = new StartupMenuController(true, "EXPANDED", editions) { ActiveEdition = EditionKind.ExpandedDisk };
+        var labels = menu.Items.Select(i => i.Label).ToArray();
+        Assert.Contains("SWITCH TO ORIGINAL (15)", labels);
+        Assert.DoesNotContain("SWITCH TO EXPANDED (60)", labels);
+        Assert.Equal(MenuAction.ActivateEdition1, menu.Items.Single(i => i.Label.StartsWith("SWITCH")).Action);
+        Assert.Equal(MenuAction.SelectRom, menu.Items.Single(i => i.Label == "ADD ROM / DISK...").Action);
+
+        // An edition only found in the game folder still needs its extraction; one never seen is not offered.
+        menu.SetEditions([Edition(EditionKind.OriginalCartridge, "ORIGINAL (15)", EditionAvailability.FoundInFolder), editions[1]]);
+        Assert.Contains("EXTRACT ORIGINAL (15)", menu.Items.Select(i => i.Label));
+        menu.SetEditions([Edition(EditionKind.OriginalCartridge, "ORIGINAL (15)", EditionAvailability.NotFound), editions[1]]);
+        Assert.DoesNotContain(menu.Items, i => i.Action == MenuAction.ActivateEdition1);
+    }
+
+    [Fact]
     public void PauseMenuOpensOnContinueAndRequiresConfirmationToLeave()
     {
         var menu = new SystemMenuController();
