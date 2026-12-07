@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>KingsValley1</AssemblyName><Version>0.4.0</Version><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>KingsValley1</AssemblyName><Version>0.5.0</Version><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1" /><ProjectReference Include="../KingsValley1.Extraction/KingsValley1.Extraction.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../KingsValley1.Bootstrap/KingsValley1.Bootstrap.csproj" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../KingsValley1.Editor/KingsValley1.Editor.csproj" /></ItemGroup>
